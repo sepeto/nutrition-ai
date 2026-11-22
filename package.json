@@ -15,7 +15,7 @@
     "db:down": "docker compose -f infrastructure/docker-compose.yml down",
     "db:migrate": "npm run migrate -w @nutrition/database",
     "db:reset-data": "tsx --env-file=.env database/scripts/reset-data.ts",
-    "user": "tsx --env-file=.env services/scripts/users.ts",
+    "user": "tsx --env-file-if-exists=.env services/scripts/users.ts",
     "deploy": "bash infrastructure/prod/deploy.sh",
     "db:seed": "npm run seed -w @nutrition/database",
     "langfuse:up": "docker compose -p langfuse -f infrastructure/langfuse/docker-compose.yml --env-file infrastructure/langfuse/langfuse.env up -d",
