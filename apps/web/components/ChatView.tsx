@@ -16,7 +16,9 @@ function LearningCard({ id }: { id: string }) {
   return (
     <div className="rounded-2xl border border-line bg-surface px-3.5 py-2.5">
       <div className="border-l-[3px] border-accent pl-2.5">
-        <div className="text-xs font-bold uppercase tracking-wide text-muted">Aprendizaje propuesto</div>
+        <div className="text-xs font-bold uppercase tracking-wide text-muted">
+          Aprendizaje propuesto · {data.scope === 'FOOD' ? 'sobre el alimento, para todos los usuarios' : 'solo para ti'}
+        </div>
         <div className="font-semibold">{data.title}</div>
         <div>{data.rule}</div>
         <div className="mt-1 text-[12.5px] text-muted">Por qué: {data.evidence}</div>

@@ -10,6 +10,7 @@ Móvil primero. Una sola página con cuatro pestañas (Chat, Dashboard, Modelos,
 - `components/AccountMenu.tsx` — menú de cuenta (cambiar contraseña, cerrar sesión). Modelos y Monitor solo se ven siendo admin (`useMe`).
 - `components/ChatView.tsx` — conversación, fotos y artefactos (tarjetas, respuestas rápidas, propuestas de regla).
 - `components/DashboardView.tsx` — objetivos, gráficos del día, semana, peso y comidas.
+- `components/ProfileCard.tsx` — ficha del usuario y objetivo sugerido frente al vigente (Dashboard → Tú).
 - `components/MealCard.tsx` — la tarjeta de comida, **la misma** en chat y dashboard.
 - `components/SpendView.tsx` — sección Gasto de Monitor: periodo → día por horas → modelo / agente → mensaje.
 - `components/ModelsView.tsx` — configuración de modelos y jueces, y panel de eficacia.

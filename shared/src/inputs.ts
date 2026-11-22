@@ -46,12 +46,27 @@ export const GoalInputSchema = z.object({
 });
 
 export const LearningProposalSchema = z.object({
+  /** FOOD = sobre un alimento o plato, se comparte con todos · PERSONAL = hábito o gusto de este usuario. */
+  scope: z.enum(['FOOD', 'PERSONAL']).default('PERSONAL'),
   title: z.string().min(3).max(120),
   rule: z.string().min(10).max(600),
   evidence: z.string().min(5).max(600),
   confidence: z.number().min(0).max(1),
 });
-export type LearningProposal = z.infer<typeof LearningProposalSchema>;
+export type LearningProposal = z.input<typeof LearningProposalSchema>;
+
+/** Ficha del usuario. Todo opcional; `null` borra un campo. El peso no va aquí (se anota con log_weight). */
+export const ProfileInputSchema = z.object({
+  heightCm: z.number().int().min(100).max(250).nullable().optional(),
+  birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha en formato AAAA-MM-DD').nullable().optional(),
+  sex: z.enum(['MALE', 'FEMALE']).nullable().optional(),
+  activityLevel: z.enum(['SEDENTARY', 'LIGHT', 'MODERATE', 'HIGH', 'VERY_HIGH']).nullable().optional(),
+  goalType: z.enum(['LOSE', 'MAINTAIN', 'GAIN']).nullable().optional(),
+  restrictions: z.string().max(500).nullable().optional(),
+  diet: z.string().max(200).nullable().optional(),
+  notes: z.string().max(1500).nullable().optional(),
+});
+export type ProfileInput = z.input<typeof ProfileInputSchema>;
 
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 export const DateSchema = z.string().regex(DATE_RE, 'Fecha en formato AAAA-MM-DD');

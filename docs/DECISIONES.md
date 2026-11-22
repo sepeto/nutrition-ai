@@ -129,6 +129,16 @@ Para poder publicarla en internet y tener varios usuarios. Sin dependencias nuev
 - **Freno a la fuerza bruta**: 10 fallos por IP cada 15 min → 429. El login no revela si un email existe.
 - Sustituye al candado HTTP Basic de `apps/web/proxy.ts` (`APP_PASSWORD`), que ya no existe.
 
-**Pendiente con varios usuarios:** el catálogo de alimentos y las reglas aprendidas (`rules/learned/*.md`) son
-comunes a todos. Si un usuario acepta una regla, el agente la aplica también a los demás. Hay que decidir si
-pasan a ser por usuario.
+El catálogo de alimentos es común a todos los usuarios. Las reglas aprendidas, ver §16.
+
+## 16. Ficha del usuario y reglas de dos tipos (22-11-2026)
+- **Ficha** (`UserProfile`, 1:1 con `User`): altura, fecha de nacimiento, sexo, actividad, meta (perder, mantener,
+  ganar), restricciones/alergias, dieta y notas libres. Todo opcional; se rellena en el Dashboard o hablando con el
+  agente (`update_profile`). El peso sigue en `WeightLog`.
+- **Objetivo sugerido por código** (`services/profile.ts`): Mifflin-St Jeor × factor de actividad, −20 % para perder
+  y +10 % para ganar, con un suelo de 1200/1500 kcal. Proteína a 1,6-2,0 g/kg y grasa al 27 %; el resto, hidratos.
+  El modelo no hace la cuenta: la aplica con `apply_suggested_goal` cuando el usuario acepta.
+- **Las restricciones son obligatorias** para coach y orquestador (prompts de `orchestrator.md` y `nutrition-coach.md`).
+- **Reglas aprendidas con `scope`**: `FOOD` (sobre el alimento o el plato) se escribe en `rules/learned/*.md` y vale
+  para todos; `PERSONAL` (hábito de un usuario) solo vive en la base de datos y le llega por `get_profile`
+  (`personal_rules`). En la duda, el agente elige PERSONAL. La tarjeta del chat dice a quién afecta antes de validarla.

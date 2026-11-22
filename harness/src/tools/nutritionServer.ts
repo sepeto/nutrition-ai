@@ -3,7 +3,7 @@
 // Los agentes nunca tocan la base de datos; solo ven estas funciones (mcp__nutrition__<nombre>).
 import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
-import { catalog, foods, learning, meals, summaries, time, users } from '@nutrition/services';
+import { catalog, foods, learning, meals, profile, summaries, time, users } from '@nutrition/services';
 import type { Artifact, MealDTO, MealItemInput } from '@nutrition/shared';
 
 /** Contexto de UN turno. El servidor se crea por turno, así las herramientas saben para quién trabajan. */
@@ -134,13 +134,40 @@ export function createNutritionServer(ctx: ToolContext) {
         const days = await summaries.getRange(ctx.userId, time.today(ctx.timezone), a.days);
         return { days: days.filter((d) => d.mealCount > 0), average: summaries.averageOf(days), goal: await users.getGoal(ctx.userId) };
       })),
-    tool('get_profile', 'Objetivo diario, preferencias conocidas, evolución del peso y reglas aprendidas vigentes.', {},
+    tool('get_profile',
+      'Ficha del usuario (altura, edad, sexo, actividad, meta, restricciones/alergias, dieta, notas), objetivo diario vigente, ' +
+      'objetivo sugerido por cálculo, evolución del peso y sus reglas personales aceptadas. Léelo antes de aconsejar o proponer comidas.', {},
       safe(async () => {
-        const [goal, preferences, weights, accepted] = await Promise.all([
-          users.getGoal(ctx.userId), users.getPreferences(ctx.userId),
+        const [goal, card, suggested, preferences, weights, accepted] = await Promise.all([
+          users.getGoal(ctx.userId), profile.getProfile(ctx.userId), profile.suggestGoal(ctx.userId), users.getPreferences(ctx.userId),
           users.listWeights(ctx.userId, time.today(ctx.timezone), 60), learning.listLearnings(ctx.userId, 'ACCEPTED'),
         ]);
-        return { goal, preferences, weights: weights.slice(-12), learned_rules: accepted.map((l) => l.rule) };
+        return {
+          profile: card, goal, suggested_goal: suggested, preferences, weights: weights.slice(-12),
+          personal_rules: accepted.filter((l) => l.scope === 'PERSONAL').map((l) => l.rule),
+        };
+      })),
+    tool('update_profile',
+      'Guarda en la ficha lo que el usuario cuenta de sí mismo: altura, fecha de nacimiento (AAAA-MM-DD), sexo, actividad, meta, ' +
+      'restricciones/alergias, dieta o notas. Pasa solo los campos nuevos. En textos (restrictions, diet, notes) envía el texto COMPLETO ' +
+      'resultante, sumando lo que ya había. No guardes suposiciones: solo lo que el usuario dice. El peso va con log_weight.',
+      {
+        heightCm: z.number().int().optional(), birthDate: z.string().optional(), sex: z.enum(['MALE', 'FEMALE']).optional(),
+        activityLevel: z.enum(['SEDENTARY', 'LIGHT', 'MODERATE', 'HIGH', 'VERY_HIGH']).optional().describe('SEDENTARY oficina sin deporte · LIGHT 1-3 días/sem · MODERATE 3-5 · HIGH 6-7 · VERY_HIGH trabajo físico + deporte'),
+        goalType: z.enum(['LOSE', 'MAINTAIN', 'GAIN']).optional(),
+        restrictions: z.string().optional().describe('Alergias, intolerancias, alimentos que no come'),
+        diet: z.string().optional().describe('Tipo de dieta o estilo: vegetariana, mediterránea, ayuno 16/8…'),
+        notes: z.string().optional().describe('Horarios, entrenamiento, gustos y contexto útil para el coach'),
+      },
+      safe(async (a) => {
+        const card = await profile.updateProfile(ctx.userId, a);
+        return { profile: card, suggested_goal: await profile.suggestGoal(ctx.userId) };
+      })),
+    tool('apply_suggested_goal', 'Fija como objetivo diario el objetivo sugerido por cálculo (ver get_profile). Solo si el usuario lo acepta.', {},
+      safe(async () => {
+        const s = await profile.suggestGoal(ctx.userId);
+        if (!s.goal) return { applied: false, missing: s.missing };
+        return { applied: true, goal: await users.setGoal(ctx.userId, s.goal), explanation: s.explanation };
       })),
 
     // ── Perfil ──
@@ -166,7 +193,10 @@ export function createNutritionServer(ctx: ToolContext) {
     tool('list_learnings', 'Reglas ya propuestas, aceptadas y rechazadas por el usuario.', {},
       safe(async () => (await learning.listLearnings(ctx.userId)).map((l) => ({ title: l.title, rule: l.rule, status: l.status })))),
     tool('propose_learning', 'Propone una regla nueva. No entra en vigor hasta que el usuario la valida en el chat.',
-      { title: z.string(), rule: z.string(), evidence: z.string(), confidence: z.number().min(0).max(1) },
+      {
+        scope: z.enum(['FOOD', 'PERSONAL']).describe('FOOD: sobre un alimento o plato y válida para cualquiera (valores, raciones típicas de un plato); se comparte con todos los usuarios. PERSONAL: hábito, gusto o ración de ESTE usuario; solo se aplica a él.'),
+        title: z.string(), rule: z.string(), evidence: z.string(), confidence: z.number().min(0).max(1),
+      },
       safe(async (a) => {
         const l = await learning.proposeLearning(ctx.userId, a);
         if (l.status === 'PROPOSED') emit({ type: 'learning', learningId: l.id });

@@ -7,6 +7,7 @@ export * as meals from './meals';
 export * as summaries from './summaries';
 export * as users from './users';
 export * as auth from './auth';
+export * as profile from './profile';
 export { AuthError, type SessionUser } from './auth';
 export * as learning from './learning';
 export * as settings from './settings';

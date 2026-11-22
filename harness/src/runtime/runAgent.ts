@@ -78,6 +78,8 @@ const TOOL_STATUS: Record<string, string> = {
   get_day: 'consultando tu día',
   get_history: 'revisando tu histórico',
   get_profile: 'leyendo tu perfil',
+  update_profile: 'guardando tu ficha',
+  apply_suggested_goal: 'aplicando el objetivo calculado',
   log_weight: 'anotando el peso',
   set_goal: 'actualizando el objetivo',
   get_pending_corrections: 'estudiando tus correcciones',

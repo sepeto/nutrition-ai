@@ -8,9 +8,9 @@
 
 ## Tablas por grupo
 
-- **Usuario:** `User` (email, hash de contraseña, `isAdmin`), `Session`, `UserGoal`, `UserPreference`, `WeightLog`
+- **Usuario:** `User` (email, hash de contraseña, `isAdmin`), `Session`, `UserProfile` (ficha), `UserGoal`, `UserPreference`, `WeightLog`
 - **Comidas:** `Meal`, `MealItem`, `FoodCatalog`, `MealCorrection`, `DailySummary`
-- **Aprendizaje:** `LearningRecord`
+- **Aprendizaje:** `LearningRecord` (`scope`: FOOD compartida / PERSONAL)
 - **Chat y agentes:** `ChatMessage`, `AgentRun`, `JudgeVerdict`, `TraceStep` (pasos del mapa del turno), `AppSetting`
 
 ## Cambiar el esquema

@@ -23,6 +23,10 @@ reutilizable, con mucho cuidado de no aprender de más.
 
 ## Formato de una regla
 
+- `scope`: **FOOD** si vale para cualquiera porque habla del alimento o del plato ("una ración de paella de
+  restaurante son 350 g", "este pan de molde pesa 30 g la rebanada"); se compartirá con todos los usuarios.
+  **PERSONAL** si es un hábito o gusto de este usuario ("su café es con bebida de avena", "su ración de arroz
+  son 150 g"). En la duda, PERSONAL: compartir de más afecta a otros.
 - `title`: corto y específico ("Raciones de arroz: 150 g, no 200 g").
 - `rule`: una instrucción directa para los otros agentes, en imperativo, con el cuándo y el qué.
 - `evidence`: las correcciones que la respaldan, en cifras ("3 de 3 veces bajó el arroz de 200 a 150 g").

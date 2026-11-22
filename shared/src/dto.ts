@@ -76,7 +76,35 @@ export interface LearningDTO {
   evidence: string;
   confidence: number;
   status: 'PROPOSED' | 'ACCEPTED' | 'REJECTED';
+  scope: 'FOOD' | 'PERSONAL';
   createdAt: string;
+}
+
+export type Sex = 'MALE' | 'FEMALE';
+export type ActivityLevel = 'SEDENTARY' | 'LIGHT' | 'MODERATE' | 'HIGH' | 'VERY_HIGH';
+export type GoalType = 'LOSE' | 'MAINTAIN' | 'GAIN';
+
+export interface ProfileDTO {
+  heightCm: number | null;
+  birthDate: string | null;
+  age: number | null;
+  sex: Sex | null;
+  activityLevel: ActivityLevel | null;
+  goalType: GoalType | null;
+  restrictions: string | null;
+  diet: string | null;
+  notes: string | null;
+  /** Último peso anotado (de WeightLog). */
+  weightKg: number | null;
+}
+
+/** Objetivo calculado por código (Mifflin-St Jeor). Si faltan datos, `goal` es null y `missing` dice cuáles. */
+export interface SuggestedGoalDTO {
+  goal: Macros | null;
+  bmr: number | null;
+  tdee: number | null;
+  missing: string[];
+  explanation: string;
 }
 
 /** Artefactos que el chat pinta como tarjetas interactivas. */

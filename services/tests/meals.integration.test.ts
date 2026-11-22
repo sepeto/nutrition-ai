@@ -66,7 +66,7 @@ describe('comidas', () => {
 
 describe('aprendizajes', () => {
   it('solo escribe la regla Markdown cuando el usuario la acepta', async () => {
-    const p = await learning.proposeLearning(userId, { title: 'Bebida de avena por defecto', rule: 'Cuando el usuario diga "leche" sin más, asumir bebida de avena.', evidence: '4 de 5 correcciones', confidence: 0.8 });
+    const p = await learning.proposeLearning(userId, { scope: 'FOOD', title: 'Bebida de avena por defecto', rule: 'Cuando el usuario diga "leche" sin más, asumir bebida de avena.', evidence: '4 de 5 correcciones', confidence: 0.8 });
     expect(p.status).toBe('PROPOSED');
     const dup = await learning.proposeLearning(userId, { title: 'Bebida de avena por defecto', rule: 'otra redacción de la misma regla', evidence: 'repetida', confidence: 0.5 });
     expect(dup.id).toBe(p.id);

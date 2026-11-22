@@ -158,3 +158,20 @@ describe('login y permisos', () => {
     resetLoginThrottle();
   });
 });
+
+describe('ficha del usuario', () => {
+  it('cada usuario tiene la suya; el objetivo sugerido se aplica desde la API', async () => {
+    const me = cookieOf(await login(USER.email, 'nueva-clave-456')); // la sesión de userCookie se cerró en el bloque anterior
+    const put = await call({ method: 'PUT', url: '/api/profile', payload: { heightCm: 172, birthDate: '1990-01-01', sex: 'FEMALE', activityLevel: 'LIGHT', goalType: 'MAINTAIN', restrictions: 'frutos secos' } }, me);
+    expect(put.statusCode).toBe(200);
+    expect((await call({ method: 'POST', url: '/api/goal/apply-suggested' }, me)).statusCode).toBe(400); // falta el peso
+    await call({ method: 'POST', url: '/api/weights', payload: { weightKg: 64 } }, me);
+    const got = (await call('/api/profile', me)).json();
+    expect(got.profile).toMatchObject({ heightCm: 172, restrictions: 'frutos secos', weightKg: 64 });
+    expect(got.suggested.goal.kcal).toBeGreaterThan(1200);
+    const applied = (await call({ method: 'POST', url: '/api/goal/apply-suggested' }, me)).json();
+    expect(applied).toEqual(got.suggested.goal);
+    expect((await call('/api/profile')).json().profile.restrictions).not.toBe('frutos secos'); // el admin no ve la ficha de otro
+    expect((await call({ method: 'PUT', url: '/api/profile', payload: { heightCm: 20 } }, me)).statusCode).toBe(400);
+  });
+});

@@ -19,7 +19,8 @@ agentes especializados; cada agente tiene además su propio prompt en `.claude/a
 ## Conocimiento disponible
 
 - `.claude/rules/core/` — reglas fundamentales. No se modifican solas.
-- `.claude/rules/learned/` — reglas aprendidas de este usuario, validadas por él una a una.
+- `.claude/rules/learned/` — reglas aprendidas **de alimentos** (scope FOOD), validadas por un usuario y comunes a todos.
+  Las personales (scope PERSONAL) no están aquí: cada agente las lee con `get_profile` (`personal_rules`).
 - `.claude/skills/` — procedimientos reutilizables (estimar raciones, registrar, aconsejar, aprender).
 
 Si una regla aprendida contradice a una fundamental, gana la fundamental y se avisa al usuario.

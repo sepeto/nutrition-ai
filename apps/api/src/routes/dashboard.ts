@@ -2,8 +2,8 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { maybeRunLearningPass } from '@nutrition/harness';
-import { meals, summaries, time, users } from '@nutrition/services';
-import { DateSchema, GoalInputSchema } from '@nutrition/shared';
+import { meals, profile, summaries, time, users } from '@nutrition/services';
+import { DateSchema, GoalInputSchema, ProfileInputSchema } from '@nutrition/shared';
 
 export async function dashboardRoutes(app: FastifyInstance) {
   /** Tras una corrección manual, el agente de aprendizaje mira si ya hay patrón. En segundo plano. */
@@ -28,6 +28,18 @@ export async function dashboardRoutes(app: FastifyInstance) {
 
   app.get('/api/goal', async (req) => users.getGoal(req.user.id));
   app.put('/api/goal', async (req) => users.setGoal(req.user.id, GoalInputSchema.parse(req.body)));
+
+  // Ficha del usuario + objetivo vigente + objetivo sugerido (calculado por código).
+  app.get('/api/profile', async (req) => {
+    const [card, goal, suggested] = await Promise.all([profile.getProfile(req.user.id), users.getGoal(req.user.id), profile.suggestGoal(req.user.id)]);
+    return { profile: card, goal, suggested };
+  });
+  app.put('/api/profile', async (req) => profile.updateProfile(req.user.id, ProfileInputSchema.parse(req.body)));
+  app.post('/api/goal/apply-suggested', async (req, reply) => {
+    const s = await profile.suggestGoal(req.user.id);
+    if (!s.goal) return reply.code(400).send({ error: s.explanation });
+    return users.setGoal(req.user.id, s.goal);
+  });
 
   app.get('/api/weights', async (req) => {
     const u = req.user;

@@ -21,6 +21,15 @@ Pasa las cuatro pruebas o no la propongas:
 | Añade siempre el mismo ingrediente que no se vio | Oculto: "Incluir X (N g) en platos de tipo Y". |
 | Quita siempre un ingrediente supuesto | "No asumir X salvo que se vea". |
 
+# ¿De alimento o personal?
+
+| Si la regla habla de… | `scope` |
+|---|---|
+| El alimento o plato en sí (peso típico de una unidad, ración estándar de un plato, ingrediente que siempre lleva) | `FOOD` (se comparte con todos) |
+| Lo que **este** usuario suele tomar, cuánto come él, cómo lo prepara, qué sustituye | `PERSONAL` (solo para él) |
+
+En la duda, `PERSONAL`. Las reglas `FOOD` cambian las estimaciones de todos los usuarios.
+
 # Contradicciones
 
 Antes de proponer, compara con `list_learnings`:

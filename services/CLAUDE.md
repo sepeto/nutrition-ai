@@ -14,8 +14,9 @@ dashboard pasan por la misma función.
 | `steps.ts` | Mapa del turno: guarda pasos (`TraceStep`), los arma con notas de jueces y un paso «resto» que cuadra con el coste real; reconstruye turnos antiguos desde `AgentRun` |
 | `usage.ts` | Gasto en la API: tokens y dinero por día/hora, modelo, agente y turno (sale de `AgentRun`) |
 | `users.ts` | Usuario, objetivos, preferencias, peso |
+| `profile.ts` | Ficha (altura, edad, sexo, actividad, meta, restricciones, notas) y objetivo sugerido (Mifflin-St Jeor, cálculo puro) |
 | `auth.ts` | Cuentas, contraseñas (scrypt) y sesiones. Lo usa la API y el script `scripts/users.ts` (`npm run user`) |
-| `learning.ts` | Correcciones pendientes, propuestas de regla y su validación |
+| `learning.ts` | Correcciones pendientes, propuestas de regla y su validación. `FOOD` → `.md` común; `PERSONAL` → solo BD |
 | `settings.ts` | Configuración de modelos |
 | `chat.ts` / `runs.ts` | Historial del chat · ejecuciones de agentes, veredictos y eficacia |
 | `storage.ts` | `ImageStorage`: interfaz de almacenamiento de fotos (hoy disco local) |

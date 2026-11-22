@@ -1,5 +1,7 @@
-// Aprendizaje progresivo. El Learning Agent PROPONE; solo el usuario ACEPTA. Al aceptar, la regla se
-// escribe como Markdown en la carpeta de reglas aprendidas del harness (nunca en las reglas fundamentales).
+// Aprendizaje progresivo. El Learning Agent PROPONE; solo el usuario ACEPTA. Dos tipos de regla:
+// · FOOD (sobre un alimento o plato): al aceptarla se escribe como Markdown en las reglas aprendidas del harness,
+//   que el SDK carga para TODOS los usuarios (nunca en las reglas fundamentales).
+// · PERSONAL (hábito o gusto de un usuario): solo queda en la base de datos y le llega a él por get_profile.
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { prisma, type LearningRecord } from '@nutrition/database';
@@ -8,7 +10,7 @@ import { emitChange } from './events';
 import { NotFoundError } from './meals';
 
 const toDTO = (l: LearningRecord): LearningDTO => ({
-  id: l.id, title: l.title, rule: l.rule, evidence: l.evidence, confidence: l.confidence, status: l.status, createdAt: l.createdAt.toISOString(),
+  id: l.id, title: l.title, rule: l.rule, evidence: l.evidence, confidence: l.confidence, status: l.status, scope: l.scope, createdAt: l.createdAt.toISOString(),
 });
 
 const slug = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
@@ -47,15 +49,15 @@ export async function getLearning(userId: string, id: string): Promise<LearningD
 }
 
 /**
- * Decisión del usuario. Aceptar escribe `<learnedRulesDir>/<slug>.md`; el SDK la cargará como regla
- * del proyecto en el siguiente turno. Rechazar solo cambia el estado (y sirve de señal al agente).
+ * Decisión del usuario. Aceptar una regla FOOD escribe `<learnedRulesDir>/<slug>.md`; el SDK la cargará como regla
+ * del proyecto en el siguiente turno. Una PERSONAL solo cambia de estado. Rechazar sirve de señal al agente.
  */
 export async function decideLearning(userId: string, id: string, accept: boolean, learnedRulesDir: string): Promise<LearningDTO> {
   const l = await prisma.learningRecord.findFirst({ where: { id, userId } });
   if (!l) throw new NotFoundError('Aprendizaje no encontrado');
   if (l.status !== 'PROPOSED') return toDTO(l);
   let rulePath: string | null = null;
-  if (accept) {
+  if (accept && l.scope === 'FOOD') {
     await mkdir(learnedRulesDir, { recursive: true });
     rulePath = path.join(learnedRulesDir, `${slug(l.title)}-${l.id.slice(-6)}.md`);
     const md = `# ${l.title}\n\n${l.rule}\n\n<!-- Regla aprendida. Validada por el usuario el ${new Date().toISOString().slice(0, 10)}.\n     Evidencia: ${l.evidence.replace(/-->/g, '')}\n     LearningRecord: ${l.id} -->\n`;
