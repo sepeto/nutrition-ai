@@ -4,6 +4,7 @@
 //   2. Recorre el flujo de mensajes y lo convierte en eventos de estado para la interfaz.
 //   3. Lleva la cuenta por agente (modelo, tokens, coste, latencia, herramientas).
 //   4. Vuelca la misma estructura a una traza de Langfuse.
+import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { query, type AgentDefinition, type HookCallback, type Options } from '@anthropic-ai/claude-agent-sdk';
 import { estimateCostUsd, type TokenUsage } from '@nutrition/shared';
@@ -129,10 +130,19 @@ function readGuard(dirs: string[]): HookCallback {
   };
 }
 
-function buildOptions(o: RunOptions): Options {
+let skillNames: string[] | undefined;
+/** Nombres de las skills de `workspace/.claude/skills/` (una carpeta por skill). */
+function workspaceSkills(): string[] {
+  skillNames ??= readdirSync(path.join(WORKSPACE_DIR, '.claude', 'skills'), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+  return skillNames;
+}
+
+export function buildOptions(o: RunOptions): Options {
   // Sin tareas en segundo plano: el orquestador espera a su subagente en vez de lanzarlo y seguir hablando.
   // Así el turno es una secuencia clara (y medible) y no gasta una llamada extra en "se lo he pasado al coach".
-  const env: Record<string, string | undefined> = { ...process.env, CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1', CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1' };
+  const env: Record<string, string | undefined> = { ...process.env, CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1', CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1',
+    // Sin las skills que trae Claude Code (dataviz, code-review…): los subagentes las veían en su lista.
+    CLAUDE_CODE_DISABLE_BUNDLED_SKILLS: '1' };
   delete env.CLAUDECODE; // por si el backend se lanza desde una sesión de Claude Code
   delete env.CLAUDE_CODE_ENTRYPOINT;
   return {
@@ -143,7 +153,8 @@ function buildOptions(o: RunOptions): Options {
     ...(o.systemPrompt ? { systemPrompt: o.systemPrompt } : {}),
     // Solo 'project': nunca la configuración personal (~/.claude) de quien ejecute el backend.
     settingSources: o.loadProject ? ['project'] : [],
-    ...(o.loadProject ? { skills: 'all' as const } : {}),
+    // Solo las skills del workspace: con 'all' también entraban las que trae Claude Code y las de carpetas superiores.
+    ...(o.loadProject ? { skills: workspaceSkills() } : {}),
     tools: o.builtinTools ?? [],
     allowedTools: o.allowedTools ?? [],
     mcpServers: o.mcpServers ?? {},
@@ -158,6 +169,8 @@ function buildOptions(o: RunOptions): Options {
     hooks: { PreToolUse: [{ matcher: 'Read', hooks: [readGuard(o.readableDirs ?? [])] }] },
     ...(o.outputSchema ? { outputFormat: { type: 'json_schema' as const, schema: o.outputSchema } } : {}),
     persistSession: false,
+    // Con título fijo el SDK no hace una llamada extra al modelo para inventar el nombre de la sesión.
+    title: `nutrition-${o.label}`,
     env,
   };
 }

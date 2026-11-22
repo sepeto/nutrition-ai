@@ -154,3 +154,15 @@ con `judgeModel = "<modelo> · claude-code"` (el modelo real de la sesión de Cl
 - Las correcciones del usuario entran como verdad: la nota mide aciertos reales, no solo plausibilidad.
 - Solo a petición del usuario en una sesión interactiva. No se automatiza con `claude -p` en el servidor: la
   suscripción es para uso personal, no para dar servicio a la app.
+
+## 18. Contexto de los agentes: solo lo suyo (23-11-2026)
+
+Capturando las peticiones reales al API se vio que los agentes cargaban de más:
+- `CLAUDE.md` de carpetas padre: en local el `~/.claude/CLAUDE.md` personal (≈2.500 tokens) y en producción
+  `/app/CLAUDE.md` y `/app/harness/CLAUDE.md` (documentación de desarrollo). Ahora en `claudeMdExcludes`.
+- Skills de Claude Code (dataviz, code-review…) y de `.claude/skills` de la raíz: `skills` con la lista del workspace,
+  `CLAUDE_CODE_DISABLE_BUNDLED_SKILLS=1` y `.claude` fuera de la imagen Docker.
+- Una llamada extra por sesión para generar el título: `title` fijo la evita (también en jueces y meta-juez).
+- Food Vision intentaba abrir `.claude/rules/learned/` y el hook se lo denegaba. Las reglas ya le llegan en el contexto
+  (los subagentes cargan las reglas del proyecto); se le dice que no la abra.
+Resultado medido: primera llamada del orquestador 19,5 k → 12,7 k tokens; Food Vision 12,2 k → 7,7 k.

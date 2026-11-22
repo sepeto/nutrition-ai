@@ -7,3 +7,6 @@ data
 logs
 olddata
 .git
+
+# Skills de Claude Code para desarrollar (juez externo): no son de los agentes
+.claude

@@ -1,3 +1,9 @@
 {
-  "claudeMdExcludes": ["**/FOOD_Claude_SDK/CLAUDE.md", "**/FOOD_Claude_SDK/harness/CLAUDE.md"]
+  "claudeMdExcludes": [
+    "**/FOOD_Claude_SDK/CLAUDE.md",
+    "**/FOOD_Claude_SDK/harness/CLAUDE.md",
+    "/app/CLAUDE.md",
+    "/app/harness/CLAUDE.md",
+    "**/.claude/CLAUDE.md"
+  ]
 }

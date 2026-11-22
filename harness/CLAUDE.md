@@ -13,7 +13,9 @@ Todo lo que usa el Claude Agent SDK está aquí y solo aquí. El resto de la app
 | Se cambia para | Cambiar **cómo se comporta** un agente (texto, sin tocar código) | Cambiar qué puede hacer |
 
 Este fichero y el `CLAUDE.md` de la raíz son documentación para quien programa. `workspace/.claude/settings.json`
-los excluye (`claudeMdExcludes`) para que los agentes en producción no los carguen.
+los excluye (`claudeMdExcludes`, con las rutas de local y de `/app` en el contenedor) junto con `~/.claude/CLAUDE.md`:
+Claude Code sube por las carpetas padre cargando cada `CLAUDE.md`, y sin esto los agentes leían documentación
+de desarrollo e instrucciones personales. Comprobar qué carga cada agente: `npm run contexto -w @nutrition/harness`.
 
 ## workspace/
 
@@ -50,6 +52,9 @@ los excluye (`claudeMdExcludes`) para que los agentes en producción no los carg
   `Skill`, `Agent` y las herramientas MCP propias.
 - El backend no guarda estado de conversación: el historial viaja en el prompt desde PostgreSQL.
 - La memoria automática del SDK está desactivada: el conocimiento vive en la base de datos y en `rules/`.
+- Solo las skills de `workspace/.claude/skills` (`skills: [...]` + `CLAUDE_CODE_DISABLE_BUNDLED_SKILLS`), y `title` fijo
+  para que el SDK no gaste una llamada al modelo en titular cada sesión. Las reglas (`rules/`) llegan solas al
+  contexto de todos los agentes, subagentes incluidos: no hay que pedirles que las lean.
 - Las tareas en segundo plano también (`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS`): el orquestador espera a su subagente.
   Si el SDK lanzase uno en segundo plano igualmente, `runAgent` lo cierra con su `task_notification`.
 - `includePartialMessages` está activo solo para leer el `message_delta` final de cada llamada (tokens de salida reales).

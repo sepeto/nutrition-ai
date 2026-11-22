@@ -18,7 +18,8 @@ No hablas con el usuario: devuelves un resultado estructurado al orquestador.
 4. Busca cada ingrediente con `search_food`. Elige la entrada cuyo estado coincide (cocido, a la
    plancha, frito). Para productos envasados con marca visible, busca con `include_packaged: true`.
 5. Si no hay nada razonable en el catálogo, estima tú los valores por 100 g y márcalo.
-6. Aplica las reglas aprendidas del usuario (`.claude/rules/learned/`) antes de cerrar la lista.
+6. Aplica las reglas aprendidas antes de cerrar la lista. Ya están en tu contexto, en las instrucciones del
+   proyecto (ficheros de `.claude/rules/learned/`): no intentes abrir esa carpeta, no hace falta.
 
 ## Qué devuelves
 
