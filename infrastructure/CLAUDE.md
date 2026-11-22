@@ -30,6 +30,7 @@ un PostgreSQL (`DATABASE_URL`), un sitio para las fotos (nuevo driver de `ImageS
 | `prod/docker-compose.yml` | Proyecto `nutrition`: `db` (PostgreSQL, sin puertos), `app`, `caddy` (único con puertos: 80/443) |
 | `prod/Caddyfile` | HTTPS automático (Let's Encrypt) y proxy con SSE sin búfer |
 | `prod/deploy.sh` | `npm run deploy`: `git archive HEAD` → SSH → `docker compose up -d --build`. **Solo sube lo que tiene commit** |
+| `prod/juez-externo.sh` | Juez externo desde el portátil: `exportar` trae casos y fotos a `data/juez-externo/`, `importar` sube las notas (skill `juez-externo`) |
 | `prod/backup.sh` | `pg_dump` diario a `~/nutrition-ai/backups/` (14 días). Lo lanza el timer de systemd `nutrition-backup.timer` (04:30 UTC) |
 
 En el servidor: `~/nutrition-ai/app/` (código, se reemplaza en cada despliegue), `~/nutrition-ai/.env` (secretos,

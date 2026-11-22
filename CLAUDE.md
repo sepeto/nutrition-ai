@@ -47,6 +47,7 @@ npm run smoke -w @nutrition/harness -- "he comido..." [foto]   # un turno real d
 npm run eval           # fotos de referencia contra Food Vision (gasta API)
 npm run db:reset-data  # borra comidas, chat y ejecuciones; conserva usuario y catálogo
 npm run user -- lista  # usuarios: lista · crear --email E [--admin] · password <usuario> · email · admin · cerrar-sesiones
+npm run juez -- exportar|importar   # juez externo (Claude Code); contra prod: infrastructure/prod/juez-externo.sh (skill juez-externo)
 ```
 
 ## Convenciones

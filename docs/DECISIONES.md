@@ -142,3 +142,15 @@ El catálogo de alimentos es común a todos los usuarios. Las reglas aprendidas,
 - **Reglas aprendidas con `scope`**: `FOOD` (sobre el alimento o el plato) se escribe en `rules/learned/*.md` y vale
   para todos; `PERSONAL` (hábito de un usuario) solo vive en la base de datos y le llega por `get_profile`
   (`personal_rules`). En la duda, el agente elige PERSONAL. La tarjeta del chat dice a quién afecta antes de validarla.
+
+## 17. Juez externo con Claude Code (22-11-2026)
+
+Además de los jueces por API, las ejecuciones se pueden puntuar desde Claude Code con la suscripción
+(skill `.claude/skills/juez-externo`, script `harness/scripts/juez-externo.ts`, envoltorio `infrastructure/prod/juez-externo.sh`).
+Exporta rúbrica + encargo + respuesta + fotos + correcciones del usuario, y guarda la nota como un `JudgeVerdict`
+con `judgeModel = "claude-fable-5-2 · claude-code"`, así sale en Eficacia junto a los demás jueces.
+- Por qué: Fable no se puede usar como juez por API y es el mejor referente; sirve para calibrar si el juez barato
+  de tiempo real (Haiku) puntúa parecido.
+- Las correcciones del usuario entran como verdad: la nota mide aciertos reales, no solo plausibilidad.
+- Solo a petición del usuario en una sesión interactiva. No se automatiza con `claude -p` en el servidor: la
+  suscripción es para uso personal, no para dar servicio a la app.

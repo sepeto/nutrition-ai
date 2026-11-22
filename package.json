@@ -17,6 +17,7 @@
     "db:reset-data": "tsx --env-file=.env database/scripts/reset-data.ts",
     "user": "tsx --env-file-if-exists=.env services/scripts/users.ts",
     "deploy": "bash infrastructure/prod/deploy.sh",
+    "juez": "tsx --env-file-if-exists=.env harness/scripts/juez-externo.ts",
     "db:seed": "npm run seed -w @nutrition/database",
     "langfuse:up": "docker compose -p langfuse -f infrastructure/langfuse/docker-compose.yml --env-file infrastructure/langfuse/langfuse.env up -d",
     "langfuse:down": "docker compose -p langfuse -f infrastructure/langfuse/docker-compose.yml --env-file infrastructure/langfuse/langfuse.env down",
