@@ -1,0 +1,200 @@
+<title>Tareas Nutrition AI</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&display=swap">
+<style>
+/* Layout: tablero kanban de 4 columnas (se apilan en móvil) con la ficha de la tarea abierta debajo; después, la tabla de prioridad por RICE. */
+:root {
+  --bg: #f4f5f2; --surface: #ffffff; --surface2: #ecefea; --ink: #1c221f; --muted: #5b6560; --faint: #8a938e; --line: #dde2dc;
+  --accent: #2f7d5b; --accent-soft: #e2efe8;
+  --hi: #2f7d5b; --hi-soft: #e2efe8; --md: #9c5d12; --md-soft: #f6ead9; --lo: #5b6560; --lo-soft: #ecefea;
+  --a-calidad: #2a78d6; --a-velocidad: #eb6834; --a-coste: #1baf7a; --a-limpieza: #6250d6; --a-producto: #e87ba4;
+  --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121614; --surface: #1a1f1c; --surface2: #232a25; --ink: #e5eae6; --muted: #9ba59f; --faint: #6f7a74; --line: #2c3430;
+    --accent: #6cc59b; --accent-soft: #1e3228; --hi: #6cc59b; --hi-soft: #1e3228; --md: #e2a25a; --md-soft: #33281a; --lo: #9ba59f; --lo-soft: #232a25;
+    --a-calidad: #3987e5; --a-velocidad: #d95926; --a-coste: #199e70; --a-limpieza: #9085e9; --a-producto: #d55181; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121614; --surface: #1a1f1c; --surface2: #232a25; --ink: #e5eae6; --muted: #9ba59f; --faint: #6f7a74; --line: #2c3430;
+  --accent: #6cc59b; --accent-soft: #1e3228; --hi: #6cc59b; --hi-soft: #1e3228; --md: #e2a25a; --md-soft: #33281a; --lo: #9ba59f; --lo-soft: #232a25;
+  --a-calidad: #3987e5; --a-velocidad: #d95926; --a-coste: #199e70; --a-limpieza: #9085e9; --a-producto: #d55181; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 14.5px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 56px; }
+main { max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+h1, h2, h3 { font-family: var(--display); margin: 0; line-height: 1.15; text-wrap: balance; }
+h1 { font-size: clamp(26px, 4.5vw, 36px); }
+h2 { font-size: 19px; }
+p { margin: 0; }
+code { font-family: var(--mono); font-size: 0.86em; background: var(--surface2); padding: 1px 4px; border-radius: 4px; }
+.top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 12px; }
+.eyebrow { font-family: var(--mono); font-size: 11.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+.meta { color: var(--muted); font-size: 13px; }
+.filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-btn { font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 4px 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.chip-btn[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.chip-btn:focus-visible, .card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+.board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.col { background: var(--surface2); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.col-head { display: flex; justify-content: space-between; align-items: baseline; padding: 2px 4px 4px; }
+.col-head h3 { font-size: 14px; font-family: var(--body); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+.col-head span { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.empty { color: var(--faint); font-size: 13px; padding: 8px 4px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; cursor: pointer; text-align: left; font: inherit; color: inherit; width: 100%; }
+.card:hover { border-color: var(--faint); }
+.card[aria-expanded="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.card .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.card .id { font-family: var(--mono); font-size: 11.5px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+.card .t { font-weight: 600; font-size: 14px; line-height: 1.3; }
+.rice { font-family: var(--mono); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.tag { font-size: 11.5px; padding: 1px 7px; border-radius: 999px; font-family: var(--mono); }
+.tag.alto { background: var(--hi-soft); color: var(--hi); }
+.tag.medio { background: var(--md-soft); color: var(--md); }
+.tag.bajo { background: var(--lo-soft); color: var(--lo); }
+.tag.esf { background: var(--surface2); color: var(--muted); }
+.card .res { font-size: 12.5px; color: var(--muted); border-top: 1px dashed var(--line); padding-top: 6px; }
+.detail { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 20px; }
+.detail .body { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.detail h4 { margin: 0 0 4px; font-size: 12px; font-family: var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+.detail .body p + p { margin-top: 8px; }
+.detail .side { display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
+.formula { background: var(--surface2); border-radius: 8px; padding: 8px 10px; font-family: var(--mono); font-size: 12px; }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+th, td { padding: 8px 10px; border-top: 1px solid var(--line); text-align: left; vertical-align: middle; }
+thead th { border-top: 0; background: var(--surface2); font-family: var(--mono); font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); font-weight: 500; white-space: nowrap; }
+td.n { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+td .bar { height: 6px; border-radius: 3px; background: var(--accent); min-width: 2px; }
+.help { color: var(--muted); font-size: 13px; max-width: 90ch; }
+footer { color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line); padding-top: 12px; }
+@media (max-width: 900px) { .board { grid-template-columns: repeat(2, minmax(0, 1fr)); } .detail { grid-template-columns: 1fr; } }
+@media (max-width: 520px) { .board { grid-template-columns: 1fr; } }
+</style>
+
+<main>
+  <div class="top">
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <div class="eyebrow">Nutrition AI · tareas</div>
+      <h1>Tablero de mejoras</h1>
+      <p class="meta" id="summary"></p>
+    </div>
+    <div class="filters" id="filters" role="group" aria-label="Filtrar por área"></div>
+  </div>
+
+  <div class="board" id="board"></div>
+  <section class="detail" id="detail" hidden></section>
+
+  <section style="display:flex;flex-direction:column;gap:10px">
+    <h2>Prioridad por RICE</h2>
+    <p class="help">RICE = alcance × impacto × confianza ÷ esfuerzo. <b>Alcance</b> de 1 a 10: qué parte de los turnos o usuarios toca (10 = todos). <b>Impacto</b>: 0,25 mínimo · 0,5 bajo · 1 medio · 2 alto · 3 enorme. <b>Confianza</b>: 0,5 intuición · 0,8 hay datos · 1 medido. <b>Esfuerzo</b> en días de trabajo.</p>
+    <div class="table-wrap"><table id="prio"><thead><tr><th>Tarea</th><th>Estado</th><th style="text-align:right">Alcance</th><th style="text-align:right">Impacto</th><th style="text-align:right">Confianza</th><th style="text-align:right">Esfuerzo</th><th style="text-align:right">RICE</th><th style="width:16%"></th></tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <footer>Generado el __FECHA__ desde <code>tareas/NUT-*.md</code> con <code>npm run tareas</code>. Las tareas nuevas las propone la skill <code>tareas</code> en Claude Code y solo se crean cuando las apruebas.</footer>
+</main>
+
+<script>
+const TASKS = __DATA__;
+const COLS = [['backlog', 'Backlog'], ['siguiente', 'Siguiente'], ['en-curso', 'En curso'], ['hecho', 'Hecho']];
+const AREAS = ['calidad', 'velocidad', 'coste', 'limpieza', 'producto'];
+const ESF = { XS: 'XS · <1 h', S: 'S · ≤ medio día', M: 'M · 1-2 días', L: 'L · >2 días' };
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => String(n).replace('.', ',');
+let area = null;
+let open = null;
+try { area = localStorage.getItem('tareas-area'); open = localStorage.getItem('tareas-open'); } catch (e) {}
+
+function visible() { return TASKS.filter((t) => t.estado !== 'descartada' && (!area || t.area === area)); }
+function areaDot(a) { return `<i class="dot" style="background:var(--a-${a}, var(--faint))"></i>`; }
+
+function renderFilters() {
+  const used = AREAS.filter((a) => TASKS.some((t) => t.area === a));
+  $('filters').innerHTML = [`<button class="chip-btn" data-a="" aria-pressed="${!area}">Todas</button>`]
+    .concat(used.map((a) => `<button class="chip-btn" data-a="${a}" aria-pressed="${area === a}">${areaDot(a)}${a}</button>`)).join('');
+  $('filters').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+    area = b.dataset.a || null;
+    try { area ? localStorage.setItem('tareas-area', area) : localStorage.removeItem('tareas-area'); } catch (e) {}
+    render();
+  }));
+}
+
+function card(t) {
+  const done = t.estado === 'hecho';
+  return `<button class="card" data-id="${t.id}" aria-expanded="${open === t.id}">
+    <span class="row"><span class="id">${areaDot(t.area)}${t.id}</span><span class="rice" title="Puntuación RICE">RICE ${fmt(t.rice.score)}</span></span>
+    <span class="t">${t.titulo}</span>
+    <span class="tags"><span class="tag ${t.impacto}">impacto ${t.impacto}</span><span class="tag esf">${t.esfuerzo}</span>${done && t.cerrada ? `<span class="tag esf">${t.cerrada}</span>` : ''}</span>
+    ${done && t.resultado ? `<span class="res">${t.resultado.replace(/<[^>]+>/g, '').slice(0, 140)}${t.resultado.length > 140 ? '…' : ''}</span>` : ''}
+  </button>`;
+}
+
+function renderBoard() {
+  const ts = visible();
+  $('board').innerHTML = COLS.map(([k, name]) => {
+    const items = ts.filter((t) => t.estado === k).sort((a, b) => k === 'hecho' ? String(b.cerrada).localeCompare(String(a.cerrada)) : b.rice.score - a.rice.score);
+    return `<div class="col"><div class="col-head"><h3>${name}</h3><span>${items.length}</span></div>${items.map(card).join('') || '<div class="empty">Nada aquí.</div>'}</div>`;
+  }).join('');
+  $('board').querySelectorAll('.card').forEach((c) => c.addEventListener('click', () => {
+    open = open === c.dataset.id ? null : c.dataset.id;
+    try { open ? localStorage.setItem('tareas-open', open) : localStorage.removeItem('tareas-open'); } catch (e) {}
+    render();
+    if (open) $('detail').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' });
+  }));
+}
+
+function renderDetail() {
+  const t = TASKS.find((x) => x.id === open);
+  $('detail').hidden = !t;
+  if (!t) return;
+  const r = t.rice;
+  $('detail').innerHTML = `<div class="body">
+      <div><div class="eyebrow">${t.id} · ${t.area}</div><h2 style="margin-top:4px">${t.titulo}</h2></div>
+      <div><h4>Qué</h4><p>${t.que}</p></div>
+      <div><h4>Por qué</h4><p>${t.porque}</p></div>
+      <div><h4>Resultado esperado</h4><p>${t.esperado}</p></div>
+      ${t.resultado ? `<div><h4>Resultado</h4><p>${t.resultado}</p></div>` : ''}
+    </div>
+    <div class="side">
+      <dl class="kv">
+        <dt>Estado</dt><dd>${t.estado}</dd>
+        <dt>Impacto</dt><dd>${t.impacto}</dd>
+        <dt>Esfuerzo</dt><dd>${ESF[t.esfuerzo] ?? t.esfuerzo}</dd>
+        <dt>Creada</dt><dd>${t.creada ?? ''}</dd>
+        ${t.cerrada ? `<dt>Cerrada</dt><dd>${t.cerrada}</dd>` : ''}
+      </dl>
+      <div class="formula">RICE = ${fmt(r.reach)} × ${fmt(r.impact)} × ${fmt(r.confidence)} ÷ ${fmt(r.effort)} = <b>${fmt(r.score)}</b></div>
+      <div style="color:var(--muted)">Origen: ${t.origen ?? '—'}</div>
+      <div style="color:var(--faint);font-family:var(--mono);font-size:11.5px">tareas/${t.file}</div>
+    </div>`;
+}
+
+function renderPrio() {
+  const ts = visible().filter((t) => t.estado !== 'hecho').sort((a, b) => b.rice.score - a.rice.score);
+  const max = Math.max(1, ...ts.map((t) => t.rice.score));
+  $('prio').querySelector('tbody').innerHTML = ts.map((t) => `<tr>
+    <td>${areaDot(t.area)} <span style="font-family:var(--mono);font-size:12px;color:var(--muted)">${t.id}</span> ${t.titulo}</td>
+    <td>${t.estado}</td><td class="n">${fmt(t.rice.reach)}</td><td class="n">${fmt(t.rice.impact)}</td><td class="n">${fmt(t.rice.confidence)}</td><td class="n">${fmt(t.rice.effort)} d</td>
+    <td class="n"><b>${fmt(t.rice.score)}</b></td><td><div class="bar" style="width:${(t.rice.score / max) * 100}%"></div></td></tr>`).join('') || '<tr><td colspan="8" style="color:var(--muted)">No hay tareas abiertas.</td></tr>';
+}
+
+function render() {
+  const open_ = TASKS.filter((t) => !['hecho', 'descartada'].includes(t.estado)).length;
+  const done = TASKS.filter((t) => t.estado === 'hecho').length;
+  const disc = TASKS.filter((t) => t.estado === 'descartada').length;
+  $('summary').textContent = `${open_} abiertas · ${done} hechas${disc ? ` · ${disc} descartadas` : ''}`;
+  renderFilters(); renderBoard(); renderDetail(); renderPrio();
+}
+if (open && !TASKS.some((t) => t.id === open)) open = null;
+render();
+</script>

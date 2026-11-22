@@ -16,6 +16,7 @@ Monorepo npm workspaces, TypeScript ESM ejecutado con `tsx` (no hay paso de comp
 | `apps/web/` | Interfaz (Next.js), móvil primero | `apps/web/CLAUDE.md` |
 | `infrastructure/` | Docker: PostgreSQL y Langfuse | `infrastructure/CLAUDE.md` |
 | `docs/` | `arquitectura.html` (diagramas) y `DECISIONES.md` (por qué está hecho así) | — |
+| `tareas/` | Mini Jira: una tarea por `.md`, tablero kanban con RICE (`npm run tareas`, skill `tareas`) | `tareas/README.md` |
 | `prototipo/` | Maqueta HTML aprobada por el usuario. Referencia visual, no se ejecuta | — |
 
 Dependencias, siempre en este sentido: `web → api → harness → services → database`, y todos pueden usar `shared`.
