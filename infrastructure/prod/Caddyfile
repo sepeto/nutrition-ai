@@ -1,0 +1,17 @@
+# Caddy: HTTPS automático (Let's Encrypt) para SITE_ADDRESS y proxy hacia la web.
+# flush_interval -1: entrega los eventos SSE del chat al momento, sin acumularlos.
+# Sin `encode`: comprimir retendría los eventos SSE (como `compress: false` en next.config.ts).
+{$SITE_ADDRESS} {
+	request_body {
+		max_size 50MB
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "same-origin"
+		-Server
+	}
+	reverse_proxy app:3200 {
+		flush_interval -1
+	}
+}

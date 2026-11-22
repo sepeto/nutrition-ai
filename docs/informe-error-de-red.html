@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Informe · error de red en el chat</title>
+<style>
+  :root { --page:#f9f9f7; --surface:#fcfcfb; --surface2:#f0efec; --ink:#0b0b0b; --ink2:#52514e; --muted:#898781; --line:rgba(11,11,11,.12);
+          --ok:#1baf7a; --ok-bg:#e3f6ee; --bad:#d03b3b; --bad-bg:#fbe9e9; --warn:#eb6834; --warn-bg:#fdeee6; --info:#2a78d6; --info-bg:#e6f0fb; }
+  @media (prefers-color-scheme: dark) {
+    :root { --page:#0d0d0d; --surface:#1a1a19; --surface2:#262624; --ink:#f0efec; --ink2:#c3c2b7; --muted:#898781; --line:rgba(255,255,255,.14);
+            --ok:#2fc48d; --ok-bg:#16322a; --bad:#e66767; --bad-bg:#3a1c1c; --warn:#f08455; --warn-bg:#3a2419; --info:#5a9ff0; --info-bg:#1b2a3d; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--page); color:var(--ink); font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  .wrap { max-width:860px; margin:0 auto; padding:28px 16px 70px; }
+  h1 { font-size:27px; margin:0 0 4px; letter-spacing:-.02em; }
+  h2 { font-size:20px; margin:40px 0 8px; }
+  p { margin:6px 0 12px; color:var(--ink2); max-width:72ch; }
+  .meta { color:var(--muted); font-size:13.5px; }
+  code { font:13.5px ui-monospace,Consolas,monospace; background:var(--surface2); padding:1px 5px; border-radius:5px; }
+  .panel { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:16px 18px; margin:12px 0; overflow-x:auto; }
+  .verdict { border-left:5px solid var(--info); background:var(--info-bg); border-radius:12px; padding:14px 16px; margin:16px 0; }
+  .verdict b { color:var(--ink); } .verdict p { color:var(--ink); margin:0 0 6px; } .verdict p:last-child { margin:0; }
+  /* Línea de tiempo */
+  .tl { list-style:none; margin:0; padding:0; }
+  .tl li { display:grid; grid-template-columns:78px 16px 1fr; gap:10px; padding:9px 0; align-items:start; }
+  .tl time { font:600 13.5px ui-monospace,Consolas,monospace; color:var(--muted); padding-top:2px; }
+  .tl i { width:12px; height:12px; border-radius:50%; margin-top:6px; background:var(--muted); }
+  .tl .ok i { background:var(--ok); } .tl .bad i { background:var(--bad); } .tl .warn i { background:var(--warn); }
+  .tl b { color:var(--ink); } .tl span { color:var(--ink2); font-size:14.5px; }
+  .src { display:block; font-size:12.5px; color:var(--muted); margin-top:2px; }
+  table { border-collapse:collapse; width:100%; font-size:14.5px; }
+  th { text-align:left; color:var(--muted); font-size:12.5px; padding:6px 10px; white-space:nowrap; }
+  td { padding:9px 10px; border-top:1px solid var(--line); vertical-align:top; color:var(--ink2); }
+  td:first-child { color:var(--ink); font-weight:600; }
+  .tag { display:inline-block; font-size:12px; font-weight:700; padding:2px 8px; border-radius:99px; white-space:nowrap; }
+  .t-bad { background:var(--bad-bg); color:var(--bad); } .t-warn { background:var(--warn-bg); color:var(--warn); } .t-ok { background:var(--ok-bg); color:var(--ok); } .t-info { background:var(--info-bg); color:var(--info); }
+  ol.plan { padding-left:20px; color:var(--ink2); } ol.plan li { margin:8px 0; } ol.plan b { color:var(--ink); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>Error de red en el chat</h1>
+<div class="meta">Incidencia del 22 de noviembre de 2026, 14:53 · Informe de diagnóstico · Nada de lo propuesto está hecho todavía</div>
+
+<div class="verdict">
+  <p><b>Tu mensaje no se perdió y la respuesta existe.</b> El servidor recibió las 4 fotos, trabajó 51 segundos y guardó la respuesta. Lo que se cortó fue la conexión entre tu móvil y el portátil, a los 21 segundos de enviar. La app no supo recuperarse y te enseñó un error.</p>
+  <p>La causa más probable es la que sospechas: el móvil salió de la wifi de casa. La dirección <code>192.168.0.81</code> solo existe dentro de tu red.</p>
+</div>
+
+<h2>Qué pasó, según los registros</h2>
+<div class="panel">
+  <ul class="tl">
+    <li class="ok"><time>14:53:13</time><i></i><span><b>Envías un mensaje con 4 fotos.</b> El servidor lo recibe y lo guarda.<span class="src">Tabla ChatMessage: mensaje de usuario a las 14:53:13</span></span></li>
+    <li class="bad"><time>14:53:34</time><i></i><span><b>Se cortan a la vez las dos conexiones del móvil</b>: la del mensaje (a los 20,8 s) y la del canal de avisos en vivo (a los 20,1 s). Que caigan juntas apunta a que el móvil perdió la red, no a un fallo del servidor.<span class="src">Log de la web: <code>POST /api/chat … in 20.8s</code> y <code>GET /api/events … in 20.1s</code></span></span></li>
+    <li class="bad"><time>14:53:34</time><i></i><span><b>La app muestra "error de red"</b> e intenta recargar los mensajes una sola vez, en ese mismo instante, sin red y con la respuesta aún sin terminar. No lo vuelve a intentar.</span></li>
+    <li class="ok"><time>14:54:02</time><i></i><span><b>El servidor termina el trabajo</b> (50,8 s en total) y guarda la respuesta: "Ya he guardado las cuatro etiquetas…". Para él todo fue bien.<span class="src">Log del backend: <code>turno de chat · ms 50842 · ok true</code></span></span></li>
+    <li class="warn"><time>desde 14:54</time><i></i><span><b>Ninguna petición más del móvil.</b> Coincide con haber salido de casa.<span class="src">Log de la web: sin actividad posterior</span></span></li>
+  </ul>
+</div>
+<p>La respuesta te aparecerá sola al abrir la app de nuevo en la wifi de casa. No reenvíes las fotos: se duplicaría el trabajo.</p>
+<p>Lo que no puedo afirmar con certeza es <i>por qué</i> se cortó la red del móvil (salir de casa, cambio a datos, bloqueo de pantalla). Los registros solo muestran que las dos conexiones cayeron en el mismo segundo.</p>
+
+<h2>Problemas que esto destapa</h2>
+<div class="panel">
+  <table>
+    <tr><th>Problema</th><th>Qué provoca</th><th>Gravedad</th></tr>
+    <tr><td>La app solo funciona en la wifi de casa</td><td>Fuera de casa no hay conexión posible con el portátil. Es la limitación de fondo.</td><td><span class="tag t-bad">Alta</span></td></tr>
+    <tr><td>Una respuesta depende de una única conexión abierta 20–50 s</td><td>En un móvil eso es frágil: bloquear la pantalla, cambiar de wifi a datos o un bache de cobertura la cortan. El servidor sigue trabajando, pero la app ya no escucha.</td><td><span class="tag t-bad">Alta</span></td></tr>
+    <tr><td>No se recupera la respuesta</td><td>La respuesta está guardada, pero la app solo la busca una vez, justo cuando no hay red. Hay que recargar a mano.</td><td><span class="tag t-bad">Alta</span></td></tr>
+    <tr><td>No hay botón de reintentar</td><td>Y además el texto y las fotos se borran del cuadro de escritura antes de saber si el envío funcionó.</td><td><span class="tag t-warn">Media</span></td></tr>
+    <tr><td>Reintentar hoy duplicaría la comida</td><td>Cada envío se trata como un mensaje nuevo. Si reenvías la misma foto se registra otra vez y se paga otra vez.</td><td><span class="tag t-warn">Media</span></td></tr>
+    <tr><td>El error no queda registrado</td><td>El backend anotó "ok" y la web anotó "200". El fallo solo existió en tu pantalla. En Monitor no hay rastro.</td><td><span class="tag t-warn">Media</span></td></tr>
+    <tr><td>El mensaje de error no distingue causas</td><td>"Error de red" vale igual para "sin conexión", "servidor apagado" y "el agente falló".</td><td><span class="tag t-info">Baja</span></td></tr>
+    <tr><td>Reinicios del servidor mientras lo usabas</td><td>Hoy reinicié el backend 13 veces para aplicar cambios. Entre las 14:44 y las 14:47 hubo varios; la web devolvió errores 502 en esos huecos. Es propio de estar desarrollando, pero a ti te llega como fallo.</td><td><span class="tag t-info">Baja</span></td></tr>
+  </table>
+</div>
+
+<h2>Soluciones propuestas</h2>
+<div class="panel">
+  <table>
+    <tr><th>Solución</th><th>Qué arregla</th><th>Esfuerzo</th></tr>
+    <tr><td>Recuperación automática</td><td>Si la conexión se corta, la app deja el mensaje como "esperando respuesta" y la sigue buscando cada pocos segundos, y también al volver la red o al reabrir la app. En el caso de hoy no habrías visto ningún error.</td><td><span class="tag t-ok">Pequeño</span></td></tr>
+    <tr><td>Identificador por mensaje</td><td>El móvil pone un identificador único a cada envío. Si llega repetido, el servidor devuelve la respuesta que ya tiene en vez de procesarlo otra vez. Hace que reintentar sea seguro y gratis.</td><td><span class="tag t-ok">Pequeño</span></td></tr>
+    <tr><td>Botón "Reintentar" que conserva lo enviado</td><td>El mensaje fallido se queda en pantalla con su texto y fotos y un botón. Solo se ofrece cuando el servidor confirma que no tiene respuesta.</td><td><span class="tag t-ok">Pequeño</span></td></tr>
+    <tr><td>Registrar los fallos</td><td>El backend anota cuándo el cliente se desconecta a mitad de turno, y la app envía sus errores al servidor en cuanto recupera la red. Monitor los enseña con hora, causa y el mensaje afectado.</td><td><span class="tag t-ok">Pequeño</span></td></tr>
+    <tr><td>Mensajes de error claros + aviso de "sin conexión"</td><td>Distinguir "no hay red", "no llego al servidor (¿estás fuera de casa?)" y "el agente falló". Una franja visible cuando no hay conexión.</td><td><span class="tag t-ok">Pequeño</span></td></tr>
+    <tr><td>Procesar en segundo plano</td><td>El servidor acepta el mensaje al instante y trabaja por su cuenta; la app consulta el estado. La respuesta deja de depender de una conexión larga. Es el arreglo de fondo de la fragilidad.</td><td><span class="tag t-warn">Medio</span></td></tr>
+    <tr><td>Acceso fuera de casa</td><td>Desplegar en la nube con HTTPS y login. Ya está en <code>docs/PLAN_ANDROID.md</code> como fase posterior. Alternativa intermedia: una red privada tipo Tailscale entre móvil y portátil, sin exponer nada a internet.</td><td><span class="tag t-bad">Grande</span></td></tr>
+  </table>
+</div>
+
+<h2>Orden recomendado</h2>
+<ol class="plan">
+  <li><b>Recuperación automática + identificador por mensaje.</b> Juntas resuelven el caso de hoy y hacen seguro todo lo demás.</li>
+  <li><b>Botón de reintentar y mensajes claros.</b> Se apoyan en el punto 1.</li>
+  <li><b>Registro de fallos en Monitor.</b> Para que el próximo incidente se diagnostique mirando la app, no los ficheros.</li>
+  <li><b>Proceso en segundo plano.</b> Cuando lo anterior esté asentado.</li>
+  <li><b>Acceso fuera de casa.</b> Decisión aparte: red privada ahora, o nube cuando toque.</li>
+</ol>
+<p>Los puntos 1 a 3 son cambios acotados en la web y en la ruta del chat; no tocan agentes ni datos.</p>
+
+</div>
+</body>
+</html>

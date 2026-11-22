@@ -1,0 +1,11 @@
+{
+  "_como_usarlo": "Pon tus fotos en harness/evals/photos/ y describe aquí qué había de verdad en el plato (mejor si lo pesaste). Luego: npm run eval",
+  "cases": [
+    {
+      "photo": "carbonara.jpg",
+      "text": "",
+      "kcal": [600, 950],
+      "mustInclude": ["pasta"]
+    }
+  ]
+}

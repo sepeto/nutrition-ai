@@ -1,0 +1,62 @@
+// Datos del dashboard y correcciones manuales. Sin LLM: todo son llamadas directas a servicios.
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { maybeRunLearningPass } from '@nutrition/harness';
+import { meals, summaries, time, users } from '@nutrition/services';
+import { DateSchema, GoalInputSchema } from '@nutrition/shared';
+
+export async function dashboardRoutes(app: FastifyInstance) {
+  /** Tras una corrección manual, el agente de aprendizaje mira si ya hay patrón. En segundo plano. */
+  const afterCorrection = (userId: string) => void maybeRunLearningPass(userId).catch((e) => app.log.warn({ err: String(e) }, 'pasada de aprendizaje fallida'));
+
+  app.get('/api/meta', async (req) => {
+    const u = req.user;
+    return { user: u.name, email: u.email, isAdmin: u.isAdmin, timezone: u.timezone, today: time.today(u.timezone) };
+  });
+
+  app.get('/api/day', async (req) => {
+    const u = req.user;
+    const { date } = z.object({ date: DateSchema.optional() }).parse(req.query);
+    return summaries.getDay(u.id, date ?? time.today(u.timezone));
+  });
+
+  app.get('/api/range', async (req) => {
+    const u = req.user;
+    const q = z.object({ end: DateSchema.optional(), days: z.coerce.number().int().min(1).max(366).default(7) }).parse(req.query);
+    return summaries.getRange(u.id, q.end ?? time.today(u.timezone), q.days);
+  });
+
+  app.get('/api/goal', async (req) => users.getGoal(req.user.id));
+  app.put('/api/goal', async (req) => users.setGoal(req.user.id, GoalInputSchema.parse(req.body)));
+
+  app.get('/api/weights', async (req) => {
+    const u = req.user;
+    const q = z.object({ days: z.coerce.number().int().min(1).max(366).default(30) }).parse(req.query);
+    return users.listWeights(u.id, time.today(u.timezone), q.days);
+  });
+  app.post('/api/weights', async (req) => {
+    const b = z.object({ weightKg: z.number(), date: DateSchema.optional() }).parse(req.body);
+    return users.logWeight(req.user.id, b.weightKg, b.date);
+  });
+
+  app.get('/api/meals/:id', async (req) => meals.getMeal(req.user.id, (req.params as { id: string }).id));
+
+  app.patch('/api/meal-items/:id', async (req) => {
+    const u = req.user;
+    const { grams } = z.object({ grams: z.number() }).parse(req.body);
+    const meal = await meals.updateItemGrams(u.id, (req.params as { id: string }).id, grams, 'DASHBOARD');
+    afterCorrection(u.id);
+    return meal;
+  });
+  app.delete('/api/meal-items/:id', async (req) => {
+    const u = req.user;
+    const meal = await meals.removeItem(u.id, (req.params as { id: string }).id, 'DASHBOARD');
+    afterCorrection(u.id);
+    return meal;
+  });
+  app.delete('/api/meals/:id', async (req) => {
+    const u = req.user;
+    await meals.deleteMeal(u.id, (req.params as { id: string }).id, 'DASHBOARD');
+    return { deleted: true };
+  });
+}

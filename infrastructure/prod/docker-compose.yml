@@ -1,0 +1,61 @@
+# Producción en Oracle Cloud (máquina `ia-bots`). Lo lanza `deploy.sh`; no se usa en local.
+# Solo Caddy publica puertos (80/443). App y PostgreSQL viven en la red interna de Docker, sin puertos al host,
+# así no chocan con otros servicios de la máquina (p. ej. los bots y su Mongo).
+# Configuración: ~/nutrition-ai/.env en el servidor (fuera de la carpeta del código, que se reemplaza en cada despliegue).
+name: nutrition
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: nutrition
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?falta POSTGRES_PASSWORD en .env}
+      POSTGRES_DB: nutrition
+    volumes:
+      - pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nutrition -d nutrition"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  app:
+    build:
+      context: ../..
+      dockerfile: infrastructure/prod/Dockerfile
+    restart: unless-stopped
+    env_file: ../../../.env
+    environment:
+      DATABASE_URL: postgresql://nutrition:${POSTGRES_PASSWORD}@db:5432/nutrition
+      COOKIE_SECURE: "true"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - uploads:/app/data/uploads
+      - learned:/app/harness/workspace/.claude/rules/learned
+      - logs:/app/logs
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?falta SITE_ADDRESS en .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+
+volumes:
+  pg:
+  uploads:
+  learned:
+  logs:
+  caddy_data:
+  caddy_config:

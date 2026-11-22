@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nutrition AI · Arquitectura</title>
+<style>
+  :root {
+    --page:#f9f9f7; --surface:#fcfcfb; --surface2:#f0efec; --ink:#0b0b0b; --ink2:#52514e; --muted:#898781; --line:rgba(11,11,11,.12);
+    --agent:#6250d6; --agent-bg:#ecebfb; --code:#2a78d6; --code-bg:#e6f0fb; --data:#1baf7a; --data-bg:#e3f6ee; --obs:#eb6834; --obs-bg:#fdeee6; --user:#52514e; --user-bg:#f0efec;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page:#0d0d0d; --surface:#1a1a19; --surface2:#262624; --ink:#f0efec; --ink2:#c3c2b7; --muted:#898781; --line:rgba(255,255,255,.14);
+      --agent:#9085e9; --agent-bg:#2b2944; --code:#5a9ff0; --code-bg:#1b2a3d; --data:#2fc48d; --data-bg:#16322a; --obs:#f08455; --obs-bg:#3a2419; --user:#c3c2b7; --user-bg:#262624;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--page); color:var(--ink); font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  .wrap { max-width:1060px; margin:0 auto; padding:0 16px 80px; }
+  header.top { padding:36px 0 8px; }
+  h1 { font-size:30px; margin:0 0 6px; letter-spacing:-.02em; }
+  h2 { font-size:23px; margin:56px 0 4px; letter-spacing:-.01em; padding-top:8px; }
+  h3 { font-size:17px; margin:30px 0 6px; }
+  p { margin:6px 0 12px; color:var(--ink2); max-width:74ch; }
+  .lead { font-size:17.5px; }
+  code { font:13.5px ui-monospace,Consolas,monospace; background:var(--surface2); padding:1px 5px; border-radius:5px; }
+  nav.toc { position:sticky; top:0; z-index:5; background:var(--page); border-bottom:1px solid var(--line); padding:10px 0; display:flex; gap:6px; flex-wrap:wrap; }
+  nav.toc a { text-decoration:none; color:var(--ink2); font-weight:600; font-size:14px; padding:5px 11px; border-radius:99px; background:var(--surface2); }
+  .part { font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; margin-top:56px; }
+  .part + h2 { margin-top:0; }
+  .panel { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:18px; margin:12px 0; overflow-x:auto; }
+  .cap { font-size:13.5px; color:var(--muted); margin-top:10px; max-width:80ch; }
+
+  /* Cajas de diagrama: el color dice de qué tipo es la pieza */
+  .box { border-radius:12px; padding:10px 12px; border:1.5px solid; font-size:14px; min-width:0; }
+  .box b { display:block; font-size:14.5px; color:var(--ink); }
+  .box span { color:var(--ink2); font-size:13px; }
+  .agent { background:var(--agent-bg); border-color:var(--agent); }
+  .code  { background:var(--code-bg);  border-color:var(--code); }
+  .data  { background:var(--data-bg);  border-color:var(--data); }
+  .obs   { background:var(--obs-bg);   border-color:var(--obs); }
+  .user  { background:var(--user-bg);  border-color:var(--user); }
+  .legend { display:flex; flex-wrap:wrap; gap:8px 16px; font-size:13px; color:var(--ink2); margin:10px 0 0; }
+  .legend i { display:inline-block; width:12px; height:12px; border-radius:4px; border:1.5px solid; margin-right:6px; vertical-align:-1px; }
+
+  .row { display:flex; gap:10px; align-items:stretch; flex-wrap:wrap; }
+  .row > .box { flex:1 1 150px; }
+  .arrow { text-align:center; color:var(--muted); font-size:13px; padding:6px 0; }
+  .arrow::before { content:"▼"; display:block; font-size:12px; }
+  .harrow { flex:0 0 auto !important; align-self:center; color:var(--muted); font-size:18px; }
+  .group { border:1.5px dashed var(--line); border-radius:14px; padding:12px; }
+  .group > .gt { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin-bottom:8px; }
+
+  /* Secuencia numerada */
+  ol.steps { list-style:none; margin:0; padding:0; counter-reset:s; }
+  ol.steps li { counter-increment:s; display:grid; grid-template-columns:34px 150px 1fr; gap:10px; align-items:start; padding:10px 0; border-top:1px solid var(--line); }
+  ol.steps li:first-child { border-top:0; }
+  ol.steps li::before { content:counter(s); width:28px; height:28px; border-radius:50%; background:var(--surface2); display:grid; place-items:center; font-weight:700; font-size:13px; }
+  ol.steps .who { font-weight:700; font-size:13px; padding:4px 9px; border-radius:8px; border:1.5px solid; justify-self:start; }
+  ol.steps .what { font-size:14.5px; color:var(--ink2); }
+  ol.steps .what b { color:var(--ink); }
+  ol.steps li.after { opacity:.92; }
+  .divider { font-size:12px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--obs); padding:12px 0 2px; border-top:2px dashed var(--obs); margin-top:6px; }
+
+  pre.tree { margin:0; font:13.5px/1.7 ui-monospace,Consolas,monospace; color:var(--ink2); white-space:pre; }
+  pre.tree b { color:var(--ink); } pre.tree em { color:var(--muted); font-style:normal; }
+  pre.tree .a { color:var(--agent); font-weight:700; } pre.tree .o { color:var(--obs); font-weight:700; }
+
+  table { border-collapse:collapse; width:100%; font-size:14px; }
+  th { text-align:left; color:var(--muted); font-size:12.5px; padding:6px 10px; }
+  td { padding:8px 10px; border-top:1px solid var(--line); vertical-align:top; color:var(--ink2); }
+  td:first-child { color:var(--ink); font-weight:600; white-space:nowrap; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  @media (max-width:720px) { .two { grid-template-columns:1fr; } ol.steps li { grid-template-columns:34px 1fr; } ol.steps .what { grid-column:2; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <h1>🥗 Nutrition AI · cómo está hecho</h1>
+  <p class="lead">Mandas una foto o una frase de lo que has comido. Unos agentes de Claude lo identifican y lo registran en PostgreSQL. Un dashboard te enseña el día. Esta página explica las piezas y cómo se hablan.</p>
+</header>
+
+<nav class="toc">
+  <a href="#general">Vista general</a>
+  <a href="#agentes">1 · Parte agéntica</a>
+  <a href="#app">2 · Resto de la app</a>
+  <a href="#observabilidad">3 · Observabilidad</a>
+  <a href="#arrancar">Arrancar</a>
+</nav>
+
+<h2 id="general">Vista general</h2>
+<p>Cinco capas. Cada una solo conoce a la de abajo. La idea que lo ordena todo: <b>el modelo decide qué has comido; el código hace las cuentas.</b></p>
+<div class="panel">
+  <div class="row"><div class="box user"><b>Tú, en el móvil</b><span>foto o texto · correcciones · consultas</span></div></div>
+  <div class="arrow">HTTP · un solo puerto abierto a tu wifi (3200)</div>
+  <div class="row"><div class="box code"><b>apps/web</b><span>Next.js. Pestañas Chat, Dashboard, Modelos y Monitor. Reenvía <code>/api/*</code> al backend.</span></div></div>
+  <div class="arrow">solo dentro del ordenador (4200)</div>
+  <div class="row"><div class="box code"><b>apps/api</b><span>Fastify. Valida la entrada y reparte: lo conversacional al harness, lo demás a servicios.</span></div></div>
+  <div class="arrow">dos caminos</div>
+  <div class="row">
+    <div class="box agent"><b>harness</b><span>Claude Agent SDK: orquestador, 3 agentes, skills, reglas, jueces. Aquí vive la clave de Anthropic.</span></div>
+    <div class="harrow">→ usa →</div>
+    <div class="box code"><b>services</b><span>Lógica determinista: registrar, corregir, sumar macros, agregar la semana. Sin LLM, con tests.</span></div>
+  </div>
+  <div class="arrow">Prisma</div>
+  <div class="row">
+    <div class="box data"><b>PostgreSQL</b><span>La fuente de verdad: comidas, correcciones, objetivos, chat, ejecuciones.</span></div>
+    <div class="box data"><b>Fotos</b><span>Disco local hoy; detrás de una interfaz para cambiar a un bucket.</span></div>
+    <div class="box obs"><b>Langfuse</b><span>Traza detallada de cada turno de los agentes.</span></div>
+  </div>
+  <div class="legend">
+    <span><i class="agent"></i>Agéntico (LLM)</span><span><i class="code"></i>Código determinista</span><span><i class="data"></i>Datos</span><span><i class="obs"></i>Observabilidad</span><span><i class="user"></i>Persona</span>
+  </div>
+</div>
+
+<!-- ───────────────────────── PARTE 1 ───────────────────────── -->
+<div class="part" style="color:var(--agent)">Parte 1</div>
+<h2 id="agentes">La parte agéntica (Claude Agent SDK)</h2>
+<p>Todo lo que usa el SDK está en <code>harness/</code>. Tiene dos mitades: un <b>proyecto de Claude Code</b> que leen los agentes (texto) y el <b>código</b> que los lanza.</p>
+
+<h3>Quién es quién</h3>
+<div class="panel">
+  <div class="row"><div class="box agent"><b>Orquestador</b><span>El único que habla contigo y el único que registra o corrige comidas. Decide a quién delegar.</span></div></div>
+  <div class="arrow">delega con la herramienta <code>Agent</code> cuando hace falta</div>
+  <div class="row">
+    <div class="box agent"><b>Food Vision</b><span>Abre la foto, identifica alimentos, estima gramos y dice cuál es el más dudoso. Devuelve datos, no registra.</span></div>
+    <div class="box agent"><b>Nutrition Coach</b><span>Lee tu día y tu histórico y propone qué comer. Nunca registra propuestas.</span></div>
+  </div>
+  <div class="row" style="margin-top:14px">
+    <div class="box agent" style="border-style:dashed"><b>Learning &amp; Memory</b><span>No participa en la conversación. Se lanza después, cuando acumulas 3 correcciones, y propone reglas.</span></div>
+    <div class="box obs" style="border-style:dashed"><b>Jueces y meta-juez</b><span>Tampoco conversan. Puntúan el trabajo de los agentes cuando ya has recibido la respuesta.</span></div>
+  </div>
+  <p class="cap">Borde continuo: participa en el turno. Borde discontinuo: trabaja después, sin hacerte esperar. El modelo de cada uno se elige en la pestaña Modelos.</p>
+</div>
+
+<h3>Un turno, paso a paso: mandas la foto de un plato</h3>
+<div class="panel">
+  <ol class="steps">
+    <li><span class="who code">API</span><span class="what">Guarda la foto, lee los últimos mensajes de PostgreSQL y llama a <code>runChatTurn</code>. <b>El backend no recuerda nada entre turnos</b>: el historial viaja en el prompt.</span></li>
+    <li><span class="who agent">Orquestador</span><span class="what">Ve "hay una foto" y delega en Food Vision pasándole la ruta del fichero.</span></li>
+    <li><span class="who agent">Food Vision</span><span class="what">Abre la imagen con <code>Read</code>, consulta la skill <b>estimar-raciones</b>, y busca cada alimento con <code>search_food</code> (catálogo → Open Food Facts). Devuelve una lista: alimento, gramos, confianza.</span></li>
+    <li><span class="who agent">Orquestador</span><span class="what">Llama a <code>log_meal</code> con esa lista. No pide confirmación: se registra y luego corriges.</span></li>
+    <li><span class="who code">services</span><span class="what"><b>Aquí se hacen las cuentas.</b> Calcula macros por gramos, guarda la comida, recalcula el resumen del día y avisa del cambio. Devuelve los totales reales.</span></li>
+    <li><span class="who agent">Orquestador</span><span class="what">Propone respuestas rápidas (<code>suggest_replies</code>) y escribe la respuesta con las cifras que le han devuelto las herramientas.</span></li>
+    <li><span class="who code">API → web</span><span class="what">Durante todo el turno la web recibe eventos en directo: "Food Vision · mirando la foto…", la tarjeta de la comida en cuanto existe, y al final el mensaje.</span></li>
+  </ol>
+  <div class="divider">Después de responderte (no esperas por esto)</div>
+  <ol class="steps" style="counter-reset:s 7">
+    <li class="after"><span class="who obs">Juez</span><span class="what">Vuelve a mirar la foto y puntúa de 0 a 10 la estimación de Food Vision con su rúbrica.</span></li>
+    <li class="after"><span class="who obs">Meta-juez</span><span class="what">En una muestra de casos, revisa si la nota del juez es justa. Por defecto es Fable, el modelo más preciso.</span></li>
+    <li class="after"><span class="who agent">Learning</span><span class="what">Si ya hay 3 correcciones tuyas sin estudiar, busca un patrón y te deja una propuesta de regla en el chat.</span></li>
+  </ol>
+</div>
+
+<h3>El harness como proyecto de Claude Code</h3>
+<p>Puedes abrir <code>harness/workspace/</code> con Claude Code y leerlo como cualquier proyecto. Cambiar cómo se comporta un agente es editar un Markdown; no hay que tocar código.</p>
+<div class="two">
+  <div class="panel">
+<pre class="tree"><b>harness/workspace/</b>          <em>← lo que leen los agentes</em>
+├─ CLAUDE.md                 <em>principios comunes</em>
+└─ .claude/
+   ├─ <span class="a">agents/</span>
+   │  ├─ orchestrator.md
+   │  ├─ food-vision.md
+   │  ├─ nutrition-coach.md
+   │  └─ learning-memory.md
+   ├─ <span class="a">skills/</span>               <em>procedimientos</em>
+   │  ├─ estimar-raciones/
+   │  ├─ registrar-comida/
+   │  ├─ coaching-diario/
+   │  └─ proponer-aprendizaje/
+   ├─ <span class="a">rules/</span>
+   │  ├─ core/               <em>base, a mano</em>
+   │  └─ learned/            <em>validadas por ti</em>
+   └─ settings.json</pre>
+  </div>
+  <div class="panel">
+<pre class="tree"><b>harness/src/</b>                <em>← el código que los lanza</em>
+├─ chatTurn.ts               <em>un turno completo</em>
+├─ runtime/
+│  ├─ runAgent.ts            <em>única llamada a query()</em>
+│  └─ agentDefs.ts           <em>lee los .md + pone modelo</em>
+├─ tools/nutritionServer.ts  <em>herramientas (MCP)</em>
+├─ learningPass.ts
+├─ <span class="o">judges/</span>judge.ts
+├─ <span class="o">observability/</span>
+│  ├─ tracer.ts              <em>→ Langfuse</em>
+│  └─ recordRuns.ts          <em>→ tabla AgentRun</em>
+└─ mock.ts                   <em>agente falso para tests</em>
+
+<b>harness/judges/</b>*.md        <em>rúbricas de los jueces</em>
+<b>harness/evals/</b>             <em>fotos de referencia</em></pre>
+  </div>
+</div>
+
+<h3>Qué puede tocar un agente</h3>
+<div class="panel">
+  <div class="row">
+    <div class="box agent"><b>Agente</b><span>pide usar una herramienta</span></div>
+    <div class="harrow">→</div>
+    <div class="box code"><b>Filtro de permisos</b><span>Solo existe lo que está en la lista. Sin terminal, sin escribir ficheros, sin internet. <code>Read</code> solo dentro de la carpeta de fotos.</span></div>
+    <div class="harrow">→</div>
+    <div class="box code"><b>Herramienta <code>mcp__nutrition__*</code></b><span>Envoltorio fino. El usuario y el turno ya vienen fijados: el modelo no elige de quién son los datos.</span></div>
+    <div class="harrow">→</div>
+    <div class="box code"><b>services</b><span>valida, calcula, guarda</span></div>
+  </div>
+  <table style="margin-top:14px">
+    <tr><th>Para…</th><th>Herramientas</th></tr>
+    <tr><td>Registrar y corregir</td><td><code>search_food</code> <code>log_meal</code> <code>update_item_grams</code> <code>replace_item</code> <code>add_item</code> <code>remove_item</code> <code>delete_meal</code></td></tr>
+    <tr><td>Mantener el catálogo</td><td><code>save_food</code> (alta o corrección con tus datos) <code>merge_foods</code> (fusionar duplicados) <code>list_added_foods</code></td></tr>
+    <tr><td>Consultar</td><td><code>get_day</code> <code>get_history</code> <code>get_profile</code></td></tr>
+    <tr><td>Perfil</td><td><code>log_weight</code> <code>set_goal</code></td></tr>
+    <tr><td>Interfaz</td><td><code>suggest_replies</code> (los botones de respuesta rápida)</td></tr>
+    <tr><td>Aprender</td><td><code>get_pending_corrections</code> <code>list_learnings</code> <code>propose_learning</code></td></tr>
+  </table>
+</div>
+
+<h3>Cómo aprende de ti</h3>
+<div class="panel">
+  <div class="row">
+    <div class="box user"><b>1 · Corriges</b><span>"eran 150 g de arroz, no 200". La estimación original se conserva al lado.</span></div>
+    <div class="harrow">→</div>
+    <div class="box data"><b>2 · Queda anotado</b><span>Tabla <code>MealCorrection</code>: qué se estimó y qué era.</span></div>
+    <div class="harrow">→</div>
+    <div class="box agent"><b>3 · El agente propone</b><span>A las 3 correcciones busca un patrón: "sueles servirte menos arroz del que estimo".</span></div>
+    <div class="harrow">→</div>
+    <div class="box user"><b>4 · Tú decides</b><span>Tarjeta en el chat: Validar o Descartar.</span></div>
+    <div class="harrow">→</div>
+    <div class="box agent"><b>5 · Regla activa</b><span>Se escribe un <code>.md</code> en <code>rules/learned/</code> y se carga en los turnos siguientes.</span></div>
+  </div>
+  <p class="cap">Ningún agente modifica las reglas base ni escribe una regla por su cuenta. El fichero solo aparece si pulsas Validar.</p>
+</div>
+
+<!-- ───────────────────────── PARTE 2 ───────────────────────── -->
+<div class="part" style="color:var(--code)">Parte 2</div>
+<h2 id="app">El resto de la app</h2>
+<p>Lo que no es LLM: guardar, calcular, pintar. Es código corriente con tests, y funciona igual con el agente apagado.</p>
+
+<h3>Chat y dashboard ven siempre lo mismo</h3>
+<div class="panel">
+  <div class="row">
+    <div class="box agent"><b>Desde el chat</b><span>el orquestador llama a <code>log_meal</code></span></div>
+    <div class="box user"><b>Desde el dashboard</b><span>pulsas + / − en una tarjeta</span></div>
+  </div>
+  <div class="arrow">los dos acaban en la misma función</div>
+  <div class="row"><div class="box code"><b>services/meals.ts</b><span>Una transacción: guarda el cambio, anota la corrección, recalcula el día.</span></div></div>
+  <div class="arrow">emite "han cambiado las comidas"</div>
+  <div class="row"><div class="box code"><b>/api/events</b><span>Canal abierto con el navegador (Server-Sent Events).</span></div></div>
+  <div class="arrow">la web vuelve a pedir solo lo afectado</div>
+  <div class="row">
+    <div class="box code"><b>Tarjeta en el chat</b></div><div class="box code"><b>Objetivos y gráficos</b></div><div class="box code"><b>Lista de comidas</b></div>
+  </div>
+  <p class="cap">Por eso no hay botón de refrescar: una corrección hecha en una pestaña aparece en la otra sola.</p>
+</div>
+
+<h3>Los datos</h3>
+<div class="panel">
+  <div class="two">
+    <div class="group"><div class="gt">Comidas</div>
+      <div class="row"><div class="box data"><b>Meal</b><span>una comida: cuándo, tipo, foto</span></div><div class="box data"><b>MealItem</b><span>ingrediente: gramos estimados y confirmados</span></div></div>
+      <div class="row" style="margin-top:8px"><div class="box data"><b>FoodCatalog</b><span>valores por 100 g y de dónde salen</span></div><div class="box data"><b>MealCorrection</b><span>cada corrección tuya</span></div></div>
+      <div class="row" style="margin-top:8px"><div class="box data"><b>DailySummary</b><span>totales del día, recalculables</span></div></div>
+    </div>
+    <div>
+      <div class="group"><div class="gt">Tú</div>
+        <div class="row"><div class="box data"><b>User</b></div><div class="box data"><b>UserGoal</b></div><div class="box data"><b>UserPreference</b></div><div class="box data"><b>WeightLog</b></div></div>
+      </div>
+      <div class="group" style="margin-top:12px"><div class="gt">Chat, agentes y aprendizaje</div>
+        <div class="row"><div class="box data"><b>ChatMessage</b></div><div class="box data"><b>LearningRecord</b></div><div class="box data"><b>AppSetting</b><span>modelos elegidos</span></div></div>
+        <div class="row" style="margin-top:8px"><div class="box obs"><b>AgentRun</b><span>cada ejecución: modelo, tokens, coste, tiempo</span></div><div class="box obs"><b>JudgeVerdict</b><span>nota del juez y opinión del meta-juez</span></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<h3>De dónde sale cada número</h3>
+<div class="panel">
+  <table>
+    <tr><th>Dato</th><th>Quién lo decide</th><th>Cómo</th></tr>
+    <tr><td>Qué alimento es</td><td>Modelo (Food Vision)</td><td>Mirando la foto o leyendo tu frase</td></tr>
+    <tr><td>Cuántos gramos</td><td>Modelo, y luego tú</td><td>Estimación; tu corrección manda y la original se guarda</td></tr>
+    <tr><td>Valores por 100 g</td><td>Catálogo</td><td>Propio → Open Food Facts → estimado por Claude (queda marcado)</td></tr>
+    <tr><td>Calorías y macros</td><td>Código</td><td>gramos × valores por 100 g</td></tr>
+    <tr><td>Totales, medias, gráficos</td><td>Código</td><td>Sumas sobre PostgreSQL</td></tr>
+  </table>
+</div>
+
+<!-- ───────────────────────── PARTE 3 ───────────────────────── -->
+<div class="part" style="color:var(--obs)">Parte 3</div>
+<h2 id="observabilidad">Observabilidad</h2>
+<p>Dos preguntas distintas, dos sitios: <b>¿qué hizo el agente y lo hizo bien?</b> y <b>¿está sana la aplicación?</b> Las dos se ven en la pestaña <b>Monitor</b> de la app.</p>
+
+<h3>Agentes LLM</h3>
+<div class="two">
+  <div class="panel">
+    <b>Así se ve un turno en Langfuse</b>
+<pre class="tree" style="margin-top:10px"><b>chat-turn</b>                     <em>44 s · 0,33 $</em>
+├─ <span class="a">agent</span> orchestrator          <em>Sonnet</em>
+│  ├─ llm
+│  ├─ <span class="a">agent</span> food-vision        <em>Opus</em>
+│  │  ├─ tool Read             <em>la foto</em>
+│  │  ├─ tool search_food ×9
+│  │  └─ llm
+│  ├─ tool log_meal
+│  ├─ tool suggest_replies
+│  └─ llm
+├─ <span class="o">evaluator</span> judge            <em>nota 8</em>
+└─ <span class="o">evaluator</span> meta-judge       <em>de acuerdo</em></pre>
+    <p class="cap">Cada línea se abre: qué entró, qué salió, cuánto tardó, cuántos tokens. Las notas quedan pegadas a la traza. Abre Langfuse en <code>http://localhost:3000</code> (usuario <code>admin@nutrition.local</code>, clave <code>nutrition-local</code>).</p>
+  </div>
+  <div class="panel">
+    <b>Dónde mirar según la pregunta</b>
+    <table style="margin-top:6px">
+      <tr><td>¿Por qué estimó eso?</td><td>Monitor → Agentes LLM → "Ver traza" (Langfuse)</td></tr>
+      <tr><td>¿Qué modelo rinde más por euro?</td><td>Modelos → Eficacia: nota, coste y tiempo por agente y modelo</td></tr>
+      <tr><td>¿Cuánto llevo gastado y en qué?</td><td>Pestaña Gasto: dinero y tokens por día, hora, modelo, agente y mensaje</td></tr>
+      <tr><td>¿Me fío de los jueces?</td><td>Modelos → Eficacia → acuerdo con el meta-juez</td></tr>
+      <tr><td>¿Acierta con mis platos?</td><td><code>npm run eval</code> con tus fotos de referencia · % de comidas que corriges</td></tr>
+      <tr><td>¿Qué reglas tiene activas?</td><td>Monitor → "Con qué trabaja el agente ahora"</td></tr>
+    </table>
+  </div>
+</div>
+<div class="panel">
+  <div class="row">
+    <div class="box agent"><b>Cada ejecución de agente</b><span>en <code>runAgent.ts</code></span></div>
+    <div class="harrow">→</div>
+    <div class="box obs"><b>Langfuse</b><span>El detalle completo, paso a paso. Opcional: si está apagado, la app sigue.</span></div>
+    <div class="harrow">+</div>
+    <div class="box obs"><b>AgentRun · JudgeVerdict</b><span>El resumen, en tu PostgreSQL. Alimenta el panel de eficacia aunque no haya Langfuse.</span></div>
+  </div>
+</div>
+
+<h3>Aplicación y logs</h3>
+<div class="panel">
+  <div class="row">
+    <div class="box code"><b>Backend</b><span>una línea JSON por petición, turno de chat, cambio de configuración o error</span></div>
+    <div class="harrow">→</div>
+    <div class="box obs"><b>Consola</b><span>lo que recogerá el sistema de logs de la nube</span></div>
+    <div class="box obs"><b>logs/app.log</b><span>histórico en disco</span></div>
+    <div class="box obs"><b>Monitor → Aplicación</b><span>últimas 500 líneas, con filtro de avisos y errores, y estado del backend</span></div>
+  </div>
+  <p class="cap">Los logs de la app y las trazas de los agentes se cruzan por el <code>turnId</code>: aparece en la línea "turno de chat" del log y en los metadatos de la traza.</p>
+</div>
+
+<h2 id="arrancar">Arrancar</h2>
+<div class="panel">
+  <table>
+    <tr><td><code>npm run db:up</code></td><td>PostgreSQL en Docker (puerto 5544)</td></tr>
+    <tr><td><code>npm run langfuse:up</code></td><td>Langfuse en Docker (opcional)</td></tr>
+    <tr><td><code>npm run dev</code></td><td>Backend + web. En el móvil: <code>http://&lt;IP del ordenador&gt;:3200</code>, misma wifi</td></tr>
+    <tr><td><code>npm test</code></td><td>Tests con el agente simulado (no gasta API)</td></tr>
+    <tr><td><code>npm run eval</code></td><td>Tus fotos de referencia contra el flujo real</td></tr>
+  </table>
+  <p class="cap">El porqué de cada decisión está en <code>docs/DECISIONES.md</code>. Cada carpeta tiene su <code>CLAUDE.md</code> con sus reglas.</p>
+</div>
+
+</div>
+</body>
+</html>

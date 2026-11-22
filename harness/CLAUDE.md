@@ -1,0 +1,56 @@
+# harness/ — la parte agéntica
+
+Todo lo que usa el Claude Agent SDK está aquí y solo aquí. El resto de la app lo usa a través de
+`src/index.ts` (`runChatTurn`, `maybeRunLearningPass`, `describeHarness`).
+
+## Dos mitades que no hay que confundir
+
+| | `workspace/` | `src/` |
+|---|---|---|
+| Qué es | El **proyecto de Claude Code que ven los agentes** en producción | El código TypeScript que los lanza |
+| Contiene | `CLAUDE.md`, `.claude/agents`, `.claude/skills`, `.claude/rules` | runtime, herramientas, jueces, trazas |
+| Lo lee | El SDK (`cwd` = `workspace/`, `settingSources: ['project']`) | Node |
+| Se cambia para | Cambiar **cómo se comporta** un agente (texto, sin tocar código) | Cambiar qué puede hacer |
+
+Este fichero y el `CLAUDE.md` de la raíz son documentación para quien programa. `workspace/.claude/settings.json`
+los excluye (`claudeMdExcludes`) para que los agentes en producción no los carguen.
+
+## workspace/
+
+- `CLAUDE.md` — principios comunes a todos los agentes.
+- `.claude/agents/<nombre>.md` — un agente por fichero: `orchestrator` (habla con el usuario y registra),
+  `food-vision` (mira fotos), `nutrition-coach` (analiza y propone), `learning-memory` (propone reglas).
+  El frontmatter fija herramientas y skills. **El modelo no está aquí**: lo inyecta `agentDefs.ts` desde la
+  configuración guardada en la base de datos (pestaña Modelos).
+- `.claude/skills/<nombre>/SKILL.md` — procedimientos que el agente carga cuando los necesita.
+- `.claude/rules/core/` — reglas base, escritas a mano. `.claude/rules/learned/` — reglas que el usuario ha
+  validado; las escribe `services/learning.ts` al aceptar una propuesta. Cualquier `.md` ahí se carga como regla.
+
+## src/
+
+- `chatTurn.ts` — un turno completo. Empieza a leer por aquí.
+- `runtime/runAgent.ts` — el **único** sitio que llama a `query()` del SDK. Fija permisos, recoge uso y traza.
+- `runtime/agentDefs.ts` — lee los `.md` de agentes y les pone el modelo configurado.
+- `tools/nutritionServer.ts` — servidor MCP en proceso: las herramientas son envoltorios finos de `services/`.
+- `judges/judge.ts` + `judges/*.md` — juez por agente y meta-juez; las rúbricas son Markdown.
+- `learningPass.ts` — tras 3 correcciones sin estudiar, lanza a `learning-memory`.
+- `observability/` — trazas a Langfuse (`tracer.ts`), copia local de cada paso para el mapa del turno (`steps.ts`,
+  activa al pasar `turnId` a `withTrace`) y filas `AgentRun` para el panel (`recordRuns.ts`). A Langfuse se le manda el
+  coste de cada llamada calculado por nosotros: no conoce los precios de los modelos Claude 5.
+- `mock.ts` — sustituto sin LLM para tests.
+- `evals/` — fotos de referencia con respuesta conocida.
+
+## Reglas al tocar esto
+
+- No inventes opciones del SDK. Comprueba `node_modules/@anthropic-ai/claude-agent-sdk/sdk.d.ts` o la
+  documentación oficial (https://docs.claude.com/en/api/agent-sdk/overview).
+- Una herramienta nueva: lógica en `services/`, envoltorio en `nutritionServer.ts`, nombre añadido al
+  frontmatter del agente que la usa, y etiqueta en `TOOL_STATUS` (`runAgent.ts`).
+- Los agentes no tienen `Bash`, `Write` ni red. Solo `Read` (limitado por un hook a la carpeta de fotos),
+  `Skill`, `Agent` y las herramientas MCP propias.
+- El backend no guarda estado de conversación: el historial viaja en el prompt desde PostgreSQL.
+- La memoria automática del SDK está desactivada: el conocimiento vive en la base de datos y en `rules/`.
+- Las tareas en segundo plano también (`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS`): el orquestador espera a su subagente.
+  Si el SDK lanzase uno en segundo plano igualmente, `runAgent` lo cierra con su `task_notification`.
+- `includePartialMessages` está activo solo para leer el `message_delta` final de cada llamada (tokens de salida reales).
+  El SDK no muestra la última llamada de un subagente: el mapa lo cubre con un paso «resto» (ver `services/steps.ts`).

@@ -1,0 +1,22 @@
+{
+  "name": "@nutrition/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file=../../.env src/server.ts",
+    "start": "tsx --env-file=../../.env src/server.ts"
+  },
+  "dependencies": {
+    "@fastify/cors": "^11.4.3",
+    "@fastify/multipart": "^10.1.9",
+    "@fastify/static": "^10.1.12",
+    "@nutrition/database": "^0.1.0",
+    "@nutrition/harness": "^0.1.0",
+    "@nutrition/services": "^0.1.0",
+    "@nutrition/shared": "^0.1.0",
+    "fastify": "^5.12.8",
+    "pino": "^10.4.0",
+    "zod": "^4.6.7"
+  }
+}

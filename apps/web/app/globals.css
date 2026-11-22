@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+/* Tokens de color. Los macros tienen color fijo en toda la app: proteína azul, hidratos naranja, grasa verde. */
+:root {
+  color-scheme: light;
+  --page: #f9f9f7; --surface: #fcfcfb; --surface2: #f0efec; --ink: #0b0b0b; --ink2: #52514e; --muted: #898781;
+  --grid: #e1e0d9; --axis: #c3c2b7; --line: rgba(11, 11, 11, 0.1);
+  --prot: #2a78d6; --carb: #eb6834; --fat: #1baf7a; --kcal: #6250d6;
+  --good: #006300; --crit: #d03b3b;
+  --accent: #6250d6; --accent-ink: #ffffff; --bubble: #ecebfb;
+  /* Tipos de paso del mapa del turno (Monitor → Flujo). Distintos de los colores de macro a propósito. */
+  --k-turn: #52514e; --k-agent: #4a5bd4; --k-llm: #8a8f98; --k-tool: #b8860b; --k-judge: #0f8f86;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0d0d0d; --surface: #1a1a19; --surface2: #262624; --ink: #f0efec; --ink2: #c3c2b7; --muted: #898781;
+    --grid: #2c2c2a; --axis: #383835; --line: rgba(255, 255, 255, 0.1);
+    --prot: #3987e5; --carb: #d95926; --fat: #199e70; --kcal: #9085e9;
+    --good: #0ca30c; --crit: #e66767;
+    --accent: #9085e9; --accent-ink: #0d0d0d; --bubble: #2b2944;
+    --k-turn: #c3c2b7; --k-agent: #7f8cf0; --k-llm: #8a8f98; --k-tool: #d9a72b; --k-judge: #2bb5aa;
+  }
+}
+
+@theme inline {
+  --color-page: var(--page); --color-surface: var(--surface); --color-surface2: var(--surface2);
+  --color-ink: var(--ink); --color-ink2: var(--ink2); --color-muted: var(--muted);
+  --color-grid: var(--grid); --color-axis: var(--axis); --color-line: var(--line);
+  --color-prot: var(--prot); --color-carb: var(--carb); --color-fat: var(--fat); --color-kcal: var(--kcal);
+  --color-good: var(--good); --color-crit: var(--crit);
+  --color-accent: var(--accent); --color-accent-ink: var(--accent-ink); --color-bubble: var(--bubble);
+  --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+html, body { height: 100%; }
+body { background: var(--page); color: var(--ink); font-size: 15px; line-height: 1.45; -webkit-tap-highlight-color: transparent; }
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: 0.5; }
+
+/* Piezas repetidas en toda la interfaz. */
+@layer components {
+  .card { @apply rounded-2xl border border-line bg-surface p-3.5; }
+  .card-title { @apply text-sm font-semibold; }
+  .card-sub { @apply mb-2.5 text-[12.5px] text-muted; }
+  .btn { @apply rounded-full border border-line bg-surface px-3.5 py-1.5 text-[13.5px] font-semibold; }
+  .btn-primary { @apply border-transparent bg-accent text-accent-ink; }
+  .chip { @apply whitespace-nowrap rounded-full bg-surface2 px-2 py-0.5 text-[11.5px] text-ink2; }
+  .field { @apply rounded-[10px] border border-line bg-page px-2 py-1.5; }
+  .section { @apply mx-0.5 -mb-1 mt-1.5 text-xs font-bold uppercase tracking-wider text-muted; }
+  .seg { @apply inline-flex flex-wrap gap-0.5 rounded-[10px] bg-surface2 p-[3px]; }
+  .seg > button { @apply rounded-lg px-3 py-1.5 text-[13.5px] font-semibold text-ink2; }
+  .seg > button[aria-pressed="true"] { @apply bg-surface text-ink shadow-[0_0_0_1px_var(--line)]; }
+}

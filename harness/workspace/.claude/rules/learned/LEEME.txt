@@ -1,0 +1,1 @@
+﻿Aqui escribe el backend una regla .md por cada aprendizaje que el usuario ACEPTA en el chat (services/src/learning.ts -> decideLearning). El SDK las carga como reglas del proyecto en el turno siguiente. Los agentes solo proponen; nunca escriben aqui. Para retirar una regla, borra su fichero.

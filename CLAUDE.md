@@ -1,0 +1,58 @@
+# Nutrition AI
+
+App personal de seguimiento nutricional: el usuario manda fotos o texto de lo que come, unos agentes
+(Claude Agent SDK) lo identifican y registran en PostgreSQL, y un dashboard lo muestra.
+Monorepo npm workspaces, TypeScript ESM ejecutado con `tsx` (no hay paso de compilación en el backend).
+
+## Mapa
+
+| Carpeta | Qué es | Su guía |
+|---|---|---|
+| `shared/` | Tipos y esquemas que cruzan capas (DTO, modelos, entradas zod) | `shared/CLAUDE.md` |
+| `database/` | Esquema Prisma, migraciones, semilla | `database/CLAUDE.md` |
+| `services/` | Lógica determinista: CRUD, cálculos, agregados. **Sin LLM** | `services/CLAUDE.md` |
+| `harness/` | Todo lo agéntico: agentes, skills, reglas, herramientas, jueces, trazas | `harness/CLAUDE.md` |
+| `apps/api/` | HTTP (Fastify): une web, servicios y harness | `apps/api/CLAUDE.md` |
+| `apps/web/` | Interfaz (Next.js), móvil primero | `apps/web/CLAUDE.md` |
+| `infrastructure/` | Docker: PostgreSQL y Langfuse | `infrastructure/CLAUDE.md` |
+| `docs/` | `arquitectura.html` (diagramas) y `DECISIONES.md` (por qué está hecho así) | — |
+| `prototipo/` | Maqueta HTML aprobada por el usuario. Referencia visual, no se ejecuta | — |
+
+Dependencias, siempre en este sentido: `web → api → harness → services → database`, y todos pueden usar `shared`.
+Nunca al revés (p. ej. `services` no importa de `harness`).
+
+## Reglas que no se rompen
+
+1. **La base de datos es la fuente de verdad.** Los agentes no "recuerdan" comidas: las leen con herramientas.
+2. **Los números los calcula el código, no el modelo.** Macros, sumas y medias salen de `services/`.
+   El modelo solo aporta: qué alimento es, cuántos gramos y, si no está en el catálogo, sus valores por 100 g.
+3. **La clave de Anthropic vive solo en el backend** (`.env`, nunca en `apps/web`, nunca en git).
+4. **No se registran comidas hipotéticas.** Solo lo que el usuario dice o enseña que ha comido.
+5. **Las reglas aprendidas las valida el usuario.** El agente propone; solo al aceptar se escribe el `.md`.
+   Las reglas base (`rules/core`) no las toca ningún agente.
+6. **Nada de infraestructura concreta en el código de negocio.** Imágenes tras `ImageStorage`, configuración
+   por variables de entorno: el destino (Google Cloud u Oracle Cloud) aún no está decidido.
+
+## Comandos
+
+```
+npm run db:up          # PostgreSQL en Docker (puerto 5544)
+npm run db:migrate     # aplicar migraciones
+npm run db:seed        # usuario, objetivos y catálogo base
+npm run langfuse:up    # Langfuse en Docker (http://localhost:3000)
+npm run dev            # API (4200, solo localhost) + web (3200, abierta a la red local)
+npm test               # vitest, con el agente simulado (no gasta API)
+npm run typecheck
+npm run smoke -w @nutrition/harness -- "he comido..." [foto]   # un turno real desde consola
+npm run eval           # fotos de referencia contra Food Vision (gasta API)
+npm run db:reset-data  # borra comidas, chat y ejecuciones; conserva usuario y catálogo
+npm run user -- lista  # usuarios: lista · crear --email E [--admin] · password <usuario> · email · admin · cerrar-sesiones
+```
+
+## Convenciones
+
+- Código, comentarios e interfaz en español; identificadores en inglés.
+- Cada fichero empieza con un comentario que dice para qué sirve.
+- Un cambio de comportamiento lleva su test (`*/tests/*.test.ts`). Los de integración usan el PostgreSQL real.
+- Una decisión de diseño nueva se anota en `docs/DECISIONES.md`.
+- `AGENT_MODE=mock` sustituye a Claude por una respuesta fija: es lo que usan los tests.

@@ -1,0 +1,18 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2023"],
+    "types": ["node"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true
+  },
+  "include": ["shared/src", "database/src", "database/prisma", "services/src", "services/tests", "services/scripts", "harness/src", "harness/tests", "harness/evals", "apps/api/src", "apps/api/tests"],
+  "exclude": ["node_modules", "apps/web"]
+}

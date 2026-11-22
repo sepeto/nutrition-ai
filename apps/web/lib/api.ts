@@ -1,0 +1,112 @@
+'use client';
+// Acceso a datos de la web: lectura con SWR, escritura con `send`, y refresco automático por eventos.
+import { useEffect } from 'react';
+import useSWR, { mutate } from 'swr';
+import type { ChatStreamEvent } from '@nutrition/shared';
+
+/** Sesión caducada o cerrada en otro sitio: a la pantalla de entrada, recordando dónde estabas. */
+function toLogin() {
+  if (typeof window === 'undefined' || window.location.pathname === '/login') return;
+  window.location.href = `/login?next=${encodeURIComponent(window.location.pathname + window.location.hash)}`;
+}
+
+async function parse(res: Response) {
+  if (res.status === 401) toLogin();
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((body as { error?: string }).error ?? `Error ${res.status}`);
+  return body;
+}
+
+export const fetcher = (url: string) => fetch(url).then(parse);
+
+export const send = (method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, body?: unknown) =>
+  fetch(url, { method, headers: body ? { 'content-type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined }).then(parse);
+
+export type Me = { id: string; name: string; email: string | null; isAdmin: boolean; timezone: string };
+
+/** Usuario de la sesión. `isAdmin` decide si se ven Modelos y Monitor (la API lo exige igualmente). */
+export function useMe() {
+  return useSWR<{ user: Me }>('/api/auth/me', fetcher, { revalidateOnFocus: false }).data?.user;
+}
+
+export async function logout() {
+  await fetch('/api/auth/logout', { method: 'POST' }).catch(() => undefined);
+  window.location.href = '/login';
+}
+
+/** Qué claves de SWR hay que revalidar ante cada tipo de cambio que anuncia el backend. */
+const AFFECTED: Record<string, string[]> = {
+  meals: ['/api/day', '/api/range', '/api/meals', '/api/efficacy'],
+  weights: ['/api/weights'],
+  goals: ['/api/day', '/api/goal'],
+  learnings: ['/api/learnings', '/api/harness'],
+  settings: ['/api/settings'],
+  runs: ['/api/runs', '/api/efficacy', '/api/usage', '/api/turns'],
+  chat: ['/api/chat/messages'],
+};
+
+/**
+ * Se suscribe al canal de cambios del backend. Cualquier escritura (desde el chat, el dashboard o un
+ * agente en segundo plano) refresca los datos afectados en todas las pestañas a la vez.
+ */
+export function useLiveRefresh() {
+  useEffect(() => {
+    const source = new EventSource('/api/events');
+    source.onmessage = (e) => {
+      const prefixes = AFFECTED[(JSON.parse(e.data) as { kind: string }).kind] ?? [];
+      void mutate((key) => typeof key === 'string' && prefixes.some((p) => key.startsWith(p)));
+    };
+    // Plan B: algunos túneles (p. ej. el temporal de Cloudflare) retienen este canal y nunca llega a abrirse.
+    // Si a los 6 s no ha abierto, se refresca todo cada 15 s mientras la app esté a la vista.
+    let opened = false;
+    let poll: ReturnType<typeof setInterval> | undefined;
+    source.onopen = () => {
+      opened = true;
+      clearInterval(poll);
+    };
+    const fallback = setTimeout(() => {
+      if (!opened) poll = setInterval(() => document.visibilityState === 'visible' && void mutate(() => true), 15000);
+    }, 6000);
+    return () => {
+      clearTimeout(fallback);
+      clearInterval(poll);
+      source.close();
+    };
+  }, []);
+}
+
+/** Envía un mensaje de chat y va entregando los eventos SSE de la respuesta. */
+export async function streamChat(text: string, photos: Blob[], onEvent: (e: ChatStreamEvent) => void): Promise<void> {
+  const form = new FormData();
+  form.append('text', text);
+  photos.forEach((p, i) => form.append('photos', p, `foto-${i}.jpg`));
+  const res = await fetch('/api/chat', { method: 'POST', body: form });
+  if (res.status === 401) toLogin();
+  if (!res.ok || !res.body) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? 'No se pudo enviar el mensaje');
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const chunks = buffer.split('\n\n');
+    buffer = chunks.pop() ?? '';
+    for (const chunk of chunks) if (chunk.startsWith('data: ')) onEvent(JSON.parse(chunk.slice(6)) as ChatStreamEvent);
+  }
+}
+
+/** Reduce una foto del móvil (a menudo 4-12 MB) a un JPEG de 1600 px de lado mayor: sube antes y cuesta menos tokens. */
+export async function shrinkImage(file: File, maxSide = 1600): Promise<Blob> {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('sin imagen'))), 'image/jpeg', 0.85));
+  } catch {
+    return file; // si el navegador no puede decodificarla, se envía tal cual y decide el backend
+  }
+}

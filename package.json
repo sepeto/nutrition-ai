@@ -1,0 +1,44 @@
+{
+  "name": "nutrition-ai",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "shared",
+    "database",
+    "services",
+    "harness",
+    "apps/api",
+    "apps/web"
+  ],
+  "scripts": {
+    "db:up": "docker compose -f infrastructure/docker-compose.yml up -d --wait postgres",
+    "db:down": "docker compose -f infrastructure/docker-compose.yml down",
+    "db:migrate": "npm run migrate -w @nutrition/database",
+    "db:reset-data": "tsx --env-file=.env database/scripts/reset-data.ts",
+    "user": "tsx --env-file=.env services/scripts/users.ts",
+    "deploy": "bash infrastructure/prod/deploy.sh",
+    "db:seed": "npm run seed -w @nutrition/database",
+    "langfuse:up": "docker compose -p langfuse -f infrastructure/langfuse/docker-compose.yml --env-file infrastructure/langfuse/langfuse.env up -d",
+    "langfuse:down": "docker compose -p langfuse -f infrastructure/langfuse/docker-compose.yml --env-file infrastructure/langfuse/langfuse.env down",
+    "dev": "concurrently -n api,web -c blue,magenta \"npm run dev -w @nutrition/api\" \"npm run dev -w @nutrition/web\"",
+    "dev:api": "npm run dev -w @nutrition/api",
+    "dev:web": "npm run dev -w @nutrition/web",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "eval": "npm run eval -w @nutrition/harness"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "concurrently": "^10.0.7",
+    "dotenv-cli": "^11.1.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.1"
+  },
+  "allowScripts": {
+    "@prisma/client@6.19.3": true,
+    "@prisma/engines@6.19.3": true,
+    "esbuild@0.28.2": true,
+    "prisma@6.19.3": true
+  }
+}

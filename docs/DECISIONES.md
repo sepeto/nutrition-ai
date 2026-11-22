@@ -1,0 +1,134 @@
+# Decisiones de diseño
+
+Cada entrada: qué se decidió, por qué, y qué se descartó. Las nuevas se añaden al final.
+
+## 1. Webapp (PWA) en vez de app nativa de Android
+La cámara del móvil se abre desde el navegador con un `<input type="file" accept="image/*">`, y la foto se
+reduce a 1600 px antes de subir. Una app nativa solo aportaría cámara en segundo plano o notificaciones,
+que el MVP no necesita. Queda abierta la puerta: el backend es una API HTTP normal.
+
+## 2. La lógica determinista vive en `services/`, fuera del LLM
+Sumar macros, recalcular el día o agregar la semana es código con tests. El modelo decide **qué** alimento
+es y **cuántos** gramos; nunca hace la cuenta. Así un total es reproducible y una corrección desde el
+dashboard y otra desde el chat pasan por la misma función.
+
+## 3. El harness es un proyecto de Claude Code aislado (`harness/workspace/`)
+Agentes, skills y reglas son ficheros Markdown en la estructura estándar `.claude/`, y el SDK los carga con
+`settingSources: ['project']`. Ventajas: se puede abrir esa carpeta con Claude Code y leerlo como cualquier
+proyecto; cambiar el comportamiento de un agente es editar texto; y nunca se cargan los ajustes personales
+del usuario (`~/.claude`). Los `CLAUDE.md` para programadores quedan excluidos con `claudeMdExcludes`
+(comprobado preguntando al agente qué instrucciones ve).
+
+## 4. Orquestador + 3 subagentes, con el modelo inyectado desde la base de datos
+El orquestador (el único que habla con el usuario y el único que registra) delega en `food-vision` y
+`nutrition-coach` con la herramienta `Agent`; `learning-memory` corre aparte, después. El modelo de cada uno
+no está en su `.md`: se lee de `AppSetting('modelConfig')` en cada turno, por eso el cambio en la pestaña
+Modelos se aplica al siguiente mensaje sin reiniciar.
+
+## 5. Herramientas como servidor MCP en proceso
+`createSdkMcpServer` + `tool()` con esquemas zod. Se crea uno por turno, con el usuario y el turno ya
+fijados en el contexto: el modelo no puede escribir en datos de otro usuario porque no elige el `userId`.
+Sin `Bash`, sin `Write`, sin red. `Read` está limitado por un hook `PreToolUse` a la carpeta de fotos.
+
+## 6. Backend sin estado de conversación
+No se reanudan sesiones del SDK. El historial reciente se lee de PostgreSQL y viaja en el prompt.
+Cuesta unos tokens más por turno, pero cualquier instancia puede atender cualquier mensaje, que es lo que
+piden Cloud Run u otro servicio de contenedores.
+
+## 7. Registro automático, corrección después
+Decisión del usuario. Una foto o un "he comido…" se registra sin pedir confirmación; la tarjeta permite
+corregir gramos o quitar ingredientes. La estimación original nunca se pisa (`gramsEstimated` frente a
+`gramsConfirmed`) y cada corrección queda en `MealCorrection`.
+**Pendiente de confirmar con el usuario:** las propuestas del coach ("podrías cenar…") no se registran nunca
+hasta que diga que se las ha comido.
+
+## 8. Aprendizaje: el agente propone, el usuario valida
+Tras 3 correcciones sin estudiar, `learning-memory` busca patrones y crea propuestas (`LearningRecord`).
+Solo al pulsar "Validar regla" se escribe el `.md` en `rules/learned/`, que el SDK carga en los turnos
+siguientes. Las reglas base (`rules/core/`) no las modifica ningún agente.
+La memoria automática del SDK está desactivada (`CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`): escribe fuera del
+repositorio y sin validación, justo lo contrario de lo que se busca aquí.
+
+## 9. Jueces y meta-juez, después de responder
+Un juez por agente evaluado puntúa de 0 a 10 con una rúbrica en Markdown (`harness/judges/`). Un meta-juez
+(Fable por defecto) revisa una muestra de esos veredictos y dice si está de acuerdo: mide de qué juez fiarse.
+Todo ocurre tras enviar la respuesta, así que no añade espera. Modelos y porcentajes de muestreo son
+configurables. El juez de visión vuelve a mirar la foto.
+
+## 10. Observabilidad en dos sitios
+- **Langfuse** (autoalojado, opcional) guarda la traza completa de cada turno: agentes, herramientas,
+  llamadas al modelo, jueces y notas. Es donde se entiende *qué pasó dentro*.
+- **Tablas propias** `AgentRun` y `JudgeVerdict` guardan lo justo para el panel de eficacia (nota, coste,
+  latencia por agente y modelo). Así el panel funciona aunque Langfuse esté apagado.
+- **La app** escribe logs JSON (pino) a consola, a `logs/app.log` y a un búfer que enseña la pestaña Monitor.
+
+Langfuse v4 solo acepta trazas por OpenTelemetry: se usa `@langfuse/tracing` + `@langfuse/otel`, no el SDK antiguo.
+
+**Mapa del turno (22-11-2026).** Langfuse es técnico, en inglés y solo abre en el portátil. Para entender
+cada mensaje desde el móvil, el harness guarda además cada nodo de la traza en `TraceStep` (misma forma: turno →
+agentes → llamadas al modelo / herramientas, y jueces) y Monitor → Flujo lo pinta como mapa, árbol con línea de
+tiempo y detalle por paso. Detalles que salieron al montarlo:
+- Langfuse no conoce los precios de Claude 5: le mandamos el coste de cada llamada (`costDetails`) y los tokens de caché.
+- Los mensajes completos del SDK traen los tokens de salida del arranque (1-5); los reales vienen en el `message_delta`
+  de los mensajes parciales (`includePartialMessages`).
+- El SDK lanzaba subagentes en segundo plano: el orquestador decía "se lo he pasado al coach" y esperaba con otra
+  llamada. Se desactivan (`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS`): un turno más claro y una llamada menos.
+- La respuesta final de un subagente y las llamadas internas del motor no se ven una a una: cada agente lleva un paso
+  «resto» con la diferencia hasta su coste real (`AgentRun`), para que el mapa cuadre con el Gasto.
+
+## 11. Chat y dashboard sincronizados por eventos
+Cada escritura en `services/` emite un evento en memoria; la API lo reenvía por SSE (`/api/events`) y la web
+revalida los datos afectados. Con una sola instancia basta; con varias habría que cambiar el bus por
+`LISTEN/NOTIFY` de PostgreSQL (está aislado en `services/events.ts`).
+
+## 12. Catálogo propio + Open Food Facts
+Primero el catálogo local (rápido y revisado), luego Open Food Facts (los aciertos se importan), y si no hay
+nada el modelo estima los valores por 100 g y el alimento queda marcado como "Estimado por Claude".
+
+**Mantenimiento por el usuario (añadido el 22-11-2026).** El orquestador puede dar de alta un alimento con
+los valores que dicta el usuario, corregir uno existente y fusionar duplicados (`save_food`, `merge_foods`,
+`list_added_foods` → `services/foods.ts`). Lo que da el usuario queda marcado como `USER` y gana en la búsqueda.
+Corregir o fusionar **recalcula las comidas ya registradas** con ese alimento: si el dato estaba mal, el
+histórico también lo estaba. Fusionar es irreversible, así que el agente solo lo hace si el usuario lo confirma.
+
+## 12 bis. El gasto se mide con nuestros propios registros
+La pestaña Gasto agrupa la tabla `AgentRun` (`services/usage.ts`) por día u hora, modelo, agente y mensaje.
+El coste de cada ejecución es el que informa el SDK repartido por modelo; es una estimación muy cercana, no
+la factura. Se eligió no depender de Langfuse ni de la API de facturación para que funcione siempre y en local.
+Vive como sección de Monitor.
+
+Contraste con la consola de Anthropic (22-11-2026): la consola marcaba 1,32 $ y nuestro panel 0,48 $. Causas:
+(a) `db:reset-data` borraba `AgentRun`, así que desaparecía el gasto de las pruebas; ya no lo borra.
+(b) El SDK puede emitir dos `result` con consumo acumulado y lo sumábamos dos veces; ahora se parte de cero y
+se comprueba que lo repartido entre agentes suma `total_cost_usd`. Recuperado lo borrado desde las trazas de
+Langfuse (dos turnos solo con su coste total, agente "recovered"), el panel quedó en línea con la consola.
+En la consola este gasto aparece como **Claude Code** porque el Agent SDK usa ese motor por dentro.
+**Regla: el registro de gasto no se borra nunca**, ni siquiera el de pruebas.
+
+## 13. Solo la web sale a la red
+El backend escucha en `127.0.0.1`. La web escucha en la red local y reenvía `/api/*`. Un solo puerto
+abierto y la clave de Anthropic nunca está en un proceso alcanzable desde fuera.
+Desde el 22-11-2026 hay login (ver §15).
+
+## 14. Nube sin decidir
+Nada depende de Docker ni de un proveedor: PostgreSQL por `DATABASE_URL`, fotos tras la interfaz
+`ImageStorage`, Langfuse por variables. Ver `infrastructure/CLAUDE.md`.
+
+## 15. Login propio con email y contraseña, sin registro abierto (22-11-2026)
+Para poder publicarla en internet y tener varios usuarios. Sin dependencias nuevas:
+- **Contraseñas:** hash scrypt de `node:crypto` con sal por usuario (`services/auth.ts`). Nunca se guardan en claro.
+- **Sesiones en PostgreSQL** (`Session`), no JWT: así cerrar sesión o cambiar la contraseña las invalida al momento.
+  La cookie `nai_session` (HttpOnly, SameSite=Lax, `Secure` con `COOKIE_SECURE=true`) lleva un token aleatorio;
+  la tabla guarda solo su SHA-256. Duran 30 días y se renuevan con el uso.
+- **Quién es el usuario lo decide la API**, en un único `onRequest` (`apps/api/src/lib/auth.ts`). La web solo
+  redirige a `/login` si no hay cookie; el proxy reenvía `Cookie`/`Set-Cookie` y `X-Forwarded-For`.
+- **Sin registro abierto**: cada usuario gasta la clave de Anthropic, así que las altas se hacen por consola
+  (`npm run user -- crear …`). El primer usuario es administrador.
+- **Administrador**: además de lo suyo, ve Modelos y Monitor (configuración, gasto y trazas de **toda** la app).
+  Un usuario normal solo ve Chat y Dashboard con sus datos; la API le responde 403 en lo demás.
+- **Freno a la fuerza bruta**: 10 fallos por IP cada 15 min → 429. El login no revela si un email existe.
+- Sustituye al candado HTTP Basic de `apps/web/proxy.ts` (`APP_PASSWORD`), que ya no existe.
+
+**Pendiente con varios usuarios:** el catálogo de alimentos y las reglas aprendidas (`rules/learned/*.md`) son
+comunes a todos. Si un usuario acepta una regla, el agente la aplica también a los demás. Hay que decidir si
+pasan a ser por usuario.

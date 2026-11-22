@@ -1,0 +1,6 @@
+# Saltos de línea de Linux en el repositorio: los scripts .sh y el Dockerfile se ejecutan en el servidor.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary

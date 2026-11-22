@@ -1,0 +1,107 @@
+'use client';
+// Tarjeta de comida. Es LA MISMA en el chat y en el dashboard: corregir en un sitio se ve en el otro.
+import { useState } from 'react';
+import useSWR from 'swr';
+import type { Macros, MealDTO, MealItemDTO } from '@nutrition/shared';
+import { fetcher, send } from '@/lib/api';
+import { FOOD_SOURCE, MEAL_TYPE, dec, hhmm, int } from '@/lib/format';
+
+const Dot = ({ color }: { color: string }) => <i className="mr-1 inline-block h-1.5 w-1.5 rounded-full align-middle" style={{ background: `var(--${color})` }} />;
+
+export function MacroLine({ m, digits = 0, className = '' }: { m: Macros; digits?: number; className?: string }) {
+  const f = (n: number) => (digits ? dec(n, digits) : int(n));
+  return (
+    <span className={`flex flex-wrap gap-x-3 tabular-nums ${className}`}>
+      <span><Dot color="prot" />P {f(m.proteinG)} g</span>
+      <span><Dot color="carb" />H {f(m.carbsG)} g</span>
+      <span><Dot color="fat" />G {f(m.fatG)} g</span>
+    </span>
+  );
+}
+
+/** Barrita con el reparto de las calorías del alimento entre los tres macros. */
+function KcalSplit({ m }: { m: Macros }) {
+  const parts = [{ c: 'prot', v: 4 * m.proteinG }, { c: 'carb', v: 4 * m.carbsG }, { c: 'fat', v: 9 * m.fatG }];
+  const total = parts.reduce((s, p) => s + p.v, 0);
+  if (!total) return null;
+  return (
+    <div className="mt-1.5 flex h-1 max-w-[220px] gap-0.5" title="Reparto de sus calorías por macro">
+      {parts.filter((p) => p.v / total > 0.005).map((p) => <i key={p.c} className="min-w-0.5 rounded-sm" style={{ flex: p.v, background: `var(--${p.c})` }} />)}
+    </div>
+  );
+}
+
+function ItemRow({ item, editing, onGrams, onRemove }: { item: MealItemDTO; editing: boolean; onGrams: (g: number) => void; onRemove: () => void }) {
+  const step = 'h-[30px] w-[30px] flex-none rounded-full border border-line bg-surface2 font-bold leading-none';
+  return (
+    <div className="flex items-center gap-2 border-b border-grid py-2 last:border-b-0">
+      <div className="min-w-0 flex-1">
+        <div>{item.food.name}</div>
+        <div className="text-[11.5px] text-muted">{FOOD_SOURCE[item.food.source]}</div>
+        <MacroLine m={item} digits={1} className="mt-0.5 text-[12px] text-ink2" />
+        <KcalSplit m={item} />
+      </div>
+      {editing && <button className={step} onClick={() => onGrams(Math.max(5, item.grams - 10))} aria-label="Menos">−</button>}
+      <div className="whitespace-nowrap text-right tabular-nums">
+        {item.grams !== item.gramsEstimated && <s className="mr-1 text-[11.5px] text-muted">{int(item.gramsEstimated)} g</s>}
+        <b>{int(item.grams)} g</b>
+      </div>
+      {editing && <button className={step} onClick={() => onGrams(item.grams + 10)} aria-label="Más">+</button>}
+      <div className="w-[62px] text-right text-[13px] tabular-nums text-ink2">{int(item.kcal)} kcal</div>
+      {editing && <button className={`${step} text-crit`} onClick={onRemove} aria-label={`Quitar ${item.food.name}`}>×</button>}
+    </div>
+  );
+}
+
+export function MealCard({ meal, defaultOpen = false }: { meal: MealDTO; defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen);
+  const [editing, setEditing] = useState(false);
+  const [error, setError] = useState('');
+  // Las escrituras no tocan el estado local: el backend anuncia el cambio y SWR recarga la tarjeta en todas partes.
+  const run = (p: Promise<unknown>) => p.then(() => setError('')).catch((e: Error) => setError(e.message));
+  const type = MEAL_TYPE[meal.type] ?? MEAL_TYPE.OTHER!;
+
+  return (
+    <div className="min-w-0 overflow-hidden rounded-2xl border border-line bg-surface">
+      <button className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left" onClick={() => setOpen(!open)} aria-expanded={open}>
+        {meal.photoUrl
+          ? <img src={meal.photoUrl} alt="" className="h-[42px] w-[42px] flex-none rounded-xl object-cover" />
+          : <div className="grid h-[42px] w-[42px] flex-none place-items-center rounded-xl bg-surface2 text-[22px]">{type.emoji}</div>}
+        <div className="min-w-0">
+          <div className="truncate font-semibold">{meal.name}</div>
+          <div className="text-[12.5px] text-muted">{type.label} · {hhmm(meal.localMinutes)} · {meal.items.length} ingredientes{meal.corrected ? ' · corregida' : ''}</div>
+        </div>
+        <div className="ml-auto whitespace-nowrap text-right font-bold">
+          {int(meal.totals.kcal)} kcal
+          <div className="text-[11.5px] font-medium text-muted">{open ? '▲ ocultar' : '▼ detalle'}</div>
+        </div>
+      </button>
+      <MacroLine m={meal.totals} className="px-3 pb-2.5 text-[12.5px] text-ink2" />
+      {open && (
+        <div className="border-t border-line px-3 pb-2.5 pt-1">
+          {meal.items.map((item) => (
+            <ItemRow key={item.id} item={item} editing={editing}
+              onGrams={(grams) => run(send('PATCH', `/api/meal-items/${item.id}`, { grams }))}
+              onRemove={() => run(send('DELETE', `/api/meal-items/${item.id}`))} />
+          ))}
+          <div className="flex flex-wrap items-center gap-2 pt-2">
+            <span className="chip !text-good">✓ Registrada</span>
+            {meal.confidence !== null && <span className="chip">Confianza {Math.round(meal.confidence * 100)} %</span>}
+            <span className="flex-1" />
+            <button className={`btn ${editing ? 'btn-primary' : ''}`} onClick={() => setEditing(!editing)}>{editing ? 'Hecho' : 'Corregir'}</button>
+            <button className="btn" onClick={() => confirm('¿Eliminar esta comida?') && run(send('DELETE', `/api/meals/${meal.id}`))}>Eliminar</button>
+          </div>
+          {error && <p className="pt-1.5 text-[12.5px] text-crit">{error}</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Tarjeta a partir de un id (artefacto del chat). Si la comida se eliminó, lo dice. */
+export function MealCardById({ id }: { id: string }) {
+  const { data, error } = useSWR<MealDTO>(`/api/meals/${id}`, fetcher, { shouldRetryOnError: false });
+  if (error) return <div className="rounded-2xl border border-line bg-surface px-3 py-2 text-[13px] italic text-muted">Comida eliminada.</div>;
+  if (!data) return <div className="h-[86px] animate-pulse rounded-2xl bg-surface2" />;
+  return <MealCard meal={data} defaultOpen />;
+}

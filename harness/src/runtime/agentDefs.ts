@@ -1,0 +1,50 @@
+// Los agentes se definen en Markdown (workspace/.claude/agents/*.md), como en cualquier proyecto de
+// Claude Code. Aquí se leen y se convierten en AgentDefinition del SDK, inyectando el MODELO que el
+// usuario eligió en el panel (el fichero define el qué; la configuración, con qué modelo).
+import { readdir, readFile } from 'node:fs/promises';
+import path from 'node:path';
+import matter from 'gray-matter';
+import type { AgentDefinition } from '@anthropic-ai/claude-agent-sdk';
+import { AGENTS_DIR } from '../config';
+
+const list = (v: unknown): string[] | undefined =>
+  typeof v === 'string' ? v.split(',').map((s) => s.trim()).filter(Boolean) : Array.isArray(v) ? v.map(String) : undefined;
+
+export interface AgentFile {
+  name: string;
+  description: string;
+  tools: string[];
+  skills: string[];
+  prompt: string;
+}
+
+export async function readAgentFiles(): Promise<AgentFile[]> {
+  const files = (await readdir(AGENTS_DIR)).filter((f) => f.endsWith('.md'));
+  return Promise.all(
+    files.map(async (file) => {
+      const { data, content } = matter(await readFile(path.join(AGENTS_DIR, file), 'utf8'));
+      return {
+        name: String(data.name ?? path.basename(file, '.md')),
+        description: String(data.description ?? ''),
+        tools: list(data.tools) ?? [],
+        skills: list(data.skills) ?? [],
+        prompt: content.trim(),
+      };
+    }),
+  );
+}
+
+/** Definiciones listas para `query({ options: { agents } })`, con el modelo configurado para cada una. */
+export async function loadAgentDefinitions(models: Record<string, string>): Promise<Record<string, AgentDefinition>> {
+  const defs: Record<string, AgentDefinition> = {};
+  for (const a of await readAgentFiles()) {
+    defs[a.name] = {
+      description: a.description,
+      prompt: a.prompt,
+      tools: a.tools,
+      ...(a.skills.length ? { skills: a.skills } : {}),
+      ...(models[a.name] ? { model: models[a.name] } : {}),
+    };
+  }
+  return defs;
+}

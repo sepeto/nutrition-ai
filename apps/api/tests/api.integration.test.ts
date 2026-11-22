@@ -1,0 +1,160 @@
+// Integración de la API con el agente simulado (AGENT_MODE=mock): HTTP → harness → servicios → PostgreSQL.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { InjectOptions } from 'fastify';
+import { prisma } from '@nutrition/database';
+import { auth } from '@nutrition/services';
+import type { ChatStreamEvent, DayDTO, MealDTO } from '@nutrition/shared';
+import { buildApp } from '../src/app';
+import { resetLoginThrottle } from '../src/lib/auth';
+
+let app: Awaited<ReturnType<typeof buildApp>>;
+const created: string[] = [];
+type InjectOpts = InjectOptions;
+
+// Usuarios de prueba: un administrador y uno normal. Se borran al acabar (en cascada, con sus comidas y sesiones).
+const DOMAIN = '@test-api.local';
+const ADMIN = { email: `admin${DOMAIN}`, password: 'clave-admin-123' };
+const USER = { email: `normal${DOMAIN}`, password: 'clave-normal-123' };
+let adminCookie = '';
+let userCookie = '';
+
+function login(email: string, password: string) {
+  return app.inject({ method: 'POST', url: '/api/auth/login', payload: { email, password }, headers: { 'x-forwarded-for': '203.0.113.7' } });
+}
+const cookieOf = (res: { headers: Record<string, unknown> }) => String(res.headers['set-cookie']).split(';')[0]!;
+
+/** Petición con sesión; por defecto como administrador (lo que hacían todos los tests antes del login). */
+function call(opts: string | InjectOpts, cookie = adminCookie) {
+  const o: InjectOpts = typeof opts === 'string' ? { url: opts } : opts;
+  return app.inject({ ...o, headers: { ...(o.headers ?? {}), cookie } });
+}
+
+const cleanUsers = () => prisma.user.deleteMany({ where: { email: { endsWith: DOMAIN } } });
+
+beforeAll(async () => {
+  app = await buildApp();
+  await cleanUsers();
+  await auth.createUser({ ...ADMIN, name: 'Admin test', isAdmin: true });
+  await auth.createUser({ ...USER, name: 'Normal test' });
+  adminCookie = cookieOf(await login(ADMIN.email, ADMIN.password));
+  userCookie = cookieOf(await login(USER.email, USER.password));
+});
+afterAll(async () => {
+  await prisma.meal.deleteMany({ where: { id: { in: created } } });
+  await cleanUsers();
+  await prisma.chatMessage.deleteMany({ where: { text: { contains: '[test-api]' } } });
+  await prisma.chatMessage.deleteMany({ where: { text: { startsWith: '[simulado]' } } });
+  await prisma.agentRun.deleteMany({ where: { model: 'mock' } });
+  await app.close();
+  await prisma.$disconnect();
+});
+
+function multipart(text: string) {
+  const b = 'x-test-boundary';
+  return { headers: { 'content-type': `multipart/form-data; boundary=${b}` }, payload: `--${b}\r\nContent-Disposition: form-data; name="text"\r\n\r\n${text}\r\n--${b}--\r\n` };
+}
+const events = (body: string) => body.split('\n\n').filter((c) => c.startsWith('data: ')).map((c) => JSON.parse(c.slice(6)) as ChatStreamEvent);
+
+describe('API', () => {
+  it('salud y metadatos', async () => {
+    expect((await call('/api/health')).json()).toMatchObject({ ok: true, agentMode: 'mock' });
+    expect((await call('/api/meta')).json().today).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it('un mensaje de chat registra la comida, emite la tarjeta y actualiza el dashboard', async () => {
+    const res = await call({ method: 'POST', url: '/api/chat', ...multipart('[test-api] he comido pollo con arroz') });
+    const evs = events(res.body);
+    const artifact = evs.find((e) => e.type === 'artifact');
+    expect(artifact).toMatchObject({ artifact: { type: 'meal' } });
+    expect(evs.at(-1)?.type).toBe('done');
+    const mealId = (artifact as { artifact: { mealId: string } }).artifact.mealId;
+    created.push(mealId);
+
+    const meal = (await call(`/api/meals/${mealId}`)).json() as MealDTO;
+    expect(meal.items).toHaveLength(2);
+
+    const day = (await call('/api/day')).json() as DayDTO;
+    expect(day.meals.some((m) => m.id === mealId)).toBe(true);
+
+    // Corrección desde el dashboard: cambia el total y conserva la estimación original.
+    const item = meal.items[0]!;
+    const patched = (await call({ method: 'PATCH', url: `/api/meal-items/${item.id}`, payload: { grams: item.grams + 50 } })).json() as MealDTO;
+    expect(patched.totals.kcal).toBeGreaterThan(meal.totals.kcal);
+    expect(patched.items[0]).toMatchObject({ gramsEstimated: item.grams, grams: item.grams + 50 });
+  });
+
+  it('valida la entrada', async () => {
+    expect((await call('/api/day?date=ayer')).statusCode).toBe(400);
+    expect((await call({ method: 'PATCH', url: '/api/meal-items/no-existe', payload: { grams: 10 } })).statusCode).toBe(404);
+    expect((await call({ method: 'POST', url: '/api/chat', ...multipart('   ') })).statusCode).toBe(400);
+  });
+
+  it('guarda y valida la configuración de modelos', async () => {
+    const { config } = (await call('/api/settings/models')).json();
+    expect(config.judges.metaModel).toBeDefined();
+    expect((await call({ method: 'PUT', url: '/api/settings/models', payload: { ...config, agents: { ...config.agents, orchestrator: 'gpt-x' } } })).statusCode).toBe(400);
+    expect((await call({ method: 'PUT', url: '/api/settings/models', payload: config })).statusCode).toBe(200);
+  });
+});
+
+describe('login y permisos', () => {
+  it('sin sesión todo /api/* responde 401, salvo salud y login', async () => {
+    expect((await app.inject('/api/health')).statusCode).toBe(200);
+    expect((await app.inject('/api/day')).statusCode).toBe(401);
+    expect((await app.inject('/api/chat/messages')).statusCode).toBe(401);
+    expect((await app.inject({ url: '/api/day', headers: { cookie: 'nai_session=inventada' } })).statusCode).toBe(401);
+  });
+
+  it('la cookie es HttpOnly y SameSite; una contraseña mala no dice si el email existe', async () => {
+    const ok = await login(USER.email.toUpperCase(), USER.password); // el email no distingue mayúsculas
+    expect(ok.statusCode).toBe(200);
+    expect(String(ok.headers['set-cookie'])).toMatch(/HttpOnly; SameSite=Lax/);
+    const bad = await login(USER.email, 'mala-clave-999');
+    const ghost = await login(`nadie${DOMAIN}`, 'mala-clave-999');
+    expect(bad.statusCode).toBe(401);
+    expect(ghost.json().error).toBe(bad.json().error);
+    resetLoginThrottle();
+  });
+
+  it('el usuario normal no ve Modelos ni Monitor', async () => {
+    expect((await call('/api/auth/me', userCookie)).json().user).toMatchObject({ email: USER.email, isAdmin: false });
+    for (const url of ['/api/settings/models', '/api/usage', '/api/runs', '/api/turns', '/api/logs', '/api/harness', '/api/efficacy']) {
+      expect((await call(url, userCookie)).statusCode, url).toBe(403);
+    }
+    expect((await call('/api/settings/models')).statusCode).toBe(200);
+  });
+
+  it('cada usuario solo ve sus comidas y su chat', async () => {
+    const res = await call({ method: 'POST', url: '/api/chat', ...multipart('[test-api] he comido lentejas') });
+    const mealId = (events(res.body).find((e) => e.type === 'artifact') as { artifact: { mealId: string } }).artifact.mealId;
+    created.push(mealId);
+    expect((await call(`/api/meals/${mealId}`)).statusCode).toBe(200);
+    expect((await call(`/api/meals/${mealId}`, userCookie)).statusCode).toBe(404);
+    expect((await call({ method: 'DELETE', url: `/api/meals/${mealId}` }, userCookie)).statusCode).toBe(404);
+    const day = (await call('/api/day', userCookie)).json() as DayDTO;
+    expect(day.meals.some((m) => m.id === mealId)).toBe(false);
+    const msgs = (await call('/api/chat/messages', userCookie)).json() as { text: string }[];
+    expect(msgs.some((m) => m.text.includes('lentejas'))).toBe(false);
+  });
+
+  it('cambiar la contraseña cierra las otras sesiones; cerrar sesión invalida la cookie', async () => {
+    const other = cookieOf(await login(USER.email, USER.password));
+    const change = (current: string, next: string) => call({ method: 'POST', url: '/api/auth/password', payload: { current, next } }, userCookie);
+    expect((await change('no-es', 'nueva-clave-456')).statusCode).toBe(400);
+    expect((await change(USER.password, 'corta')).statusCode).toBe(400);
+    expect((await change(USER.password, 'nueva-clave-456')).statusCode).toBe(200);
+    expect((await call('/api/day', other)).statusCode).toBe(401); // la otra sesión ha caído
+    expect((await call('/api/day', userCookie)).statusCode).toBe(200); // la que hizo el cambio sigue dentro
+    expect((await login(USER.email, 'nueva-clave-456')).statusCode).toBe(200);
+
+    expect((await call({ method: 'POST', url: '/api/auth/logout' }, userCookie)).statusCode).toBe(200);
+    expect((await call('/api/day', userCookie)).statusCode).toBe(401);
+  });
+
+  it('frena la fuerza bruta: tras 10 fallos desde una IP, 429', async () => {
+    resetLoginThrottle();
+    for (let i = 0; i < 10; i++) expect((await login(ADMIN.email, `mala-${i}-xxxx`)).statusCode).toBe(401);
+    expect((await login(ADMIN.email, ADMIN.password)).statusCode).toBe(429);
+    resetLoginThrottle();
+  });
+});

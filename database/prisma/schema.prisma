@@ -1,0 +1,362 @@
+// Modelo relacional de Nutrition AI. PostgreSQL es la fuente de verdad de todo dato nutricional.
+// Tres bloques: (1) usuario y objetivos, (2) comidas y catálogo, (3) agentes: chat, ejecuciones, jueces, aprendizajes.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────── 1. Usuario ─────────────
+
+/// Cuenta de la app. Entra con email + contraseña (hash scrypt, nunca la contraseña). Las altas las hace el
+/// administrador por consola (`npm run user -- crear`): no hay registro abierto porque cada usuario gasta la clave de Anthropic.
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String?  @unique
+  passwordHash String?
+  /// El administrador ve además Modelos y Monitor (configuración y gasto de toda la app).
+  isAdmin      Boolean  @default(false)
+  timezone     String   @default("Europe/Madrid")
+  createdAt    DateTime @default(now())
+
+  sessions     Session[]
+  goals        UserGoal[]
+  preferences  UserPreference[]
+  meals        Meal[]
+  weights      WeightLog[]
+  summaries    DailySummary[]
+  learnings    LearningRecord[]
+  messages     ChatMessage[]
+  corrections  MealCorrection[]
+}
+
+/// Sesión iniciada. La cookie lleva un token aleatorio; aquí solo se guarda su SHA-256, así que una copia de la
+/// base de datos no permite suplantar a nadie. Cerrar sesión o cambiar la contraseña borra filas.
+model Session {
+  id         String   @id @default(cuid())
+  tokenHash  String   @unique
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+  expiresAt  DateTime
+  lastSeenAt DateTime @default(now())
+  userAgent  String?
+
+  @@index([userId])
+}
+
+/// Objetivo diario. Se versiona por fechas: el vigente es el que tiene validTo = null.
+model UserGoal {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kcal      Int
+  proteinG  Int
+  carbsG    Int
+  fatG      Int
+  validFrom DateTime  @default(now())
+  validTo   DateTime?
+
+  @@index([userId, validTo])
+}
+
+enum PreferenceSource {
+  USER
+  LEARNED
+}
+
+/// Preferencias y hábitos (clave → valor). Las LEARNED vienen de un LearningRecord aceptado.
+model UserPreference {
+  id               String           @id @default(cuid())
+  userId           String
+  user             User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  key              String
+  value            String
+  source           PreferenceSource @default(USER)
+  learningRecordId String?
+  updatedAt        DateTime         @updatedAt
+
+  @@unique([userId, key])
+}
+
+// ───────────── 2. Comidas y catálogo ─────────────
+
+enum FoodSource {
+  CATALOG          // sembrado, valores contrastados
+  OPEN_FOOD_FACTS  // producto envasado importado de la API pública
+  ESTIMATED        // valores propuestos por Claude, pendientes de revisar
+  USER             // valores dados o corregidos por el usuario: mandan sobre cualquier otro
+}
+
+/// Valores por 100 g. normalizedName evita duplicados ("Arroz Blanco" = "arroz blanco").
+model FoodCatalog {
+  id             String     @id @default(cuid())
+  name           String
+  normalizedName String     @unique
+  brand          String?
+  barcode        String?    @unique
+  source         FoodSource @default(CATALOG)
+  kcal100        Float
+  protein100     Float
+  carbs100       Float
+  fat100         Float
+  createdAt      DateTime   @default(now())
+
+  items MealItem[]
+}
+
+enum MealType {
+  BREAKFAST
+  LUNCH
+  SNACK
+  DINNER
+  OTHER
+}
+
+enum MealSource {
+  PHOTO
+  TEXT
+  MANUAL
+}
+
+model Meal {
+  id              String     @id @default(cuid())
+  userId          String
+  user            User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name            String
+  type            MealType   @default(OTHER)
+  source          MealSource @default(TEXT)
+  eatenAt         DateTime
+  /// Fecha y minuto del día EN LA ZONA DEL USUARIO, calculados al escribir: las consultas por día no hacen aritmética de zonas.
+  localDate       String
+  localMinutes    Int
+  photoPath       String?
+  confidence      Float?
+  /// Idempotencia: el mismo turno de chat no puede registrar dos veces la misma comida.
+  clientRequestId String?    @unique
+  deletedAt       DateTime?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  items       MealItem[]
+  corrections MealCorrection[]
+
+  @@index([userId, localDate])
+}
+
+/// gramsEstimated = lo que dijo el agente; gramsConfirmed = lo vigente tras correcciones. Los macros son los de gramsConfirmed.
+model MealItem {
+  id             String      @id @default(cuid())
+  mealId         String
+  meal           Meal        @relation(fields: [mealId], references: [id], onDelete: Cascade)
+  foodId         String
+  food           FoodCatalog @relation(fields: [foodId], references: [id])
+  gramsEstimated Float
+  gramsConfirmed Float
+  confidence     Float?
+  kcal           Float
+  proteinG       Float
+  carbsG         Float
+  fatG           Float
+  removedAt      DateTime?
+  createdAt      DateTime    @default(now())
+
+  corrections MealCorrection[]
+
+  @@index([mealId])
+}
+
+enum CorrectionField {
+  GRAMS
+  FOOD
+  ADD_ITEM
+  REMOVE_ITEM
+  DELETE_MEAL
+}
+
+enum CorrectionOrigin {
+  CHAT
+  DASHBOARD
+}
+
+/// Traza de cada corrección del usuario. Es la materia prima del Learning Agent y la "verdad" para medir a Food Vision.
+model MealCorrection {
+  id          String           @id @default(cuid())
+  userId      String
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mealId      String
+  meal        Meal             @relation(fields: [mealId], references: [id], onDelete: Cascade)
+  mealItemId  String?
+  mealItem    MealItem?        @relation(fields: [mealItemId], references: [id], onDelete: SetNull)
+  field       CorrectionField
+  oldValue    String?
+  newValue    String?
+  origin      CorrectionOrigin
+  /// null = aún no la ha estudiado el Learning Agent.
+  learnedAt   DateTime?
+  createdAt   DateTime         @default(now())
+
+  @@index([userId, learnedAt])
+}
+
+model WeightLog {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  localDate String
+  weightKg  Float
+  createdAt DateTime @default(now())
+
+  @@unique([userId, localDate])
+}
+
+/// Agregado diario. Se recalcula en la MISMA transacción que cualquier escritura de comidas.
+model DailySummary {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  localDate String
+  kcal      Float
+  proteinG  Float
+  carbsG    Float
+  fatG      Float
+  mealCount Int
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, localDate])
+}
+
+// ───────────── 3. Agentes ─────────────
+
+enum LearningStatus {
+  PROPOSED
+  ACCEPTED
+  REJECTED
+}
+
+/// Aprendizaje propuesto por el Learning Agent. Solo al ACEPTARLO el usuario se escribe como regla Markdown.
+model LearningRecord {
+  id         String         @id @default(cuid())
+  userId     String
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title      String
+  rule       String
+  evidence   String
+  confidence Float
+  status     LearningStatus @default(PROPOSED)
+  /// Ruta de la regla escrita en harness/workspace/.claude/rules/learned/ (solo si ACCEPTED).
+  rulePath   String?
+  createdAt  DateTime       @default(now())
+  decidedAt  DateTime?
+
+  @@index([userId, status])
+}
+
+enum ChatRole {
+  USER
+  ASSISTANT
+}
+
+model ChatMessage {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role        ChatRole
+  text        String
+  /// [{ path, mediaType }] de las fotos adjuntas.
+  attachments Json?
+  /// Artefactos que pinta el chat: [{ type: "meal", mealId } | { type: "choices", options } | { type: "learning", learningId }]
+  artifacts   Json?
+  /// Agentes que intervinieron en la respuesta, con su modelo.
+  agents      Json?
+  turnId      String?
+  createdAt   DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+enum RunStatus {
+  OK
+  ERROR
+}
+
+/// Una ejecución de un agente (o juez) dentro de un turno. Alimenta el panel de eficacia y la observabilidad.
+model AgentRun {
+  id               String    @id @default(cuid())
+  turnId           String
+  agent            String
+  model            String
+  inputTokens      Int       @default(0)
+  outputTokens     Int       @default(0)
+  cacheReadTokens  Int       @default(0)
+  cacheWriteTokens Int       @default(0)
+  costUsd          Float     @default(0)
+  latencyMs        Int       @default(0)
+  toolCalls        Json?
+  status           RunStatus @default(OK)
+  error            String?
+  inputSummary     String?
+  outputSummary    String?
+  traceId          String?
+  createdAt        DateTime  @default(now())
+
+  verdicts JudgeVerdict[]
+
+  @@index([turnId])
+  @@index([agent, createdAt])
+}
+
+/// Veredicto de un juez sobre una ejecución. El meta-juez rellena después los campos meta*.
+model JudgeVerdict {
+  id            String   @id @default(cuid())
+  agentRunId    String
+  agentRun      AgentRun @relation(fields: [agentRunId], references: [id], onDelete: Cascade)
+  judgeModel    String
+  score         Float
+  rationale     String
+  metaModel     String?
+  /// ¿Está de acuerdo el meta-juez con la nota? y qué nota habría puesto.
+  metaAgrees    Boolean?
+  metaScore     Float?
+  metaRationale String?
+  createdAt     DateTime @default(now())
+
+  @@index([agentRunId])
+}
+
+/// Un paso del flujo de un turno, para el «mapa del turno» de Monitor: el turno, cada agente, cada llamada
+/// al modelo, cada herramienta y cada juez, enlazados por `parentId`. Copia local de la forma de la traza de
+/// Langfuse, para no depender de él. Se escribe al cerrarse cada paso.
+model TraceStep {
+  id               String   @id
+  turnId           String
+  parentId         String?
+  /// turn | agent | generation | tool | evaluator
+  kind             String
+  name             String
+  model            String?
+  input            String?
+  output           String?
+  inputTokens      Int      @default(0)
+  outputTokens     Int      @default(0)
+  cacheReadTokens  Int      @default(0)
+  cacheWriteTokens Int      @default(0)
+  costUsd          Float    @default(0)
+  startedAt        DateTime
+  durationMs       Int      @default(0)
+  ok               Boolean  @default(true)
+
+  @@index([turnId, startedAt])
+}
+
+/// Configuración editable desde el panel (modelos por agente, jueces…). Una fila por clave.
+model AppSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}

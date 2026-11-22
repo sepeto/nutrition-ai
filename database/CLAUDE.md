@@ -1,0 +1,23 @@
+﻿# database/ — esquema y acceso a PostgreSQL
+
+- `prisma/schema.prisma` — el modelo de datos. Cada tabla lleva un comentario con su propósito.
+- `prisma/migrations/` — historial de cambios. No se editan migraciones ya aplicadas.
+- `prisma/seed.ts` — usuario inicial, objetivos y catálogo base de alimentos. Se puede relanzar.
+- `scripts/reset-data.ts` — vacía los datos de uso y conserva usuario y catálogo.
+- `src/index.ts` — exporta el cliente `prisma`. Solo `services/` (y los tests) deberían importarlo.
+
+## Tablas por grupo
+
+- **Usuario:** `User` (email, hash de contraseña, `isAdmin`), `Session`, `UserGoal`, `UserPreference`, `WeightLog`
+- **Comidas:** `Meal`, `MealItem`, `FoodCatalog`, `MealCorrection`, `DailySummary`
+- **Aprendizaje:** `LearningRecord`
+- **Chat y agentes:** `ChatMessage`, `AgentRun`, `JudgeVerdict`, `TraceStep` (pasos del mapa del turno), `AppSetting`
+
+## Cambiar el esquema
+
+1. Edita `schema.prisma`.
+2. `npm run db:migrate` (pide un nombre para la migración y regenera el cliente).
+3. Ajusta el DTO en `shared/` y el servicio que lo usa.
+
+PostgreSQL corre en Docker en el puerto **5544** (no el 5432, que suele estar ocupado). La conexión es
+`DATABASE_URL` en `.env`; cambiar de proveedor es cambiar esa variable.

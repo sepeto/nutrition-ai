@@ -1,0 +1,213 @@
+// Formas de datos que viajan entre API y web (y que devuelven las herramientas de los agentes).
+
+export interface Macros {
+  kcal: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+}
+export const ZERO: Macros = { kcal: 0, proteinG: 0, carbsG: 0, fatG: 0 };
+
+export type FoodSource = 'CATALOG' | 'OPEN_FOOD_FACTS' | 'ESTIMATED' | 'USER';
+export type MealType = 'BREAKFAST' | 'LUNCH' | 'SNACK' | 'DINNER' | 'OTHER';
+
+export interface FoodDTO {
+  id: string;
+  name: string;
+  brand: string | null;
+  source: FoodSource;
+  per100: Macros;
+}
+
+export interface MealItemDTO extends Macros {
+  id: string;
+  food: FoodDTO;
+  gramsEstimated: number;
+  grams: number;
+  confidence: number | null;
+}
+
+export interface MealDTO {
+  id: string;
+  name: string;
+  type: MealType;
+  source: 'PHOTO' | 'TEXT' | 'MANUAL';
+  eatenAt: string;
+  localDate: string;
+  /** Minutos desde medianoche en la zona del usuario. */
+  localMinutes: number;
+  photoUrl: string | null;
+  confidence: number | null;
+  corrected: boolean;
+  totals: Macros;
+  items: MealItemDTO[];
+}
+
+/** Punto de la línea temporal acumulada del día (uno por comida, ordenados). kcalFrom* reparte las kcal por macro. */
+export interface TimelinePoint extends Macros {
+  minutes: number;
+  kcalFromProtein: number;
+  kcalFromCarbs: number;
+  kcalFromFat: number;
+}
+
+export interface DayDTO {
+  date: string;
+  goal: Macros;
+  totals: Macros;
+  meals: MealDTO[];
+  timeline: TimelinePoint[];
+}
+
+export interface DaySummaryDTO extends Macros {
+  date: string;
+  mealCount: number;
+}
+
+export interface WeightDTO {
+  date: string;
+  weightKg: number;
+}
+
+export interface LearningDTO {
+  id: string;
+  title: string;
+  rule: string;
+  evidence: string;
+  confidence: number;
+  status: 'PROPOSED' | 'ACCEPTED' | 'REJECTED';
+  createdAt: string;
+}
+
+/** Artefactos que el chat pinta como tarjetas interactivas. */
+export type Artifact =
+  | { type: 'meal'; mealId: string }
+  | { type: 'choices'; options: string[] }
+  | { type: 'learning'; learningId: string };
+
+export interface AgentStamp {
+  agent: string;
+  model: string;
+}
+
+export interface ChatMessageDTO {
+  id: string;
+  role: 'USER' | 'ASSISTANT';
+  text: string;
+  photoUrls: string[];
+  artifacts: Artifact[];
+  agents: AgentStamp[];
+  /** Turno de agentes que produjo esta respuesta (para abrir su mapa en Monitor). */
+  turnId: string | null;
+  createdAt: string;
+}
+
+/** Eventos SSE de POST /api/chat. */
+export type ChatStreamEvent =
+  | { type: 'status'; agent: string; text: string }
+  | { type: 'artifact'; artifact: Artifact }
+  | { type: 'done'; message: ChatMessageDTO }
+  | { type: 'error'; message: string };
+
+export interface AgentRunDTO {
+  id: string;
+  turnId: string;
+  agent: string;
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  costUsd: number;
+  latencyMs: number;
+  status: 'OK' | 'ERROR';
+  error: string | null;
+  inputSummary: string | null;
+  outputSummary: string | null;
+  toolCalls: { name: string; ms: number; ok: boolean }[];
+  traceUrl: string | null;
+  createdAt: string;
+  verdicts: { judgeModel: string; score: number; rationale: string; metaModel: string | null; metaAgrees: boolean | null; metaScore: number | null; metaRationale: string | null }[];
+}
+
+export interface EfficacyDTO {
+  totals: { evaluated: number; avgScore: number | null; costUsd: number; runs: number; mealsLogged: number; mealsCorrected: number };
+  /** Una fila por agente+modelo. */
+  byAgentModel: { agent: string; model: string; runs: number; avgScore: number | null; avgCostUsd: number; avgLatencyMs: number }[];
+  /** Fiabilidad de cada modelo juez según el meta-juez. */
+  judges: { judgeModel: string; reviewed: number; agreement: number | null }[];
+}
+
+/** Tokens y dinero de un conjunto de ejecuciones. */
+export interface UsageSlice {
+  costUsd: number;
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  runs: number;
+}
+
+/** Gasto en la API entre dos fechas, listo para desglosar por tiempo, modelo, agente y turno. */
+export interface UsageDTO {
+  from: string;
+  to: string;
+  /** 'hour' cuando el periodo es un solo día; entonces `key` es la hora ("00".."23"). Si no, la fecha. */
+  bucket: 'day' | 'hour';
+  totals: UsageSlice;
+  turnCount: number;
+  series: { key: string; byModel: Record<string, UsageSlice> }[];
+  byModel: ({ model: string } & UsageSlice)[];
+  byAgent: ({ agent: string; model: string } & UsageSlice)[];
+  /** Turnos del periodo, del más reciente al más antiguo (máx. 100). */
+  turns: ({ turnId: string; at: string; agents: string[] } & UsageSlice)[];
+}
+/** Un paso del mapa de un turno: el turno, un agente, una llamada al modelo, una herramienta o un juez. */
+export type TurnStepKind = 'turn' | 'agent' | 'generation' | 'tool' | 'evaluator';
+export interface TurnStepDTO {
+  id: string;
+  parentId: string | null;
+  kind: TurnStepKind;
+  name: string;
+  model: string | null;
+  input: string | null;
+  output: string | null;
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  /** Solo de este paso (en una llamada al modelo, su estimación con precios de lista). */
+  costUsd: number;
+  /** Milisegundos desde el inicio del turno. */
+  startMs: number;
+  durationMs: number;
+  ok: boolean;
+  /** En un juez o meta-juez: a qué agente evaluó. */
+  target: string | null;
+  /** Nota del juez sobre este agente; en un juez, la que puso; en un meta-juez, la que habría puesto él. */
+  verdict: { score: number; rationale: string; judgeModel: string; metaAgrees: boolean | null; metaRationale: string | null } | null;
+}
+
+export interface TurnMapDTO {
+  turnId: string;
+  startedAt: string;
+  userText: string | null;
+  reply: string | null;
+  /** 'steps': mapa completo. 'runs': turno antiguo, reconstruido solo con agentes y herramientas. */
+  source: 'steps' | 'runs';
+  /** Coste real del turno (el que da el SDK, repartido por agente). */
+  costUsd: number;
+  durationMs: number;
+  steps: TurnStepDTO[];
+  traceUrl: string | null;
+}
+
+export interface TurnListItemDTO {
+  turnId: string;
+  startedAt: string;
+  userText: string | null;
+  costUsd: number;
+  durationMs: number;
+  agents: string[];
+  hasMap: boolean;
+  ok: boolean;
+}

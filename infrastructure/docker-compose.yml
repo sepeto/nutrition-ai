@@ -1,0 +1,22 @@
+# Infraestructura local de la app. Hoy: solo PostgreSQL.
+# En Google Cloud esto lo sustituye Cloud SQL (misma DATABASE_URL, otro host).
+name: nutrition-ai
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: nutrition
+      POSTGRES_PASSWORD: nutrition
+      POSTGRES_DB: nutrition
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5544}:5432"
+    volumes:
+      - nutrition_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nutrition -d nutrition"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+volumes:
+  nutrition_pg:

@@ -1,0 +1,15 @@
+node_modules/
+.env
+.env.local
+data/
+logs/
+.next/
+dist/
+*.tsbuildinfo
+coverage/
+infrastructure/langfuse/langfuse.env
+
+# Datos personales exportados de prototipos anteriores
+olddata/
+
+.env.local
