@@ -2,8 +2,8 @@
 # Juez externo contra producción, desde este portátil (lo usa la skill `juez-externo` de Claude Code).
 #   bash infrastructure/prod/juez-externo.sh exportar [--horas 24] [--turno id] [--agente food-vision] [--rehacer]
 #       → trae los casos (caso.md + fotos) a data/juez-externo/<fecha-hora>/ e imprime esa carpeta
-#   bash infrastructure/prod/juez-externo.sh importar <carpeta>/notas.json
-#       → guarda las notas en producción como veredictos «claude-fable-5-2 · claude-code»
+#   bash infrastructure/prod/juez-externo.sh importar <modelo> <carpeta>/notas.json
+#       → guarda las notas en producción como veredictos «<modelo> · claude-code» (el modelo real de la sesión)
 set -euo pipefail
 
 HOST="${DEPLOY_HOST:-ia-bots}"
@@ -21,11 +21,12 @@ case "${1:-}" in
     echo "$OUT"
     ;;
   importar)
-    [ -f "${2:-}" ] || { echo "Falta el fichero de notas"; exit 1; }
-    ssh "$HOST" "$DC npm run -s juez -- importar" < "$2"
+    [[ "${2:-}" =~ ^claude-[a-z0-9.-]+$ ]] || { echo "Falta el modelo (p. ej. claude-opus-5-5)"; exit 1; }
+    [ -f "${3:-}" ] || { echo "Falta el fichero de notas"; exit 1; }
+    ssh "$HOST" "$DC npm run -s juez -- importar --modelo $2" < "$3"
     ;;
   *)
-    echo "Uso: $0 exportar [--horas N] [--turno id] [--agente a] [--rehacer] | importar <notas.json>"
+    echo "Uso: $0 exportar [--horas N] [--turno id] [--agente a] [--rehacer] | importar <modelo> <notas.json>"
     exit 1
     ;;
 esac

@@ -1,6 +1,6 @@
 ---
 name: juez-externo
-description: Evalúa con Claude Code (suscripción, sin gastar API) el trabajo de los agentes de Nutrition AI en producción —sobre todo Food Vision con fotos— con las mismas rúbricas que los jueces de la app, y guarda las notas en el panel de eficacia como «claude-fable-5-2 · claude-code». Usar cuando el usuario diga "evalúa las fotos de hoy", "juez externo", "puntúa los últimos registros", "audita a food-vision", "compara el juez Haiku con Fable".
+description: Evalúa con Claude Code (suscripción, sin gastar API) el trabajo de los agentes de Nutrition AI en producción —sobre todo Food Vision con fotos— con las mismas rúbricas que los jueces de la app, y guarda las notas en el panel de eficacia como «<modelo> · claude-code». Usar cuando el usuario diga "evalúa las fotos de hoy", "juez externo", "puntúa los últimos registros", "audita a food-vision", "compara el juez Haiku con Fable".
 ---
 
 # Juez externo (Claude Code como juez)
@@ -43,8 +43,11 @@ Escribe `<carpeta>/notas.json`:
 y súbelo:
 
 ```bash
-bash infrastructure/prod/juez-externo.sh importar data/juez-externo/<fecha-hora>/notas.json
+bash infrastructure/prod/juez-externo.sh importar <modelo> data/juez-externo/<fecha-hora>/notas.json
 ```
+
+`<modelo>` es **el id del modelo con el que corre esta sesión** (lo dice tu prompt de sistema: p. ej. `claude-opus-5-5`,
+`claude-fable-5-2`). No pongas otro: la etiqueta sirve para comparar jueces y tiene que ser verdad.
 
 Re-evaluar una ejecución sustituye su nota externa anterior. Las notas aparecen en Monitor → Eficacia.
 
