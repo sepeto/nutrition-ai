@@ -18,3 +18,30 @@ En esta máquina hay otros contenedores ajenos al proyecto (p. ej. `poc_v5_postg
 Nada del código depende de Docker. Hacen falta tres cosas, todas por variables de entorno:
 un PostgreSQL (`DATABASE_URL`), un sitio para las fotos (nuevo driver de `ImageStorage` en
 `services/storage.ts`, elegido con `STORAGE_DRIVER`) y, si se quiere, un Langfuse (`LANGFUSE_*`).
+
+## Producción: Oracle Cloud (`prod/`, desde el 22-11-2026)
+
+**https://158-179-218-166.sslip.io** · máquina `ia-bots` (`~/.ssh/config`, Ubuntu ARM). La comparte con los bots
+(`bot2-mongo`): no se tocan sus contenedores.
+
+| Fichero | Qué es |
+|---|---|
+| `prod/Dockerfile` | Imagen única: API (127.0.0.1:4200, interna) + web (3200). Al arrancar aplica migraciones |
+| `prod/docker-compose.yml` | Proyecto `nutrition`: `db` (PostgreSQL, sin puertos), `app`, `caddy` (único con puertos: 80/443) |
+| `prod/Caddyfile` | HTTPS automático (Let's Encrypt) y proxy con SSE sin búfer |
+| `prod/deploy.sh` | `npm run deploy`: `git archive HEAD` → SSH → `docker compose up -d --build`. **Solo sube lo que tiene commit** |
+| `prod/backup.sh` | `pg_dump` diario a `~/nutrition-ai/backups/` (14 días). Lo lanza el timer de systemd `nutrition-backup.timer` (04:30 UTC) |
+
+En el servidor: `~/nutrition-ai/app/` (código, se reemplaza en cada despliegue), `~/nutrition-ai/.env` (secretos,
+permisos 600, no está en git) y `~/nutrition-ai/backups/`. Fotos, reglas aprendidas y logs en volúmenes de Docker.
+Langfuse no está en el servidor (claves vacías); el Monitor propio funciona igual.
+
+```
+ssh ia-bots
+cd ~/nutrition-ai/app/infrastructure/prod
+alias dc='sudo docker compose --env-file ~/nutrition-ai/.env'
+dc ps                                   # estado
+dc logs -f --tail 100 app               # logs en vivo
+dc exec app npm run user -- lista       # usuarios (crear, password… igual que en local)
+dc restart app
+```
