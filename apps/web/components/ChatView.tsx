@@ -1,11 +1,12 @@
 'use client';
 // Pestaña Chat: conversación con el orquestador, fotos, y los artefactos que devuelven los agentes
 // (tarjetas de comida, respuestas rápidas y propuestas de regla).
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import useSWR, { mutate } from 'swr';
 import { AGENT_LABEL, modelLabel, type Artifact, type ChatMessageDTO, type LearningDTO } from '@nutrition/shared';
 import { fetcher, send, shrinkImage, streamChat, useMe } from '@/lib/api';
 import { MealCardById } from './MealCard';
+import { MicButton } from './MicButton';
 
 const MESSAGES = '/api/chat/messages';
 
@@ -93,6 +94,10 @@ export function ChatView() {
   const [error, setError] = useState('');
   const listRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [recording, setRecording] = useState(false);
+  const onActive = useCallback((a: boolean) => setRecording(a), []);
+  // La nota de voz se añade a lo que ya hubiera escrito, y se queda en la caja para revisarla antes de enviar.
+  const onVoice = useCallback((t: string) => setText((prev) => (prev.trim() ? `${prev.trimEnd()} ${t}` : t)), []);
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
@@ -164,11 +169,15 @@ export function ChatView() {
             ))}
           </div>
         )}
-        <div className="flex gap-2">
+        <div className="relative flex gap-2">
           <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => { void addPhotos(e.target.files); e.target.value = ''; }} />
           <button type="button" className="grid h-11 w-11 flex-none place-items-center rounded-full border border-line bg-surface text-[19px]" onClick={() => fileRef.current?.click()} aria-label="Adjuntar foto">📷</button>
           <input className="min-w-0 flex-1 rounded-full border border-line bg-page px-4 py-2.5 outline-none focus:border-accent" value={text} onChange={(e) => setText(e.target.value)} placeholder="Escribe o envía una foto…" autoComplete="off" />
-          <button className="grid h-11 w-11 flex-none place-items-center rounded-full bg-accent text-[19px] text-accent-ink" disabled={!!pending || (!text.trim() && !photos.length)} aria-label="Enviar">➤</button>
+          {/* Como en WhatsApp: con la caja vacía, micrófono; con texto o foto, enviar. Si no hay voz en el servidor, siempre enviar. */}
+          {(text.trim() || photos.length) && !recording ? null : <MicButton onText={onVoice} onError={setError} onActive={onActive} />}
+          {(text.trim() || photos.length) && !recording ? (
+            <button className="grid h-11 w-11 flex-none place-items-center rounded-full bg-accent text-[19px] text-accent-ink" disabled={!!pending} aria-label="Enviar">➤</button>
+          ) : null}
         </div>
       </form>
     </div>

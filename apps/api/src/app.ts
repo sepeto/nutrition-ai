@@ -5,18 +5,21 @@ import multipart from '@fastify/multipart';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { ZodError } from 'zod';
 import { PROJECT_ROOT, agentMode } from '@nutrition/harness';
-import { NotFoundError, auth, createImageStorage } from '@nutrition/services';
+import { NotFoundError, auth, createImageStorage, createSpeechToText, type SpeechToText } from '@nutrition/services';
 import { setupAuth } from './lib/auth';
 import { createLogger } from './lib/logs';
 import { agentRoutes } from './routes/agents';
 import { chatRoutes } from './routes/chat';
 import { dashboardRoutes } from './routes/dashboard';
+import { speechRoutes } from './routes/speech';
 
-export async function buildApp() {
+/** `stt` se inyecta en los tests (simulado); en marcha normal sale de STT_DRIVER. */
+export async function buildApp(opts: { stt?: SpeechToText } = {}) {
   // trustProxy: la API solo escucha en localhost y delante siempre está la web (su proxy pone X-Forwarded-For),
   // así `req.ip` es la IP real del navegador, que es lo que usa el freno de intentos de login.
   const app = Fastify({ loggerInstance: createLogger(PROJECT_ROOT), disableRequestLogging: true, trustProxy: true });
   const storage = createImageStorage(PROJECT_ROOT);
+  const stt = opts.stt ?? createSpeechToText(PROJECT_ROOT);
 
   await app.register(cors, { origin: true });
   await app.register(multipart, { limits: { fileSize: 12 * 1024 * 1024, files: 4 } });
@@ -59,5 +62,6 @@ export async function buildApp() {
   await app.register(dashboardRoutes);
   await app.register(chatRoutes, { storage });
   await app.register(agentRoutes);
+  await app.register(speechRoutes, { stt });
   return app;
 }

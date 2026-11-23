@@ -4,7 +4,8 @@
 FROM node:26-bookworm-slim
 
 # openssl: lo necesita el motor de Prisma. ca-certificates: llamadas HTTPS a Anthropic y Open Food Facts.
-RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates \
+# ffmpeg: convierte las notas de voz (webm/opus, mp4/aac) a PCM para la transcripción.
+RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates ffmpeg \
   && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
@@ -25,7 +26,7 @@ RUN npx prisma generate --schema database/prisma/schema.prisma \
   && NEXT_TELEMETRY_DISABLED=1 npm run build -w @nutrition/web
 
 # Carpetas que escribe la app (montadas como volúmenes en el compose).
-RUN mkdir -p data/uploads logs harness/workspace/.claude/rules/learned /home/node/.claude \
+RUN mkdir -p data/uploads data/models logs harness/workspace/.claude/rules/learned /home/node/.claude \
   && chown -R node:node /app /home/node
 USER node
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOME=/home/node

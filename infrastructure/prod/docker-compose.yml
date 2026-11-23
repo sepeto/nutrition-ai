@@ -35,6 +35,9 @@ services:
       - uploads:/app/data/uploads
       - learned:/app/harness/workspace/.claude/rules/learned
       - logs:/app/logs
+      # Modelo de voz (Parakeet v3, ~650 MB): se descarga una vez en el host con `bash infrastructure/stt-modelo.sh ~/nutrition-ai/models`.
+      # Si falta, la app arranca igual y la web no enseña el micrófono.
+      - ../../../models:/app/data/models:ro
 
   caddy:
     image: caddy:2-alpine

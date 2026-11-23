@@ -20,6 +20,7 @@ dashboard pasan por la misma función.
 | `settings.ts` | Configuración de modelos |
 | `chat.ts` / `runs.ts` | Historial del chat · ejecuciones de agentes, veredictos y eficacia |
 | `storage.ts` | `ImageStorage`: interfaz de almacenamiento de fotos (hoy disco local) |
+| `speech.ts` | `SpeechToText`: notas de voz → texto (Parakeet v3 con sherpa-onnx en CPU, ffmpeg para el formato). `STT_DRIVER=sherpa\|mock\|off`. Prueba: `npm run stt -- nota.webm` |
 | `events.ts` | Bus en memoria: cada escritura emite un cambio que la API reenvía a la web |
 | `time.ts` | Fechas en la zona horaria del usuario |
 

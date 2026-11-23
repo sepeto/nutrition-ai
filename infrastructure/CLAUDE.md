@@ -33,6 +33,9 @@ un PostgreSQL (`DATABASE_URL`), un sitio para las fotos (nuevo driver de `ImageS
 | `prod/juez-externo.sh` | Juez externo desde el portátil: `exportar` trae casos y fotos a `data/juez-externo/`, `importar` sube las notas (skill `juez-externo`) |
 | `prod/backup.sh` | `pg_dump` diario a `~/nutrition-ai/backups/` (14 días). Lo lanza el timer de systemd `nutrition-backup.timer` (04:30 UTC) |
 
+Notas de voz: el modelo vive en el host, en `~/nutrition-ai/models` (montado de solo lectura en `/app/data/models`). Se
+descarga una vez con `bash ~/nutrition-ai/app/infrastructure/stt-modelo.sh ~/nutrition-ai/models`. Si falta, no hay micrófono.
+
 En el servidor: `~/nutrition-ai/app/` (código, se reemplaza en cada despliegue), `~/nutrition-ai/.env` (secretos,
 permisos 600, no está en git) y `~/nutrition-ai/backups/`. Fotos, reglas aprendidas y logs en volúmenes de Docker.
 Langfuse no está en el servidor (claves vacías); el Monitor propio funciona igual.

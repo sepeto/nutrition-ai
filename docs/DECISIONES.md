@@ -166,3 +166,15 @@ Capturando las peticiones reales al API se vio que los agentes cargaban de más:
 - Food Vision intentaba abrir `.claude/rules/learned/` y el hook se lo denegaba. Las reglas ya le llegan en el contexto
   (los subagentes cargan las reglas del proyecto); se le dice que no la abra.
 Resultado medido: primera llamada del orquestador 19,5 k → 12,7 k tokens; Food Vision 12,2 k → 7,7 k.
+
+## 19. Notas de voz con Parakeet v3 en la CPU del servidor (23-11-2026)
+
+Botón 🎤 en el chat, al estilo WhatsApp: mantener pulsado graba, soltar transcribe, deslizar a la izquierda cancela.
+El texto vuelve a la caja para revisarlo (un "200 g" mal oído se corrige antes de registrar): nunca se envía solo.
+- **Modelo:** `parakeet-tdt-0.6b-v3` int8 (NVIDIA, 25 idiomas europeos, detecta el idioma) con `sherpa-onnx-node`,
+  en el proceso de la API. `decodeAsync` no bloquea el bucle de eventos; una transcripción a la vez.
+- **En el servidor y no en el móvil:** el modelo pesa ~650 MB; en el navegador sería lento y gastaría batería, y los
+  modelos que caben en un móvil (Whisper tiny) entienden peor el español. El audio no sale de la máquina y no cuesta API.
+- **Detrás de una interfaz** (`SpeechToText`, `STT_DRIVER=sherpa|mock|off`), como las fotos. Sin modelo descargado la
+  app arranca igual y la web oculta el micrófono. ffmpeg convierte webm/opus (Android) y mp4/aac (iPhone) a 16 kHz.
+- Límites: 2 minutos y 8 MB por nota. Medido en el portátil (x86): 6 s de audio → 1,5 s de decodificación, texto exacto.

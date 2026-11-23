@@ -47,6 +47,7 @@ npm run typecheck
 npm run smoke -w @nutrition/harness -- "he comido..." [foto]   # un turno real desde consola
 npm run eval           # fotos de referencia contra Food Vision (gasta API)
 npm run db:reset-data  # borra comidas, chat y ejecuciones; conserva usuario y catálogo
+npm run stt:modelo     # descarga el modelo de voz (Parakeet v3, ~490 MB) a data/models; `npm run stt -- nota.webm` lo prueba
 npm run user -- lista  # usuarios: lista · crear --email E [--admin] · password <usuario> · email · admin · cerrar-sesiones
 npm run juez -- exportar|importar   # juez externo (Claude Code); contra prod: infrastructure/prod/juez-externo.sh (skill juez-externo)
 ```

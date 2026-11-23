@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { InjectOptions } from 'fastify';
 import { prisma } from '@nutrition/database';
-import { auth } from '@nutrition/services';
+import { auth, mockSpeechToText } from '@nutrition/services';
 import type { ChatStreamEvent, DayDTO, MealDTO } from '@nutrition/shared';
 import { buildApp } from '../src/app';
 import { resetLoginThrottle } from '../src/lib/auth';
@@ -32,7 +32,7 @@ function call(opts: string | InjectOpts, cookie = adminCookie) {
 const cleanUsers = () => prisma.user.deleteMany({ where: { email: { endsWith: DOMAIN } } });
 
 beforeAll(async () => {
-  app = await buildApp();
+  app = await buildApp({ stt: mockSpeechToText });
   await cleanUsers();
   await auth.createUser({ ...ADMIN, name: 'Admin test', isAdmin: true });
   await auth.createUser({ ...USER, name: 'Normal test' });
@@ -55,7 +55,21 @@ function multipart(text: string) {
 }
 const events = (body: string) => body.split('\n\n').filter((c) => c.startsWith('data: ')).map((c) => JSON.parse(c.slice(6)) as ChatStreamEvent);
 
+function audioPart(mediaType: string, bytes = 'x'.repeat(64000)) {
+  const b = 'x-test-boundary';
+  return { headers: { 'content-type': `multipart/form-data; boundary=${b}` }, payload: `--${b}\r\nContent-Disposition: form-data; name="audio"; filename="nota"\r\nContent-Type: ${mediaType}\r\n\r\n${bytes}\r\n--${b}--\r\n` };
+}
+
 describe('API', () => {
+  it('nota de voz: devuelve el texto sin registrar nada y rechaza lo que no es audio', async () => {
+    expect((await call('/api/transcribe', userCookie)).json()).toEqual({ enabled: true });
+    const ok = await call({ method: 'POST', url: '/api/transcribe', ...audioPart('audio/webm;codecs=opus') }, userCookie);
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json()).toMatchObject({ text: 'he comido un plátano', audioSeconds: 2 });
+    expect((await call({ method: 'POST', url: '/api/transcribe', ...audioPart('image/png') }, userCookie)).statusCode).toBe(400);
+    expect((await app.inject({ method: 'POST', url: '/api/transcribe', ...audioPart('audio/webm') })).statusCode).toBe(401);
+  });
+
   it('salud y metadatos', async () => {
     expect((await call('/api/health')).json()).toMatchObject({ ok: true, agentMode: 'mock' });
     expect((await call('/api/meta')).json().today).toMatch(/^\d{4}-\d{2}-\d{2}$/);

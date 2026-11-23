@@ -8,6 +8,7 @@ Capa fina: valida la entrada, llama a `services/` o al `harness/` y devuelve DTO
 - `src/routes/chat.ts` — historial, `POST /api/chat` (multipart → respuesta SSE) y validación de aprendizajes.
 - `src/routes/agents.ts` — configuración de modelos, eficacia, ejecuciones, mapa de turnos (`/api/turns`), inventario del harness, logs y
   `/api/events` (canal de cambios en vivo).
+- `src/routes/speech.ts` — `GET /api/transcribe` (¿hay voz?) y `POST /api/transcribe` (multipart `audio` → `{ text }`). No registra nada.
 - `src/lib/logs.ts` — pino a consola, `logs/app.log` y un búfer en memoria para la pestaña Monitor.
 - `src/lib/sse.ts` — utilidad de Server-Sent Events.
 - `src/lib/auth.ts` — candado de sesión sobre todo `/api/*`, rutas `/api/auth/*` (login, logout, me, password),
