@@ -76,4 +76,11 @@ describe('aprendizajes', () => {
     const row = await prisma.learningRecord.findUniqueOrThrow({ where: { id: p.id } });
     expect(await readFile(row.rulePath!, 'utf8')).toContain('bebida de avena');
   });
+
+  it('una regla FOOD aceptada por quien no es administrador se queda como personal y no se escribe', async () => {
+    const p = await learning.proposeLearning(userId, { scope: 'FOOD', title: 'Ración de lentejas', rule: 'una ración de lentejas son 300 g', evidence: 'prueba de permisos', confidence: 0.6 });
+    const decided = await learning.decideLearning(userId, p.id, true, rulesDir, { isAdmin: false });
+    expect(decided).toMatchObject({ status: 'ACCEPTED', scope: 'PERSONAL' });
+    expect((await prisma.learningRecord.findUniqueOrThrow({ where: { id: p.id } })).rulePath).toBeNull();
+  });
 });

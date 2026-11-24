@@ -15,8 +15,13 @@ export interface AgentFile {
   description: string;
   tools: string[];
   skills: string[];
+  /** Razonamiento propio del agente (frontmatter `effort`). Sin él, hereda el del agente que lo llama. */
+  effort?: Effort;
   prompt: string;
 }
+
+export type Effort = 'low' | 'medium' | 'high';
+const EFFORTS: Effort[] = ['low', 'medium', 'high'];
 
 export async function readAgentFiles(): Promise<AgentFile[]> {
   const files = (await readdir(AGENTS_DIR)).filter((f) => f.endsWith('.md'));
@@ -28,14 +33,18 @@ export async function readAgentFiles(): Promise<AgentFile[]> {
         description: String(data.description ?? ''),
         tools: list(data.tools) ?? [],
         skills: list(data.skills) ?? [],
+        effort: EFFORTS.includes(data.effort) ? (data.effort as Effort) : undefined,
         prompt: content.trim(),
       };
     }),
   );
 }
 
-/** Definiciones listas para `query({ options: { agents } })`, con el modelo configurado para cada una. */
-export async function loadAgentDefinitions(models: Record<string, string>): Promise<Record<string, AgentDefinition>> {
+/**
+ * Definiciones listas para `query({ options: { agents } })`, con el modelo configurado para cada una.
+ * `effortOverride` (solo evals) sustituye el razonamiento del frontmatter para comparar variantes.
+ */
+export async function loadAgentDefinitions(models: Record<string, string>, effortOverride: Record<string, Effort> = {}): Promise<Record<string, AgentDefinition>> {
   const defs: Record<string, AgentDefinition> = {};
   for (const a of await readAgentFiles()) {
     defs[a.name] = {
@@ -44,6 +53,7 @@ export async function loadAgentDefinitions(models: Record<string, string>): Prom
       tools: a.tools,
       ...(a.skills.length ? { skills: a.skills } : {}),
       ...(models[a.name] ? { model: models[a.name] } : {}),
+      ...((effortOverride[a.name] ?? a.effort) ? { effort: effortOverride[a.name] ?? a.effort } : {}),
     };
   }
   return defs;

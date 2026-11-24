@@ -8,6 +8,9 @@ import type { FoodDTO, Macros } from '@nutrition/shared';
 import { normalizeFoodName, toFoodDTO } from './catalog';
 import { emitChange } from './events';
 import { NotFoundError } from './meals';
+
+/** El usuario no tiene permiso para esta operación (el catálogo común es del administrador). */
+export class ForbiddenError extends Error {}
 import { macrosFor } from './nutrition';
 import { recomputeDailySummary } from './summaries';
 
@@ -39,7 +42,7 @@ export interface SaveFoodInput {
 }
 
 /** Alta o corrección de un alimento con datos del usuario. Queda marcado como USER. */
-export async function saveFood(input: SaveFoodInput): Promise<{ food: FoodDTO; created: boolean; mealsRecalculated: number }> {
+export async function saveFood(input: SaveFoodInput, opts: { allowUpdate?: boolean } = {}): Promise<{ food: FoodDTO; created: boolean; mealsRecalculated: number }> {
   if (input.per100) check(input.per100);
   const result = await prisma.$transaction(async (tx) => {
     const existing = input.foodId
@@ -48,6 +51,10 @@ export async function saveFood(input: SaveFoodInput): Promise<{ food: FoodDTO; c
         ? await tx.foodCatalog.findUnique({ where: { normalizedName: normalizeFoodName(input.name) } })
         : null;
     if (input.foodId && !existing) throw new NotFoundError('Ese alimento no existe en el catálogo');
+    // El catálogo es común: corregir uno existente recalcula comidas de todos. Solo el administrador.
+    if (existing && opts.allowUpdate === false) {
+      throw new ForbiddenError(`"${existing.name}" ya está en el catálogo común y solo el administrador puede cambiarlo. Para este usuario, crea uno nuevo con un nombre distinto (por ejemplo con la marca) y úsalo con replace_item.`);
+    }
 
     if (!existing) {
       if (!input.name?.trim() || !input.per100) throw new RangeError('Para dar de alta un alimento hacen falta nombre y valores por 100 g');

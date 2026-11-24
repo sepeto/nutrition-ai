@@ -22,7 +22,8 @@ de desarrollo e instrucciones personales. Comprobar qué carga cada agente: `npm
 - `CLAUDE.md` — principios comunes a todos los agentes.
 - `.claude/agents/<nombre>.md` — un agente por fichero: `orchestrator` (habla con el usuario y registra),
   `food-vision` (mira fotos), `nutrition-coach` (analiza y propone), `learning-memory` (propone reglas).
-  El frontmatter fija herramientas y skills. **El modelo no está aquí**: lo inyecta `agentDefs.ts` desde la
+  El frontmatter fija herramientas, skills y el razonamiento (`effort: low|medium|high`; sin él, el subagente hereda
+  el `low` del orquestador). **El modelo no está aquí**: lo inyecta `agentDefs.ts` desde la
   configuración guardada en la base de datos (pestaña Modelos).
 - `.claude/skills/<nombre>/SKILL.md` — procedimientos que el agente carga cuando los necesita.
 - `.claude/rules/core/` — reglas base, escritas a mano. `.claude/rules/learned/` — reglas que el usuario ha
@@ -43,15 +44,19 @@ de desarrollo e instrucciones personales. Comprobar qué carga cada agente: `npm
 - `log.ts` — `hlog`: logger del harness. La API le inyecta el suyo (`setHarnessLogger`), así fallos de agentes, jueces y
   trazas salen en Monitor → Aplicación (`src: 'harness'`). No uses `console.*` ni `.catch(() => undefined)` mudos.
 - `mock.ts` — sustituto sin LLM para tests.
-- `evals/` — fotos de referencia con respuesta conocida.
+- `evals/` — banco de pruebas: fotos con su peso real (sacadas de correcciones de producción) en `cases.json`.
+  `npm run eval` mide el error de gramos, coste y tiempo; variantes con `EVAL_VISION_MODEL`, `EVAL_VISION_EFFORT`,
+  `EVAL_REPS`, `EVAL_ONLY`. Deja el resultado en `evals/results/`. **Cambiar prompts, skills o modelos = pasar el eval antes.**
 
 ## Reglas al tocar esto
 
 - No inventes opciones del SDK. Comprueba `node_modules/@anthropic-ai/claude-agent-sdk/sdk.d.ts` o la
   documentación oficial (https://docs.claude.com/en/api/agent-sdk/overview).
+- Cambiar el catálogo común (`save_food` sobre un alimento existente, `merge_foods`) y activar reglas FOOD es solo
+  del administrador (`ctx.isAdmin`). Una regla FOOD aceptada por otro usuario se queda como PERSONAL.
 - Una herramienta nueva: lógica en `services/`, envoltorio en `nutritionServer.ts`, nombre añadido al
   frontmatter del agente que la usa, y etiqueta en `TOOL_STATUS` (`runAgent.ts`).
-- Los agentes no tienen `Bash`, `Write` ni red. Solo `Read` (limitado por un hook a la carpeta de fotos),
+- Los agentes no tienen `Bash`, `Write` ni red. Solo `Read` (limitado por un hook a las fotos exactas del turno),
   `Skill`, `Agent` y las herramientas MCP propias.
 - El backend no guarda estado de conversación: el historial viaja en el prompt desde PostgreSQL.
 - La memoria automática del SDK está desactivada: el conocimiento vive en la base de datos y en `rules/`.

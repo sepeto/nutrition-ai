@@ -65,7 +65,7 @@ async function judgeOne(run: RecordedRun, agent: JudgedAgent, ctx: JudgeContext)
   const { judges } = ctx.config;
   const traceId = ctx.trace.traceId;
   const withPhotos = agent === 'food-vision' ? ctx.photos : [];
-  const common = { trace: ctx.trace, builtinTools: withPhotos.length ? ['Read'] : [], allowedTools: withPhotos.length ? ['Read'] : [], readableDirs: ctx.photoDirs, maxTurns: 6, effort: 'medium' as const };
+  const common = { trace: ctx.trace, builtinTools: withPhotos.length ? ['Read'] : [], allowedTools: withPhotos.length ? ['Read'] : [], readableDirs: ctx.photoDirs, readableFiles: ctx.photos, maxTurns: 6, effort: 'medium' as const };
   const theCase = caseText(run, withPhotos);
 
   const res = await runAgent({ ...common, label: 'judge', model: judges.models[agent], systemPrompt: await rubric(agent), prompt: theCase, outputSchema: VERDICT_SCHEMA });

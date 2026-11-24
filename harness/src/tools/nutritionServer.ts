@@ -3,12 +3,15 @@
 // Los agentes nunca tocan la base de datos; solo ven estas funciones (mcp__nutrition__<nombre>).
 import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
-import { catalog, foods, learning, meals, profile, summaries, time, users } from '@nutrition/services';
+import { catalog, foods, learning, meals, portions, profile, summaries, time, users } from '@nutrition/services';
+import { hlog } from '../log';
 import type { Artifact, MealDTO, MealItemInput } from '@nutrition/shared';
 
 /** Contexto de UN turno. El servidor se crea por turno, así las herramientas saben para quién trabajan. */
 export interface ToolContext {
   userId: string;
+  /** El administrador (Joseba) es el único que puede cambiar o fusionar alimentos del catálogo común. */
+  isAdmin: boolean;
   turnId: string;
   timezone: string;
   /** Ruta absoluta de cada foto del turno → clave en el almacén de imágenes. */
@@ -70,13 +73,14 @@ export function createNutritionServer(ctx: ToolContext) {
     tool('save_food', 'Da de alta un alimento en el catálogo o corrige uno existente, con los valores que da el USUARIO (etiqueta, báscula, dato propio). Con food_id corrige ese alimento; sin food_id lo crea. Corregir valores recalcula las comidas ya registradas con él. No lo uses para estimaciones tuyas: para eso basta log_meal.',
       { food_id: z.string().optional().describe('id del alimento a corregir (de search_food). Omítelo para crear uno nuevo.'), name: z.string().optional().describe('Nombre. Obligatorio al crear; al corregir, solo si hay que renombrar.'), brand: z.string().optional(), per_100: per100.optional().describe('Valores por 100 g. Obligatorio al crear.') },
       safe(async (a) => {
-        const r = await foods.saveFood({ foodId: a.food_id, name: a.name, brand: a.brand, per100: a.per_100 });
+        const r = await foods.saveFood({ foodId: a.food_id, name: a.name, brand: a.brand, per100: a.per_100 }, { allowUpdate: ctx.isAdmin });
         return { food: { id: r.food.id, name: r.food.name, per100: r.food.per100 }, created: r.created, meals_recalculated: r.mealsRecalculated };
       })),
 
     tool('merge_foods', 'Fusiona dos alimentos duplicados del catálogo: lo registrado con remove_id pasa a keep_id (y se recalcula con sus valores) y remove_id se borra. Irreversible: solo cuando el usuario lo pide o lo confirma.',
       { keep_id: z.string().describe('El que se queda'), remove_id: z.string().describe('El duplicado que desaparece') },
       safe(async (a) => {
+        if (!ctx.isAdmin) throw new Error('Fusionar alimentos cambia el catálogo común de todos los usuarios: solo lo puede hacer el administrador. Díselo al usuario.');
         const r = await foods.mergeFoods(a.keep_id, a.remove_id);
         return { kept: { id: r.food.id, name: r.food.name, per100: r.food.per100 }, removed: r.removedName, meals_recalculated: r.mealsRecalculated };
       })),
@@ -101,7 +105,15 @@ export function createNutritionServer(ctx: ToolContext) {
           source: photoKey ? 'PHOTO' : 'TEXT', photoPath: photoKey,
           clientRequestId: `${ctx.turnId}:${catalog.normalizeFoodName(a.name)}`, // mismo turno + mismo plato = misma comida
         });
-        return mealChanged(meal);
+        // Frenos de cantidades (reglas fijas): no bloquean, pero el agente debe revisar o preguntar.
+        const checks = portions.portionWarnings(meal.items.map((i) => ({ name: i.food.name, grams: i.grams })));
+        if (!checks.length) return mealChanged(meal);
+        hlog.warn({ turnId: ctx.turnId, mealId: meal.id, source: meal.source, checks }, 'freno de cantidades: estimación fuera de lo razonable');
+        return {
+          ...(await mealChanged(meal)),
+          portion_checks: checks,
+          portion_checks_action: 'Revisa estos gramos con la referencia de tamaño. Si te equivocaste, corrígelos con update_item_grams. Si los mantienes, díselo al usuario en una frase y ofrécele corregir (suggest_replies).',
+        };
       })),
     tool('update_item_grams', 'Corrige los gramos de un ingrediente ya registrado.', { item_id: z.string(), grams: z.number() },
       safe(async (a) => mealChanged(await meals.updateItemGrams(ctx.userId, a.item_id, a.grams, 'CHAT')))),

@@ -1,8 +1,31 @@
 {
-  "_como_usarlo": "Pon tus fotos en harness/evals/photos/ y describe aquí qué había de verdad en el plato (mejor si lo pesaste). Luego: npm run eval",
+  "_como_usarlo": "Cada caso es una foto de harness/evals/photos/ con lo que había de verdad. 'grams' = gramos totales reales de lo que se comió (pesado o corregido por el usuario); 'kcal' = rango aceptable. Ejecutar: npm run eval (variantes con EVAL_VISION_MODEL, EVAL_VISION_EFFORT, EVAL_REPS).",
   "cases": [
     {
+      "photo": "salteado-verduras.jpg",
+      "origin": "Producción 24-11-2026. Corregido por el usuario: 60 g de champiñones y unos 80 g del resto, más 8 g de aceite. La versión de entonces estimó 498 g.",
+      "text": "",
+      "grams": 147,
+      "mustInclude": ["champi"]
+    },
+    {
+      "photo": "ensaladilla.jpg",
+      "origin": "Producción 22-11-2026. Estimó 150 g; el usuario corrigió a 55 g.",
+      "text": "",
+      "grams": 55,
+      "mustInclude": ["ensaladilla"]
+    },
+    {
+      "photo": "fideos-gambas.jpg",
+      "origin": "Producción 22-11-2026. 'Esto es para 2': media sartén. El usuario corrigió pasta por gulas y el aceite a 20 g y aceptó el resto (370 g la mitad). Verdad menos firme: tolerancia mayor.",
+      "text": "Esto es para 2",
+      "grams": 370,
+      "tolerance": 0.35,
+      "mustInclude": []
+    },
+    {
       "photo": "carbonara.jpg",
+      "origin": "Caso inicial: rango de calorías.",
       "text": "",
       "kcal": [600, 950],
       "mustInclude": ["pasta"]

@@ -1,0 +1,109 @@
+{
+  "label": "v0-sonnet-low",
+  "at": "2026-11-24T13:52:11.977Z",
+  "visionModel": "claude-sonnet-5-5",
+  "visionEffort": "md",
+  "passed": 4,
+  "total": 8,
+  "meanGramsError": 1.4529568993854707,
+  "meanCostUsd": 0.077842275,
+  "meanSeconds": 31.484625,
+  "outcomes": [
+    {
+      "photo": "salteado-verduras.jpg",
+      "rep": 1,
+      "ok": false,
+      "grams": 450,
+      "expectedGrams": 147,
+      "error": 2.061224489795918,
+      "kcal": 209,
+      "costUsd": 0.11232890000000001,
+      "seconds": 34.981,
+      "items": "Champiñones 120 g · Pimiento verde 90 g · Pimiento rojo 40 g · Zanahoria 70 g · Cebolla 50 g · Calabacín 50 g · Brócoli 20 g · Aceite de oliva 10 g"
+    },
+    {
+      "photo": "salteado-verduras.jpg",
+      "rep": 2,
+      "ok": false,
+      "grams": 385,
+      "expectedGrams": 147,
+      "error": 1.619047619047619,
+      "kcal": 191,
+      "costUsd": 0.0753539,
+      "seconds": 29.619,
+      "items": "Champiñones 100 g · Pimiento verde 70 g · Pimiento rojo 30 g · Zanahoria 60 g · Calabacín 50 g · Cebolla 40 g · Brócoli 25 g · Aceite de oliva 10 g"
+    },
+    {
+      "photo": "ensaladilla.jpg",
+      "rep": 1,
+      "ok": false,
+      "grams": 180,
+      "expectedGrams": 55,
+      "error": 2.272727272727273,
+      "kcal": 324,
+      "costUsd": 0.0630944,
+      "seconds": 25.223,
+      "items": "Ensaladilla rusa 180 g"
+    },
+    {
+      "photo": "ensaladilla.jpg",
+      "rep": 2,
+      "ok": false,
+      "grams": 200,
+      "expectedGrams": 55,
+      "error": 2.6363636363636362,
+      "kcal": 360,
+      "costUsd": 0.0537458,
+      "seconds": 21.119,
+      "items": "Ensaladilla rusa 200 g"
+    },
+    {
+      "photo": "fideos-gambas.jpg",
+      "rep": 1,
+      "ok": true,
+      "grams": 400,
+      "expectedGrams": 370,
+      "error": 0.08108108108108109,
+      "kcal": 489,
+      "costUsd": 0.0804378,
+      "seconds": 34.028,
+      "items": "Gulas (surimi) 125 g · Huevo frito 75 g · Cebolla 75 g · Champiñones 60 g · Jamón serrano 25 g · Gambas cocidas 30 g · Aceite de oliva 10 g"
+    },
+    {
+      "photo": "fideos-gambas.jpg",
+      "rep": 2,
+      "ok": true,
+      "grams": 353,
+      "expectedGrams": 370,
+      "error": 0.0472972972972973,
+      "kcal": 424,
+      "costUsd": 0.0726017,
+      "seconds": 31.155,
+      "items": "Gulas (surimi) 100 g · Huevo frito 75 g · Jamón serrano 20 g · Gambas cocidas 30 g · Champiñones 60 g · Cebolla 60 g · Aceite de oliva 8 g"
+    },
+    {
+      "photo": "carbonara.jpg",
+      "rep": 1,
+      "ok": true,
+      "grams": 342,
+      "expectedGrams": null,
+      "error": null,
+      "kcal": 808,
+      "costUsd": 0.10334130000000001,
+      "seconds": 49.059,
+      "items": "Pasta cocida 250 g · Panceta o guanciale dorado 40 g · Yema de huevo 35 g · Queso curado 12 g · Aceite de oliva 5 g"
+    },
+    {
+      "photo": "carbonara.jpg",
+      "rep": 2,
+      "ok": true,
+      "grams": 327,
+      "expectedGrams": null,
+      "error": null,
+      "kcal": 722,
+      "costUsd": 0.0618344,
+      "seconds": 26.693,
+      "items": "Pasta cocida 250 g · Panceta o guanciale dorado 35 g · Queso curado 12 g · Yema de huevo 30 g"
+    }
+  ]
+}

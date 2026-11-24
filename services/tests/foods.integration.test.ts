@@ -43,6 +43,13 @@ describe('catálogo del usuario', () => {
     expect(after.totals.kcal).toBe(540); // 240 + 300 (100 g a 300 kcal)
   });
 
+  it('solo el administrador cambia un alimento ya existente; cualquiera puede dar de alta uno nuevo', async () => {
+    const leche = await foods.saveFood({ name: `${TAG} leche`, per100: { kcal: 60, proteinG: 3, carbsG: 5, fatG: 3 } }, { allowUpdate: false });
+    expect(leche.created).toBe(true);
+    await expect(foods.saveFood({ foodId: leche.food.id, per100: { kcal: 40, proteinG: 3, carbsG: 5, fatG: 1 } }, { allowUpdate: false })).rejects.toThrow(foods.ForbiddenError);
+    await expect(foods.saveFood({ name: `${TAG} leche`, per100: { kcal: 40, proteinG: 3, carbsG: 5, fatG: 1 } }, { allowUpdate: false })).rejects.toThrow(foods.ForbiddenError);
+  });
+
   it('rechaza valores imposibles', async () => {
     await expect(foods.saveFood({ name: `${TAG} raro`, per100: { kcal: 1200, proteinG: 1, carbsG: 1, fatG: 1 } })).rejects.toThrow(RangeError);
     await expect(foods.saveFood({ name: `${TAG} raro`, per100: { kcal: 400, proteinG: 60, carbsG: 60, fatG: 1 } })).rejects.toThrow(RangeError);

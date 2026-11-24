@@ -79,8 +79,8 @@ export async function chatRoutes(app: FastifyInstance, opts: { storage: ImageSto
   app.post('/api/learnings/:id/decision', async (req) => {
     const { accept } = z.object({ accept: z.boolean() }).parse(req.body);
     const user = req.user;
-    const result = await learning.decideLearning(user.id, (req.params as { id: string }).id, accept, LEARNED_RULES_DIR);
-    req.log.info({ learningId: result.id, status: result.status }, 'aprendizaje decidido');
+    const result = await learning.decideLearning(user.id, (req.params as { id: string }).id, accept, LEARNED_RULES_DIR, { isAdmin: user.isAdmin });
+    req.log.info({ learningId: result.id, status: result.status, scope: result.scope }, 'aprendizaje decidido');
     return result;
   });
 }

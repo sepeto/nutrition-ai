@@ -21,3 +21,4 @@ export { NotFoundError } from './meals';
 export { onChange, emitChange, type DataChange } from './events';
 export { createImageStorage, isSupportedImage, type ImageStorage } from './storage';
 export { createSpeechToText, DEBUG_FILE_RE, isSupportedAudio, mockSpeechToText, MAX_AUDIO_BYTES, SpeechError, voiceDebugDir, type SpeechToText, type Transcription } from './speech';
+export * as portions from './portions';

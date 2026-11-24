@@ -200,3 +200,24 @@ Fallos reales en el móvil (errores de red en el chat, notas de voz vacías) que
   (rúbrica `judges/orchestrator.md`), y cada veredicto trae una mejora concreta. Una config guardada sin el juez nuevo se
   completa con el modelo del juez del coach en vez de volver en silencio a los modelos por defecto.
 
+
+## 21. Gramos de las fotos: medir el total antes de repartir, y medirlo con un banco de pruebas (24-11-2026)
+
+Una sartén de verduras en una sola capa (~147 g) se registró como 498 g. De 9 correcciones de gramos en fotos, 8 eran a
+la baja (lo real era el 54 % de lo estimado).
+- **Banco de pruebas con verdad conocida** (`harness/evals/`): fotos de producción que el usuario corrigió, con su peso
+  real. `npm run eval` mide el error de gramos, el coste y el tiempo, y permite comparar modelo y razonamiento del agente
+  de fotos sin tocar la configuración. Medido antes de cambiar nada: Haiku con razonamiento bajo, Haiku alto y Sonnet
+  fallaban igual (~145 % de error medio). **El problema era el método, no el modelo.**
+- **Método nuevo** (skill `estimar-raciones`): referencia de tamaño obligatoria → superficie × grosor × densidad →
+  total → reparto. Las raciones habituales pasan a ser un techo. food-vision devuelve `size_reference` y `total_grams`,
+  y el orquestador dice al usuario qué referencia se usó.
+- **Razonamiento por agente**: `effort` en el frontmatter (food-vision en `medium`). Antes heredaba el `low` del orquestador.
+- **Frenos de cantidades** (`services/portions.ts`): reglas fijas que `log_meal` devuelve como avisos y quedan en los logs.
+  No bloquean: el agente revisa o hace una pregunta opcional.
+- **Precisión visible**: Monitor → Evaluaciones muestra, por semana, qué parte de las fotos se corrige y cuánto era lo real
+  frente a lo estimado.
+- **Juez de fotos**: estima su propio total con una referencia antes de mirar el del agente (antes daba por "plausible" el 3×).
+- **Administrador**: cambiar o fusionar alimentos del catálogo común y activar reglas FOOD es solo del admin. Una regla
+  FOOD aceptada por otro usuario se queda como PERSONAL. `Read` solo abre las fotos exactas del turno (antes, la carpeta
+  del mes, compartida por todos los usuarios).

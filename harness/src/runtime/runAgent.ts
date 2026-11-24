@@ -42,6 +42,8 @@ export interface RunOptions {
   allowedTools?: string[];
   /** Únicas carpetas que `Read` puede abrir (lo impone un hook PreToolUse). */
   readableDirs?: string[];
+  /** Si se da, `Read` solo puede abrir exactamente estos ficheros (las fotos del turno). */
+  readableFiles?: string[];
   /** Cargar CLAUDE.md, reglas, skills del workspace. Los jueces van aislados (false). */
   loadProject?: boolean;
   /** JSON Schema de la salida estructurada. */
@@ -117,14 +119,19 @@ function blockText(content: unknown): string {
   return content.map((b) => (b && typeof b === 'object' && 'text' in b ? String((b as { text: unknown }).text) : '')).join('');
 }
 
-/** Hook PreToolUse: `Read` solo dentro de las carpetas permitidas. Es la barrera entre el agente y el disco. */
-function readGuard(dirs: string[]): HookCallback {
+/**
+ * Hook PreToolUse: `Read` solo sobre las fotos de este turno. Es la barrera entre el agente y el disco.
+ * Con `files` se permiten exactamente esos ficheros (la carpeta del mes la comparten todos los usuarios);
+ * sin ellos, cualquier fichero dentro de `dirs`.
+ */
+function readGuard(dirs: string[], files?: string[]): HookCallback {
   const roots = dirs.map((d) => path.resolve(d).toLowerCase() + path.sep);
+  const exact = files ? new Set(files.map((f) => path.resolve(f).toLowerCase())) : null;
   return async (input) => {
     if (input.hook_event_name !== 'PreToolUse') return {};
     const file = (input.tool_input as { file_path?: string } | undefined)?.file_path;
     const target = file ? path.resolve(file).toLowerCase() : '';
-    if (roots.some((r) => target.startsWith(r))) return {};
+    if (exact ? exact.has(target) : roots.some((r) => target.startsWith(r))) return {};
     return {
       hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: 'Solo puedes leer las fotos adjuntas a este turno.' },
     };
@@ -167,7 +174,7 @@ export function buildOptions(o: RunOptions): Options {
     includePartialMessages: true,
     ...(o.effort ? { effort: o.effort } : {}),
     additionalDirectories: o.readableDirs ?? [],
-    hooks: { PreToolUse: [{ matcher: 'Read', hooks: [readGuard(o.readableDirs ?? [])] }] },
+    hooks: { PreToolUse: [{ matcher: 'Read', hooks: [readGuard(o.readableDirs ?? [], o.readableFiles)] }] },
     ...(o.outputSchema ? { outputFormat: { type: 'json_schema' as const, schema: o.outputSchema } } : {}),
     persistSession: false,
     // Con título fijo el SDK no hace una llamada extra al modelo para inventar el nombre de la sesión.

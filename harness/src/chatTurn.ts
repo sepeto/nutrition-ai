@@ -14,7 +14,7 @@ import { maybeRunLearningPass } from './learningPass';
 import { mockChatTurn } from './mock';
 import { recordRuns } from './observability/recordRuns';
 import { flushTraces, withTrace } from './observability/tracer';
-import { loadAgentDefinitions } from './runtime/agentDefs';
+import { loadAgentDefinitions, type Effort } from './runtime/agentDefs';
 import { runAgent } from './runtime/runAgent';
 import { createNutritionServer, type ToolContext } from './tools/nutritionServer';
 
@@ -33,6 +33,8 @@ export interface ChatTurnInput {
   history: ChatMessageDTO[];
   onStatus?: (agent: string, text: string) => void;
   onArtifact?: (a: Artifact) => void;
+  /** Solo para evals: cambia modelo o razonamiento de algún agente y permite saltarse los jueces. */
+  overrides?: { models?: Record<string, string>; effort?: Record<string, Effort>; judges?: boolean };
 }
 
 export interface ChatTurnResult {
@@ -71,9 +73,10 @@ export async function runChatTurn(input: ChatTurnInput): Promise<ChatTurnResult>
   if (agentMode() === 'mock') return mockChatTurn(input);
 
   const turnId = randomUUID();
-  const [config, user] = await Promise.all([settings.getModelConfig(), users.getUser(input.userId)]);
+  const [stored, user] = await Promise.all([settings.getModelConfig(), users.getUser(input.userId)]);
+  const config = input.overrides?.models ? { ...stored, agents: { ...stored.agents, ...input.overrides.models } } : stored;
   const ctx: ToolContext = {
-    userId: input.userId, turnId, timezone: user.timezone,
+    userId: input.userId, isAdmin: user.isAdmin, turnId, timezone: user.timezone,
     photos: new Map(input.photos.map((p) => [p.absPath, p.key])),
     artifacts: [], onArtifact: input.onArtifact, studiedCorrections: [],
   };
@@ -86,10 +89,10 @@ export async function runChatTurn(input: ChatTurnInput): Promise<ChatTurnResult>
     input.onStatus?.('orchestrator', 'pensando');
     const result = await runAgent({
       label: 'orchestrator', mainAgent: 'orchestrator', model: config.agents.orchestrator, effort: 'low',
-      agents: await loadAgentDefinitions(config.agents),
+      agents: await loadAgentDefinitions(config.agents, input.overrides?.effort),
       prompt, mcpServers: { nutrition: server },
       builtinTools: ['Read', 'Agent', 'Skill'], allowedTools: ['Read', 'Agent', 'Skill', ...toolNames],
-      readableDirs: photoDirs, loadProject: true, maxTurns: 30, trace, onStatus: input.onStatus,
+      readableDirs: photoDirs, readableFiles: input.photos.map((p) => p.absPath), loadProject: true, maxTurns: 30, trace, onStatus: input.onStatus,
     });
 
     const text = result.ok && result.text ? result.text : 'No he podido completar la respuesta. Inténtalo de nuevo en un momento.';
@@ -103,7 +106,7 @@ export async function runChatTurn(input: ChatTurnInput): Promise<ChatTurnResult>
 
     // Trabajo posterior: no bloquea la respuesta al usuario.
     void (async () => {
-      await judgeRuns(recorded, { turnId, trace, config, photos: input.photos.map((p) => p.absPath), photoDirs });
+      if (input.overrides?.judges !== false) await judgeRuns(recorded, { turnId, trace, config, photos: input.photos.map((p) => p.absPath), photoDirs });
       await maybeRunLearningPass(input.userId);
       await flushTraces();
     })().catch((e) => hlog.error({ turnId, err: errMsg(e) }, 'fallo en el trabajo posterior al turno (jueces, aprendizaje o trazas)'));

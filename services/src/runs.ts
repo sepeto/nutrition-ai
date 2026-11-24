@@ -1,7 +1,7 @@
 // Registro de ejecuciones de agentes y veredictos de jueces. Es la base del panel de eficacia y de
 // la pestaña de observabilidad; Langfuse guarda la traza detallada, esto guarda los números.
 import { prisma, type Prisma } from '@nutrition/database';
-import type { AgentRunDTO, EfficacyDTO, EvaluationDTO, EvaluationsDTO } from '@nutrition/shared';
+import type { AgentRunDTO, EfficacyDTO, EvaluationDTO, EvaluationsDTO, PortionAccuracyDTO } from '@nutrition/shared';
 import { emitChange } from './events';
 
 export interface RunRecord {
@@ -143,5 +143,42 @@ export async function getEvaluations(opts: { days?: number; agent?: string; maxS
       input: r.inputSummary,
     })));
   if (opts.maxScore !== undefined) verdicts = verdicts.filter((v) => v.score <= opts.maxScore!).sort((a, b) => a.score - b.score);
-  return { days, byAgent: summary, verdicts: verdicts.slice(0, opts.limit ?? 100) };
+  return { days, byAgent: summary, verdicts: verdicts.slice(0, opts.limit ?? 100), portions: await getPortionAccuracy(days) };
+}
+
+/** Lunes de la semana de una fecha AAAA-MM-DD. */
+function mondayOf(date: string): string {
+  const d = new Date(`${date}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Cuánto aciertan los gramos de las fotos, según las correcciones de los usuarios. Por cada comida con foto y
+ * gramos corregidos: suma de gramos confirmados / suma de estimados de lo que el agente puso (lo añadido después
+ * por el usuario no cuenta; lo quitado cuenta como 0). Es un sesgo: solo se corrige lo que se nota.
+ */
+export async function getPortionAccuracy(days = 30): Promise<PortionAccuracyDTO> {
+  const since = new Date(Date.now() - days * 864e5);
+  const rows = await prisma.meal.findMany({
+    where: { source: 'PHOTO', deletedAt: null, createdAt: { gte: since } },
+    select: { localDate: true, items: { select: { id: true, gramsEstimated: true, gramsConfirmed: true, removedAt: true } }, corrections: { select: { field: true, mealItemId: true } } },
+  });
+  const perMeal = rows.map((m) => {
+    const added = new Set(m.corrections.filter((c) => c.field === 'ADD_ITEM').map((c) => c.mealItemId));
+    const corrected = m.corrections.some((c) => c.field === 'GRAMS' || c.field === 'REMOVE_ITEM');
+    const original = m.items.filter((i) => !added.has(i.id));
+    const est = original.reduce((s, i) => s + i.gramsEstimated, 0);
+    const real = original.reduce((s, i) => s + (i.removedAt ? 0 : i.gramsConfirmed), 0);
+    return { week: mondayOf(m.localDate), corrected, est, real };
+  });
+  const ratio = (ms: typeof perMeal) => {
+    const c = ms.filter((m) => m.corrected && m.est > 0);
+    return c.length ? c.reduce((s, m) => s + m.real, 0) / c.reduce((s, m) => s + m.est, 0) : null;
+  };
+  const weeks = [...new Set(perMeal.map((m) => m.week))].sort().map((week) => {
+    const ms = perMeal.filter((m) => m.week === week);
+    return { week, photoMeals: ms.length, corrected: ms.filter((m) => m.corrected).length, realVsEstimated: ratio(ms) };
+  });
+  return { photoMeals: perMeal.length, corrected: perMeal.filter((m) => m.corrected).length, realVsEstimated: ratio(perMeal), weeks };
 }

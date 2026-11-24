@@ -3,7 +3,7 @@
 // concretas que proponen. Es el sitio para decidir qué tocar en prompts, skills o herramientas.
 import { useState } from 'react';
 import useSWR from 'swr';
-import { AGENT_LABEL, modelLabel, type EvaluationDTO, type EvaluationsDTO } from '@nutrition/shared';
+import { AGENT_LABEL, modelLabel, type EvaluationDTO, type EvaluationsDTO, type PortionAccuracyDTO } from '@nutrition/shared';
 import { fetcher } from '@/lib/api';
 import { dec } from '@/lib/format';
 
@@ -40,6 +40,40 @@ function Verdict({ v }: { v: EvaluationDTO }) {
   );
 }
 
+/** La verdad más fiable: tus correcciones. 100 % = las fotos aciertan; 50 % = estiman el doble de lo real. */
+function PortionCard({ p }: { p: PortionAccuracyDTO }) {
+  const pctOf = (r: number | null) => (r === null ? '—' : `${Math.round(r * 100)} %`);
+  const tone = (r: number | null) => (r === null ? 'bg-grid' : r >= 0.85 && r <= 1.15 ? 'bg-good' : r >= 0.7 && r <= 1.3 ? 'bg-carb' : 'bg-crit');
+  return (
+    <div className="card !gap-2">
+      <div className="flex items-baseline gap-2">
+        <span className="card-title !mb-0">Precisión de gramos en fotos</span>
+        <span className="flex-1" />
+        <span className={`h-2.5 w-2.5 rounded-full ${tone(p.realVsEstimated)}`} />
+        <span className="text-[22px] font-bold tabular-nums">{pctOf(p.realVsEstimated)}</span>
+      </div>
+      <div className="text-[13px] text-ink2">
+        {p.corrected
+          ? <>Cuando corriges los gramos de una foto, lo real es el <b>{pctOf(p.realVsEstimated)}</b> de lo estimado (100 % = acierta; por debajo, se pasa). Has corregido {p.corrected} de {p.photoMeals} fotos.</>
+          : `Sin correcciones de gramos en ${p.photoMeals} fotos de este periodo.`}
+      </div>
+      {p.weeks.length > 1 && (
+        <div className="flex flex-col gap-1 text-[12.5px]">
+          {p.weeks.map((w) => (
+            <div key={w.week} className="flex items-center gap-2 tabular-nums">
+              <span className="w-[86px] text-muted">sem. {w.week.slice(8)}/{w.week.slice(5, 7)}</span>
+              <span className={`h-2 w-2 rounded-full ${tone(w.realVsEstimated)}`} />
+              <span className="w-[44px]">{pctOf(w.realVsEstimated)}</span>
+              <span className="text-muted">{w.corrected} de {w.photoMeals} fotos corregidas</span>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="text-[12px] text-muted">Mejora si baja el número de fotos corregidas y el porcentaje se acerca a 100 %.</div>
+    </div>
+  );
+}
+
 export function EvaluationsPanel() {
   const [days, setDays] = useState(30);
   const [agent, setAgent] = useState('');
@@ -60,6 +94,8 @@ export function EvaluationsPanel() {
           <input type="checkbox" checked={onlyLow} onChange={(e) => setOnlyLow(e.target.checked)} /> Solo notas de 6 o menos
         </label>
       </div>
+
+      {data && <PortionCard p={data.portions} />}
 
       <div className="grid gap-3 sm:grid-cols-2">
         {data?.byAgent.map((a) => (

@@ -174,6 +174,18 @@ export interface EvaluationsDTO {
     lastImprovement: string | null;
   }[];
   verdicts: EvaluationDTO[];
+  /** Precisión de gramos en fotos, medida con las correcciones de los usuarios (la verdad más fiable que hay). */
+  portions: PortionAccuracyDTO;
+}
+
+export interface PortionAccuracyDTO {
+  photoMeals: number;
+  /** Comidas con foto en las que el usuario corrigió gramos. */
+  corrected: number;
+  /** En las corregidas: gramos reales / gramos estimados (1 = perfecto, 0,5 = estimó el doble). */
+  realVsEstimated: number | null;
+  /** Por semana (lunes, AAAA-MM-DD), la más antigua primero. */
+  weeks: { week: string; photoMeals: number; corrected: number; realVsEstimated: number | null }[];
 }
 
 export interface EvaluationDTO {

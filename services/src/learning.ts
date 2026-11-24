@@ -52,10 +52,13 @@ export async function getLearning(userId: string, id: string): Promise<LearningD
  * Decisión del usuario. Aceptar una regla FOOD escribe `<learnedRulesDir>/<slug>.md`; el SDK la cargará como regla
  * del proyecto en el siguiente turno. Una PERSONAL solo cambia de estado. Rechazar sirve de señal al agente.
  */
-export async function decideLearning(userId: string, id: string, accept: boolean, learnedRulesDir: string): Promise<LearningDTO> {
-  const l = await prisma.learningRecord.findFirst({ where: { id, userId } });
+export async function decideLearning(userId: string, id: string, accept: boolean, learnedRulesDir: string, opts: { isAdmin?: boolean } = {}): Promise<LearningDTO> {
+  let l = await prisma.learningRecord.findFirst({ where: { id, userId } });
   if (!l) throw new NotFoundError('Aprendizaje no encontrado');
   if (l.status !== 'PROPOSED') return toDTO(l);
+  // Una regla FOOD entra en el contexto de los agentes de TODOS los usuarios: solo la puede activar el administrador.
+  // Si la acepta otro usuario, se queda como regla personal suya (solo le afecta a él).
+  if (accept && l.scope === 'FOOD' && opts.isAdmin === false) l = await prisma.learningRecord.update({ where: { id }, data: { scope: 'PERSONAL' } });
   let rulePath: string | null = null;
   if (accept && l.scope === 'FOOD') {
     await mkdir(learnedRulesDir, { recursive: true });

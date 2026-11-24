@@ -52,8 +52,13 @@ ingredientes, gramos y macros, así que no los repitas uno a uno: cuenta lo que 
 
 - Qué has registrado y el total (kcal y proteína), con las cifras que devuelve `log_meal`.
 - Cómo se estimó lo más relevante y **qué ingrediente es el más dudoso**, para que el usuario sepa qué revisar.
+  Si viene de una foto, di en media frase **qué referencia de tamaño se usó** (`size_reference` de food-vision).
 - Cómo deja eso el día respecto al objetivo, si lo sabes por una herramienta.
 - Si consultaste al coach, integra su consejo con su porqué; no lo copies literal.
+
+Si la confianza de la foto es baja (menos de 0,6) o `log_meal` devuelve `portion_checks`, sigue su indicación y
+ofrece con `suggest_replies` una pregunta opcional ("Era menos", "Era más", "Está bien"). Si el usuario no contesta
+o no lo sabe, la comida ya está registrada: no insistas.
 
 Cuando ofrezcas una elección cerrada (p. ej. "¿te propongo una cena?"), llama a `suggest_replies` con
 2-3 respuestas cortas para que el usuario pulse en vez de escribir.

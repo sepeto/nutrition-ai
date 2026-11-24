@@ -24,7 +24,7 @@ export async function maybeRunLearningPass(userId: string, opts: { force?: boole
   try {
     const turnId = randomUUID();
     const [config, user] = await Promise.all([settings.getModelConfig(), users.getUser(userId)]);
-    const ctx: ToolContext = { userId, turnId, timezone: user.timezone, photos: new Map(), artifacts: [], studiedCorrections: [] };
+    const ctx: ToolContext = { userId, isAdmin: user.isAdmin, turnId, timezone: user.timezone, photos: new Map(), artifacts: [], studiedCorrections: [] };
     const { server, toolNames } = createNutritionServer(ctx);
     return await withTrace({ name: 'learning-pass', turnId, userId, input: `${pending.length} correcciones pendientes`, tags: ['aprendizaje'] }, async (trace) => {
     const result = await runAgent({
