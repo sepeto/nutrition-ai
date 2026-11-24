@@ -34,11 +34,14 @@ de desarrollo e instrucciones personales. Comprobar qué carga cada agente: `npm
 - `runtime/runAgent.ts` — el **único** sitio que llama a `query()` del SDK. Fija permisos, recoge uso y traza.
 - `runtime/agentDefs.ts` — lee los `.md` de agentes y les pone el modelo configurado.
 - `tools/nutritionServer.ts` — servidor MCP en proceso: las herramientas son envoltorios finos de `services/`.
-- `judges/judge.ts` + `judges/*.md` — juez por agente y meta-juez; las rúbricas son Markdown.
+- `judges/judge.ts` + `judges/*.md` — juez por agente (orquestador incluido desde el 24-11-2026) y meta-juez; las rúbricas son
+  Markdown. Cada veredicto trae nota, justificación y `improvement` (una mejora concreta). Se ven en Monitor → Evaluaciones.
 - `learningPass.ts` — tras 3 correcciones sin estudiar, lanza a `learning-memory`.
 - `observability/` — trazas a Langfuse (`tracer.ts`), copia local de cada paso para el mapa del turno (`steps.ts`,
   activa al pasar `turnId` a `withTrace`) y filas `AgentRun` para el panel (`recordRuns.ts`). A Langfuse se le manda el
   coste de cada llamada calculado por nosotros: no conoce los precios de los modelos Claude 5.
+- `log.ts` — `hlog`: logger del harness. La API le inyecta el suyo (`setHarnessLogger`), así fallos de agentes, jueces y
+  trazas salen en Monitor → Aplicación (`src: 'harness'`). No uses `console.*` ni `.catch(() => undefined)` mudos.
 - `mock.ts` — sustituto sin LLM para tests.
 - `evals/` — fotos de referencia con respuesta conocida.
 

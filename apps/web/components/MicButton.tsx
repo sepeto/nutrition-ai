@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import useSWR from 'swr';
 import { fetcher } from '@/lib/api';
+import { clog, describeError, newClientId } from '@/lib/clientLog';
 
 const CANCEL_PX = 80; // lo que hay que deslizar a la izquierda para descartar
 const MIN_MS = 400; // un toque corto no es una nota de voz
@@ -21,7 +22,7 @@ export function MicButton({ onText, onError, onActive }: { onText: (t: string) =
   const { data } = useSWR<{ enabled: boolean }>('/api/transcribe', fetcher, { revalidateOnFocus: false });
   const [state, setState] = useState<State>({ kind: 'idle' });
   const [now, setNow] = useState(0);
-  const rec = useRef<{ recorder?: MediaRecorder; stream?: MediaStream; chunks: Blob[]; startX: number; since: number; released: boolean; cancelled: boolean } | null>(null);
+  const rec = useRef<{ recorder?: MediaRecorder; stream?: MediaStream; chunks: Blob[]; startX: number; since: number; pressedAt: number; released: boolean; cancelled: boolean; reason?: string; id: string } | null>(null);
 
   useEffect(() => onActive(state.kind !== 'idle'), [state.kind, onActive]);
   useEffect(() => {
@@ -38,7 +39,7 @@ export function MicButton({ onText, onError, onActive }: { onText: (t: string) =
   async function start(e: React.PointerEvent<HTMLButtonElement>) {
     if (state.kind !== 'idle') return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    const r = { chunks: [] as Blob[], startX: e.clientX, since: Date.now(), released: false, cancelled: false } as NonNullable<typeof rec.current>;
+    const r = { chunks: [] as Blob[], startX: e.clientX, since: Date.now(), pressedAt: Date.now(), released: false, cancelled: false, id: newClientId() } as NonNullable<typeof rec.current>;
     rec.current = r;
     setState({ kind: 'recording', since: r.since, cancelling: false });
     setNow(r.since);
@@ -46,18 +47,34 @@ export function MicButton({ onText, onError, onActive }: { onText: (t: string) =
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
       r.stream = stream;
       // Soltó mientras el navegador pedía permiso (primera vez): no hay nada que grabar.
-      if (r.released || rec.current !== r) return release(r);
+      if (r.released || rec.current !== r) {
+        clog('info', 'micrófono: soltó antes de que el navegador diera acceso', { waitMs: Date.now() - r.pressedAt }, r.id);
+        return release(r);
+      }
+      const track = stream.getAudioTracks()[0];
       const recorder = new MediaRecorder(stream, { mimeType: pickMime() });
       r.recorder = recorder;
+      if (track) {
+        track.onmute = () => clog('warn', 'micrófono: la pista de audio se silenció (otra app usa el micro o el sistema lo cortó)', { label: track.label }, r.id);
+        track.onended = () => r.recorder?.state === 'recording' && clog('warn', 'micrófono: la pista de audio terminó durante la grabación', { label: track.label }, r.id);
+      }
+      recorder.onerror = (ev) => clog('error', 'micrófono: error del grabador', { ...describeError((ev as Event & { error?: unknown }).error), mime: recorder.mimeType }, r.id);
       recorder.ondataavailable = (ev) => ev.data.size && r.chunks.push(ev.data);
       recorder.onstop = () => void finish(r, recorder.mimeType);
       recorder.start();
       r.since = Date.now();
       setState({ kind: 'recording', since: r.since, cancelling: false });
-    } catch {
+    } catch (err) {
       release(r);
       setState({ kind: 'idle' });
-      onError('No tengo acceso al micrófono. Dale permiso en el navegador.');
+      const name = err instanceof Error ? err.name : '';
+      clog('error', 'micrófono: no se pudo abrir', { ...describeError(err), mime: pickMime() }, r.id);
+      onError(
+        name === 'NotAllowedError' ? 'El navegador no deja usar el micrófono. Dale permiso en los ajustes del sitio.'
+          : name === 'NotFoundError' ? 'No encuentro ningún micrófono en este dispositivo.'
+            : name === 'NotReadableError' ? 'El micrófono está ocupado por otra app (¿una llamada?). Ciérrala y prueba otra vez.'
+              : 'No he podido abrir el micrófono.',
+      );
     }
   }
 
@@ -73,11 +90,12 @@ export function MicButton({ onText, onError, onActive }: { onText: (t: string) =
     if (cancelling !== state.cancelling) setState({ ...state, cancelling });
   }
 
-  function stop(cancel: boolean) {
+  function stop(cancel: boolean, reason?: string) {
     const r = rec.current;
     if (!r) return;
     r.released = true;
     r.cancelled = cancel || Date.now() - r.since < MIN_MS;
+    r.reason = reason ?? (cancel ? 'deslizó para cancelar' : Date.now() - r.since < MIN_MS ? 'toque demasiado corto' : undefined);
     if (r.recorder && r.recorder.state !== 'inactive') r.recorder.stop(); // → finish()
     else {
       release(r);
@@ -87,7 +105,10 @@ export function MicButton({ onText, onError, onActive }: { onText: (t: string) =
 
   async function finish(r: NonNullable<typeof rec.current>, mime: string) {
     release(r);
+    const bytes = r.chunks.reduce((s, c) => s + c.size, 0);
+    const info = { mime, recordMs: Date.now() - r.since, bytes, chunks: r.chunks.length };
     if (r.cancelled || !r.chunks.length) {
+      clog(r.reason === 'el navegador canceló el gesto' || !r.chunks.length ? 'warn' : 'info', `micrófono: grabación descartada (${r.reason ?? 'sin audio'})`, info, r.id);
       setState({ kind: 'idle' });
       if (Date.now() - r.since < MIN_MS && !r.cancelled) onError('Mantén pulsado para hablar');
       return;
@@ -95,13 +116,17 @@ export function MicButton({ onText, onError, onActive }: { onText: (t: string) =
     setState({ kind: 'transcribing' });
     try {
       const form = new FormData();
+      form.append('clientMs', String(info.recordMs)); // antes que el audio: la API lee los campos que preceden al fichero
       form.append('audio', new Blob(r.chunks, { type: mime }), 'nota');
-      const res = await fetch('/api/transcribe', { method: 'POST', body: form });
+      const sent = Date.now();
+      const res = await fetch('/api/transcribe', { method: 'POST', body: form, headers: { 'x-request-id': r.id } });
       const body = (await res.json().catch(() => ({}))) as { text?: string; error?: string };
       if (!res.ok) throw new Error(body.error ?? `Error ${res.status}`);
+      clog(body.text ? 'info' : 'warn', body.text ? 'micrófono: nota transcrita' : 'micrófono: la nota volvió sin texto', { ...info, roundTripMs: Date.now() - sent, chars: body.text?.length ?? 0 }, r.id);
       if (body.text) onText(body.text);
       else onError('No he entendido nada. Prueba otra vez, más cerca del micrófono.');
     } catch (e) {
+      clog('error', 'micrófono: fallo al enviar o transcribir', { ...info, ...describeError(e) }, r.id);
       onError(e instanceof Error ? e.message : 'No he podido transcribir la nota de voz');
     } finally {
       setState({ kind: 'idle' });
@@ -132,7 +157,7 @@ export function MicButton({ onText, onError, onActive }: { onText: (t: string) =
         onPointerDown={(e) => void start(e)}
         onPointerMove={move}
         onPointerUp={() => stop(state.kind === 'recording' && state.cancelling)}
-        onPointerCancel={() => stop(true)}
+        onPointerCancel={() => stop(true, 'el navegador canceló el gesto')}
         onContextMenu={(e) => e.preventDefault()}
       >
         🎤

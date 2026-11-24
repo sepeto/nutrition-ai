@@ -9,6 +9,7 @@ import { settings, time, users } from '@nutrition/services';
 import type { AgentStamp, Artifact, ChatMessageDTO } from '@nutrition/shared';
 import { agentMode } from './config';
 import { judgeRuns } from './judges/judge';
+import { errMsg, hlog } from './log';
 import { maybeRunLearningPass } from './learningPass';
 import { mockChatTurn } from './mock';
 import { recordRuns } from './observability/recordRuns';
@@ -94,13 +95,18 @@ export async function runChatTurn(input: ChatTurnInput): Promise<ChatTurnResult>
     const text = result.ok && result.text ? result.text : 'No he podido completar la respuesta. Inténtalo de nuevo en un momento.';
     trace.end({ output: text, metadata: { turnId, costUsd: result.totalCostUsd, error: result.error } });
     const recorded = await recordRuns(turnId, result.stats, trace.traceId);
+    if (!result.ok) hlog.error({ turnId, userId: input.userId, error: result.error, agents: result.stats.map((s) => `${s.agent}:${s.status}`) }, 'turno sin respuesta válida del orquestador');
+    for (const s of result.stats) {
+      const failed = s.toolCalls.filter((t) => !t.ok).map((t) => t.name.replace('mcp__nutrition__', ''));
+      if (s.status === 'ERROR' || failed.length) hlog.warn({ turnId, agent: s.agent, status: s.status, error: s.error, failedTools: failed }, 'agente con fallos en el turno');
+    }
 
     // Trabajo posterior: no bloquea la respuesta al usuario.
     void (async () => {
       await judgeRuns(recorded, { turnId, trace, config, photos: input.photos.map((p) => p.absPath), photoDirs });
       await maybeRunLearningPass(input.userId);
       await flushTraces();
-    })().catch(() => undefined);
+    })().catch((e) => hlog.error({ turnId, err: errMsg(e) }, 'fallo en el trabajo posterior al turno (jueces, aprendizaje o trazas)'));
 
     return {
       turnId, text, artifacts: ctx.artifacts, ok: result.ok,

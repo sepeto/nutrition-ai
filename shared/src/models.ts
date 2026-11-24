@@ -5,7 +5,7 @@ export const AGENTS = ['orchestrator', 'food-vision', 'nutrition-coach', 'learni
 export type AgentName = (typeof AGENTS)[number];
 
 /** Agentes cuya salida puntúan los jueces. */
-export const JUDGED_AGENTS = ['food-vision', 'nutrition-coach', 'learning-memory'] as const;
+export const JUDGED_AGENTS = ['orchestrator', 'food-vision', 'nutrition-coach', 'learning-memory'] as const;
 export type JudgedAgent = (typeof JUDGED_AGENTS)[number];
 
 export const AGENT_LABEL: Record<string, string> = {
@@ -58,7 +58,7 @@ export const ModelConfigSchema = z.object({
   }),
   judges: z.object({
     enabled: z.boolean(),
-    models: z.object({ 'food-vision': modelId, 'nutrition-coach': modelId, 'learning-memory': modelId }),
+    models: z.object({ orchestrator: modelId, 'food-vision': modelId, 'nutrition-coach': modelId, 'learning-memory': modelId }),
     /** Fracción de respuestas que se evalúan (1 = todas). */
     sampleRate: z.number().min(0).max(1),
     /** Juez de jueces. Fable por defecto: máxima precisión. */
@@ -77,7 +77,7 @@ export const DEFAULT_MODEL_CONFIG: ModelConfig = {
   },
   judges: {
     enabled: true,
-    models: { 'food-vision': 'claude-opus-5-5', 'nutrition-coach': 'claude-sonnet-5-5', 'learning-memory': 'claude-sonnet-5-5' },
+    models: { orchestrator: 'claude-sonnet-5-5', 'food-vision': 'claude-opus-5-5', 'nutrition-coach': 'claude-sonnet-5-5', 'learning-memory': 'claude-sonnet-5-5' },
     sampleRate: 1,
     metaModel: 'claude-fable-5-2',
     metaSampleRate: 0.5,

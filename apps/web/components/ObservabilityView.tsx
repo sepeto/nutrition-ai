@@ -1,12 +1,14 @@
 'use client';
-// Pestaña Monitor. Cuatro partes: «Flujo» (mapa interactivo de cada turno, en TurnMapView.tsx), «Gasto» (dinero y tokens, en SpendView.tsx), «Agentes LLM» (qué hizo cada agente en cada turno, con su nota, su coste y
+// Pestaña Monitor. Cinco partes: «Flujo» (mapa interactivo de cada turno, en TurnMapView.tsx), «Evaluaciones» (notas de los jueces y mejoras que proponen, en EvaluationsView.tsx), «Gasto» (dinero y tokens, en SpendView.tsx), «Agentes LLM» (qué hizo cada agente en cada turno, con su nota, su coste y
 // el enlace a la traza completa en Langfuse) y «Aplicación» (salud del backend y sus logs).
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import useSWR from 'swr';
 import { AGENT_LABEL, modelLabel, type AgentRunDTO } from '@nutrition/shared';
 import { fetcher } from '@/lib/api';
 import { clock, dec, int, secs, usd } from '@/lib/format';
 import { SpendPanel } from './SpendView';
+import { AppLogs } from './AppLogsView';
+import { EvaluationsPanel } from './EvaluationsView';
 import { TurnMapView } from './TurnMapView';
 
 interface Harness {
@@ -123,53 +125,25 @@ function Agents() {
   );
 }
 
-interface LogLine { time: number; level: number; msg: string; [k: string]: unknown }
-const LEVEL = (n: number) => (n >= 50 ? { t: 'ERROR', c: 'text-crit' } : n >= 40 ? { t: 'AVISO', c: 'text-carb' } : { t: 'INFO', c: 'text-muted' });
-
-function AppLogs() {
-  const [level, setLevel] = useState<'info' | 'warn' | 'error'>('info');
-  const { data: health, error } = useSWR<{ ok: boolean; agentMode: string; hasApiKey: boolean }>('/api/health', fetcher, { refreshInterval: 10000 });
-  const { data: logs } = useSWR<LogLine[]>(`/api/logs?level=${level}&limit=200`, fetcher, { refreshInterval: 4000 });
-  return (
-    <>
-      <div className="card flex flex-wrap gap-2">
-        <span className={`chip ${error ? '!text-crit' : '!text-good'}`}>{error ? '✕ Backend caído' : '✓ Backend en marcha'}</span>
-        {health && <span className={`chip ${health.hasApiKey ? '' : '!text-crit'}`}>{health.hasApiKey ? 'Clave de Anthropic cargada' : 'Falta la clave de Anthropic'}</span>}
-        <span className="basis-full text-[12.5px] text-muted">Estas son las últimas 500 líneas en memoria. El histórico completo está en logs/app.log.</span>
-      </div>
-      <div className="seg self-start">
-        {([['info', 'Todo'], ['warn', 'Avisos'], ['error', 'Errores']] as const).map(([k, l]) => <button key={k} aria-pressed={level === k} onClick={() => setLevel(k)}>{l}</button>)}
-      </div>
-      <div className="card overflow-x-auto !p-0 font-mono text-[12px]">
-        {logs?.length === 0 && <div className="p-3 font-sans text-[13.5px] text-muted">Nada que mostrar en este nivel.</div>}
-        {logs?.map((l, i) => {
-          const { time, level: lv, msg, reqId: _reqId, ...rest } = l;
-          const extra = l.msg === 'http' ? `${rest.method} ${rest.url} → ${rest.status} · ${rest.ms} ms` : Object.keys(rest).length ? JSON.stringify(rest) : '';
-          return (
-            <div key={i} className="flex gap-2 border-t border-grid px-3 py-1.5 first:border-t-0">
-              <span className="flex-none text-muted">{new Date(time).toLocaleTimeString('es-ES')}</span>
-              <span className={`w-11 flex-none font-bold ${LEVEL(lv).c}`}>{LEVEL(lv).t}</span>
-              <span className="min-w-0 break-words">{msg !== 'http' && <b>{msg} </b>}<span className="text-ink2">{extra}</span></span>
-            </div>
-          );
-        })}
-      </div>
-    </>
-  );
-}
-
 export function ObservabilityView() {
-  const [sub, setSub] = useState<'flow' | 'agents' | 'spend' | 'app'>('flow');
+  const [sub, setSub] = useState<'flow' | 'evals' | 'agents' | 'spend' | 'app'>('flow');
+  // Los enlaces «Ver turno» (#observability/turn/<id>) desde Evaluaciones o Aplicación llevan al mapa de ese turno.
+  useEffect(() => {
+    const onHash = () => /turn\//.test(window.location.hash) && setSub('flow');
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
   return (
     <div className="h-full overflow-y-auto">
       <div className={`mx-auto flex flex-col gap-3 p-4 ${sub === 'flow' ? 'max-w-[1240px]' : 'max-w-[900px]'}`}>
         <div className="seg self-start">
           <button aria-pressed={sub === 'flow'} onClick={() => setSub('flow')}>Flujo</button>
+          <button aria-pressed={sub === 'evals'} onClick={() => setSub('evals')}>Evaluaciones</button>
           <button aria-pressed={sub === 'agents'} onClick={() => setSub('agents')}>Agentes LLM</button>
           <button aria-pressed={sub === 'spend'} onClick={() => setSub('spend')}>Gasto</button>
           <button aria-pressed={sub === 'app'} onClick={() => setSub('app')}>Aplicación</button>
         </div>
-        {sub === 'flow' ? <TurnMapView /> : sub === 'agents' ? <Agents /> : sub === 'spend' ? <SpendPanel /> : <AppLogs />}
+        {sub === 'flow' ? <TurnMapView /> : sub === 'evals' ? <EvaluationsPanel /> : sub === 'agents' ? <Agents /> : sub === 'spend' ? <SpendPanel /> : <AppLogs />}
       </div>
     </div>
   );

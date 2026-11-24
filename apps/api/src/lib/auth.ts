@@ -16,7 +16,7 @@ declare module 'fastify' {
 /** Rutas a las que se entra sin sesión. */
 const PUBLIC = new Set(['/api/health', '/api/auth/login']);
 /** Prefijos solo para administradores: configuración, gasto y observabilidad de toda la app. */
-const ADMIN = ['/api/settings', '/api/efficacy', '/api/usage', '/api/runs', '/api/turns', '/api/harness', '/api/logs'];
+const ADMIN = ['/api/settings', '/api/efficacy', '/api/evaluations', '/api/usage', '/api/runs', '/api/turns', '/api/harness', '/api/logs'];
 
 export function readCookie(header: string | undefined, name: string): string | undefined {
   for (const part of (header ?? '').split(';')) {
@@ -69,6 +69,7 @@ export async function setupAuth(app: FastifyInstance) {
       return reply.code(403).send({ error: 'Solo para administradores' });
     }
     req.user = user;
+    req.log = req.log.child({ user: user.name });
   });
 
   app.post('/api/auth/login', async (req, reply) => {

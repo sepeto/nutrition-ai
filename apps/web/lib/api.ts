@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import useSWR, { mutate } from 'swr';
 import type { ChatStreamEvent } from '@nutrition/shared';
+import { clog } from './clientLog';
 
 /** Sesión caducada o cerrada en otro sitio: a la pantalla de entrada, recordando dónde estabas. */
 function toLogin() {
@@ -42,7 +43,7 @@ const AFFECTED: Record<string, string[]> = {
   profile: ['/api/profile'],
   learnings: ['/api/learnings', '/api/harness'],
   settings: ['/api/settings'],
-  runs: ['/api/runs', '/api/efficacy', '/api/usage', '/api/turns'],
+  runs: ['/api/runs', '/api/efficacy', '/api/usage', '/api/turns', '/api/evaluations'],
   chat: ['/api/chat/messages'],
 };
 
@@ -60,10 +61,16 @@ export function useLiveRefresh() {
     // Plan B: algunos túneles (p. ej. el temporal de Cloudflare) retienen este canal y nunca llega a abrirse.
     // Si a los 6 s no ha abierto, se refresca todo cada 15 s mientras la app esté a la vista.
     let opened = false;
+    let drops = 0;
     let poll: ReturnType<typeof setInterval> | undefined;
     source.onopen = () => {
+      // Al reconectar tras un corte se han podido perder avisos (p. ej. la respuesta del chat): se refresca todo.
+      if (opened) void mutate(() => true);
       opened = true;
       clearInterval(poll);
+    };
+    source.onerror = () => {
+      if (opened && ++drops <= 20) clog('info', 'canal de avisos cortado; el navegador reintenta', { drops });
     };
     const fallback = setTimeout(() => {
       if (!opened) poll = setInterval(() => document.visibilityState === 'visible' && void mutate(() => true), 15000);
@@ -76,25 +83,54 @@ export function useLiveRefresh() {
   }, []);
 }
 
-/** Envía un mensaje de chat y va entregando los eventos SSE de la respuesta. */
-export async function streamChat(text: string, photos: Blob[], onEvent: (e: ChatStreamEvent) => void): Promise<void> {
+/** Fallo del chat con la fase en la que ocurrió: `send` = no llegó a responder el servidor; `stream` = se cortó a mitad. */
+export class ChatNetworkError extends Error {
+  constructor(readonly phase: 'send' | 'stream' | 'http', message: string, readonly status?: number) {
+    super(message);
+  }
+}
+
+/**
+ * Envía un mensaje de chat y va entregando los eventos SSE de la respuesta. `clientId` viaja como X-Request-Id:
+ * es el reqId de todas las líneas de log del servidor para este turno.
+ */
+export async function streamChat(text: string, photos: Blob[], onEvent: (e: ChatStreamEvent) => void, clientId?: string): Promise<void> {
   const form = new FormData();
   form.append('text', text);
   photos.forEach((p, i) => form.append('photos', p, `foto-${i}.jpg`));
-  const res = await fetch('/api/chat', { method: 'POST', body: form });
+  let res: Response;
+  try {
+    res = await fetch('/api/chat', { method: 'POST', body: form, headers: clientId ? { 'x-request-id': clientId } : undefined });
+  } catch (e) {
+    throw new ChatNetworkError('send', e instanceof Error ? e.message : String(e));
+  }
   if (res.status === 401) toLogin();
-  if (!res.ok || !res.body) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? 'No se pudo enviar el mensaje');
+  if (!res.ok || !res.body) throw new ChatNetworkError('http', ((await res.json().catch(() => ({}))) as { error?: string }).error ?? 'No se pudo enviar el mensaje', res.status);
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
+  let gotDone = false;
   for (;;) {
-    const { done, value } = await reader.read();
+    let chunk: ReadableStreamReadResult<Uint8Array>;
+    try {
+      chunk = await reader.read();
+    } catch (e) {
+      throw new ChatNetworkError('stream', e instanceof Error ? e.message : String(e));
+    }
+    const { done, value } = chunk;
     if (done) break;
     buffer += decoder.decode(value, { stream: true });
     const chunks = buffer.split('\n\n');
     buffer = chunks.pop() ?? '';
-    for (const chunk of chunks) if (chunk.startsWith('data: ')) onEvent(JSON.parse(chunk.slice(6)) as ChatStreamEvent);
+    for (const c of chunks) {
+      if (!c.startsWith('data: ')) continue;
+      const ev = JSON.parse(c.slice(6)) as ChatStreamEvent;
+      if (ev.type === 'done' || ev.type === 'error') gotDone = true;
+      onEvent(ev);
+    }
   }
+  // El flujo terminó sin `done` ni `error`: la conexión se cerró antes de tiempo (proxy, red o servidor reiniciado).
+  if (!gotDone) throw new ChatNetworkError('stream', 'la respuesta se cortó antes de terminar');
 }
 
 /** Reduce una foto del móvil (a menudo 4-12 MB) a un JPEG de 1600 px de lado mayor: sube antes y cuesta menos tokens. */

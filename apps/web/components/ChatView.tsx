@@ -4,7 +4,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import useSWR, { mutate } from 'swr';
 import { AGENT_LABEL, modelLabel, type Artifact, type ChatMessageDTO, type LearningDTO } from '@nutrition/shared';
-import { fetcher, send, shrinkImage, streamChat, useMe } from '@/lib/api';
+import { ChatNetworkError, fetcher, send, shrinkImage, streamChat, useMe } from '@/lib/api';
+import { clog, describeError, newClientId } from '@/lib/clientLog';
 import { MealCardById } from './MealCard';
 import { MicButton } from './MicButton';
 
@@ -84,6 +85,28 @@ interface Pending {
   previews: string[];
   status: string;
   artifacts: Artifact[];
+  /** Mensajes que ya estaban antes de enviar. Los nuevos se ocultan mientras hay uno en curso: si no, el mensaje
+   *  del usuario salía dos veces (el guardado, que llega por el canal de avisos, y el de esta burbuja provisional). */
+  known: Set<string>;
+}
+
+type Recovery = 'answered' | 'not-received' | 'timeout';
+
+/**
+ * Tras un corte de red, ¿llegó el mensaje? El servidor termina el turno aunque el móvil se desconecte, así que se
+ * consulta el historial hasta ver la respuesta. Si a los ~9 s ni siquiera está el mensaje del usuario, no llegó.
+ */
+async function recoverTurn(known: Set<string>, text: string, hadPhotos: boolean, reachedServer: boolean): Promise<Recovery> {
+  for (let i = 0; i < 40; i++) {
+    await new Promise((r) => setTimeout(r, 3000));
+    const list = (await fetcher(MESSAGES).catch(() => null)) as ChatMessageDTO[] | null;
+    if (!list) continue; // sigue sin red: se reintenta
+    const fresh = list.filter((m) => !known.has(m.id));
+    const mine = fresh.findIndex((m) => m.role === 'USER' && (m.text === text || (hadPhotos && m.photoUrls.length > 0)));
+    if (mine >= 0 && fresh.slice(mine + 1).some((m) => m.role === 'ASSISTANT')) return 'answered';
+    if (mine < 0 && !reachedServer && i >= 2) return 'not-received';
+  }
+  return 'timeout';
 }
 
 export function ChatView() {
@@ -114,18 +137,40 @@ export function ChatView() {
 
   async function submit(message: string, attached = photos) {
     if (pending || (!message.trim() && !attached.length)) return;
+    const clientId = newClientId();
+    const started = Date.now();
+    const known = new Set((messages ?? []).map((m) => m.id));
     setError('');
     setText('');
     setPhotos([]);
-    setPending({ text: message, previews: attached.map((p) => p.url), status: 'Enviando…', artifacts: [] });
+    setPending({ text: message, previews: attached.map((p) => p.url), status: 'Enviando…', artifacts: [], known });
+    clog('info', 'chat: mensaje enviado', { chars: message.length, photos: attached.length, photoKb: Math.round(attached.reduce((s, p) => s + p.blob.size, 0) / 1024) }, clientId);
+    let lastStatus = '';
     try {
       await streamChat(message, attached.map((p) => p.blob), (e) => {
-        if (e.type === 'status') setPending((p) => p && { ...p, status: `${AGENT_LABEL[e.agent] ?? e.agent} · ${e.text}…` });
+        if (e.type === 'status') {
+          lastStatus = `${e.agent}: ${e.text}`;
+          setPending((p) => p && { ...p, status: `${AGENT_LABEL[e.agent] ?? e.agent} · ${e.text}…` });
+        }
         if (e.type === 'artifact') setPending((p) => p && { ...p, artifacts: [...p.artifacts, e.artifact] });
-        if (e.type === 'error') setError(e.message);
-      });
+        if (e.type === 'error') {
+          setError(e.message);
+          clog('error', 'chat: el servidor respondió con error', { message: e.message, ms: Date.now() - started }, clientId);
+        }
+      }, clientId);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Error de conexión');
+      const phase = e instanceof ChatNetworkError ? e.phase : 'unknown';
+      clog(phase === 'http' ? 'error' : 'warn', 'chat: fallo de red o respuesta cortada', { phase, status: e instanceof ChatNetworkError ? e.status : undefined, ms: Date.now() - started, lastStatus, ...describeError(e) }, clientId);
+      if (phase === 'send' || phase === 'stream') {
+        setPending((p) => p && { ...p, status: 'Se cortó la conexión. Recuperando la respuesta…' });
+        const outcome = await recoverTurn(known, message, attached.length > 0, phase === 'stream');
+        clog(outcome === 'answered' ? 'info' : 'warn', `chat: recuperación tras el corte → ${outcome}`, { ms: Date.now() - started }, clientId);
+        if (outcome === 'not-received') {
+          setText((t) => t || message); // se devuelve a la caja para reenviarlo, con sus fotos
+          setPhotos((p) => (p.length ? p : attached));
+          setError('El mensaje no llegó al servidor. Revisa la conexión y vuelve a enviarlo.');
+        } else if (outcome === 'timeout') setError('Se cortó la conexión y la respuesta aún no ha llegado. Aparecerá sola cuando esté.');
+      } else setError(e instanceof Error ? e.message : 'Error de conexión');
     }
     await mutate(MESSAGES);
     setPending(null);
@@ -142,7 +187,7 @@ export function ChatView() {
             <p className="text-[13.5px]">o escríbelo. Lo registro, calculo los macros y te digo cómo va el día. Después puedes corregir cualquier cantidad.</p>
           </div>
         )}
-        {messages?.map((m) => <Message key={m.id} m={m} onChoice={m === last && !pending ? (t) => submit(t, []) : undefined} />)}
+        {messages?.filter((m) => !pending || pending.known.has(m.id)).map((m) => <Message key={m.id} m={m} onChoice={m === last && !pending ? (t) => submit(t, []) : undefined} />)}
         {pending && (
           <>
             <div className="flex max-w-[88%] flex-col items-end gap-1 self-end">

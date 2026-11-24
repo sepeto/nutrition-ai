@@ -1,6 +1,7 @@
 // Copia local de la traza para el «mapa del turno» de Monitor. Envuelve un nodo de traza (de Langfuse o el
 // no-op) y, al cerrarse cada nodo, guarda un paso en PostgreSQL (`TraceStep`) con su padre, tiempos, modelo,
 // tokens y coste. Así el mapa funciona aunque Langfuse esté apagado. Un fallo al guardar nunca rompe el turno.
+import { errMsg, hlog } from '../log';
 import { randomUUID } from 'node:crypto';
 import { steps, type StepRecord } from '@nutrition/services';
 import type { TraceNode } from './tracer';
@@ -38,7 +39,7 @@ function recording(turnId: string, parentId: string | null, kind: string, name: 
       if (closed) return;
       closed = true;
       row.durationMs = (typeof body?.endAt === 'number' ? body.endAt : Date.now()) - row.startedAt.getTime();
-      steps.recordStep(row).catch((e) => console.warn('[mapa] no se pudo guardar un paso:', e instanceof Error ? e.message : e));
+      steps.recordStep(row).catch((e) => hlog.warn({ turnId, step: row.name, err: errMsg(e) }, 'mapa del turno: no se pudo guardar un paso'));
     },
   };
 }

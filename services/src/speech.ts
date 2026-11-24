@@ -3,7 +3,8 @@
 // El navegador graba en el formato que pueda (webm/opus en Android, mp4/aac en iPhone): ffmpeg lo pasa a 16 kHz mono.
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
@@ -14,6 +15,11 @@ export interface Transcription {
   audioSeconds: number;
   /** Milisegundos que tardó en transcribir (sin contar la conversión de formato). */
   ms: number;
+  /** Volumen del audio en dBFS (0 = máximo). Pico por debajo de -40 ≈ micrófono mudo o silencio. */
+  peakDb?: number;
+  rmsDb?: number;
+  /** Si el resultado salió vacío, nombre del audio guardado para escucharlo en Monitor (se borra a los 7 días). */
+  debugFile?: string;
 }
 
 export interface SpeechToText {
@@ -32,6 +38,44 @@ export const isSupportedAudio = (mediaType: string) => AUDIO_TYPES.includes(medi
 
 export class SpeechError extends Error {
   readonly statusCode = 400;
+  /** Audio guardado para depurar (ver `debugFile` en Transcription). */
+  debugFile?: string;
+}
+
+/** Pico y RMS en dBFS: distingue "el micrófono grabó silencio" de "el modelo no entendió". */
+export function audioLevel(samples: Float32Array): { peakDb: number; rmsDb: number } {
+  let peak = 0;
+  let sum = 0;
+  for (const s of samples) {
+    const a = Math.abs(s);
+    if (a > peak) peak = a;
+    sum += s * s;
+  }
+  const db = (x: number) => Math.round((x > 0 ? 20 * Math.log10(x) : -120) * 10) / 10;
+  return { peakDb: db(peak), rmsDb: db(Math.sqrt(sum / Math.max(1, samples.length))) };
+}
+
+const DEBUG_DAYS = 7;
+const EXT: Record<string, string> = { 'audio/webm': 'webm', 'video/webm': 'webm', 'audio/ogg': 'ogg', 'audio/mp4': 'm4a', 'video/mp4': 'm4a', 'audio/aac': 'aac', 'audio/mpeg': 'mp3', 'audio/wav': 'wav', 'audio/x-wav': 'wav' };
+export const DEBUG_FILE_RE = /^\d{8}-\d{6}-[0-9a-f]{8}\.(webm|ogg|m4a|aac|mp3|wav|bin)$/;
+
+/** Guarda una nota de voz problemática y borra las de más de 7 días. Nunca lanza: depurar no debe romper nada. */
+async function keepForDebug(dir: string | undefined, audio: Buffer, mediaType: string): Promise<string | undefined> {
+  if (!dir) return undefined;
+  try {
+    await mkdir(dir, { recursive: true });
+    const now = new Date();
+    for (const f of await readdir(dir)) {
+      const st = await stat(path.join(dir, f)).catch(() => null);
+      if (st && now.getTime() - st.mtimeMs > DEBUG_DAYS * 864e5) await rm(path.join(dir, f), { force: true });
+    }
+    const stamp = now.toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
+    const name = `${stamp}-${randomUUID().slice(0, 8)}.${EXT[mediaType.split(';')[0]!.trim().toLowerCase()] ?? 'bin'}`;
+    await writeFile(path.join(dir, name), audio);
+    return name;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Convierte cualquier audio a PCM float32 mono a 16 kHz. Por fichero temporal: el mp4 de iPhone no se lee bien desde un pipe. */
@@ -70,7 +114,7 @@ class SherpaSpeechToText implements SpeechToText {
   /** Una transcripción cada vez: cada una ya usa todos los hilos que se le dan. */
   private queue: Promise<unknown> = Promise.resolve();
 
-  constructor(private readonly modelDir: string, private readonly threads: number) {}
+  constructor(private readonly modelDir: string, private readonly threads: number, readonly debugDir?: string) {}
 
   private load(): Promise<Recognizer> {
     this.recognizer ??= (async () => {
@@ -99,17 +143,29 @@ class SherpaSpeechToText implements SpeechToText {
     return this.load();
   }
 
-  transcribe(audio: Buffer, _mediaType: string): Promise<Transcription> {
-    const run = async () => {
-      const samples = await decodeToPcm(audio);
+  transcribe(audio: Buffer, mediaType: string): Promise<Transcription> {
+    const run = async (): Promise<Transcription> => {
+      let samples: Float32Array;
+      try {
+        samples = await decodeToPcm(audio);
+      } catch (e) {
+        if (e instanceof SpeechError) e.debugFile = await keepForDebug(this.debugDir, audio, mediaType);
+        throw e;
+      }
       const audioSeconds = samples.length / SAMPLE_RATE;
-      if (audioSeconds < 0.3) return { text: '', audioSeconds, ms: 0 };
-      const recognizer = await this.load();
-      const started = Date.now();
-      const stream = recognizer.createStream();
-      stream.acceptWaveform({ samples, sampleRate: SAMPLE_RATE });
-      const result = await recognizer.decodeAsync(stream);
-      return { text: result.text.trim(), audioSeconds, ms: Date.now() - started };
+      const level = audioLevel(samples);
+      let text = '';
+      let ms = 0;
+      if (audioSeconds >= 0.3) {
+        const recognizer = await this.load();
+        const started = Date.now();
+        const stream = recognizer.createStream();
+        stream.acceptWaveform({ samples, sampleRate: SAMPLE_RATE });
+        text = (await recognizer.decodeAsync(stream)).text.trim();
+        ms = Date.now() - started;
+      }
+      const debugFile = text ? undefined : await keepForDebug(this.debugDir, audio, mediaType);
+      return { text, audioSeconds, ms, ...level, debugFile };
     };
     const job = this.queue.then(run, run);
     this.queue = job.catch(() => undefined);
@@ -128,13 +184,17 @@ export const mockSpeechToText: SpeechToText = {
   transcribe: async (audio) => ({ text: 'he comido un plátano', audioSeconds: audio.length / 32000, ms: 1 }),
 };
 
+/** Carpeta de notas de voz problemáticas (junto a las fotos, que ya es un volumen persistente en producción). */
+export const voiceDebugDir = (projectRoot: string, env: NodeJS.ProcessEnv = process.env) =>
+  path.resolve(projectRoot, env.UPLOADS_DIR ?? './data/uploads', '_voz');
+
 export const DEFAULT_STT_MODEL_DIR = './data/models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8';
 
 /**
  * Fábrica según entorno. Sin STT_DRIVER: sherpa si el modelo está descargado, si no, apagado
  * (la web oculta el micrófono). `projectRoot` resuelve rutas relativas de STT_MODEL_DIR.
  */
-export function createSpeechToText(projectRoot: string, env: NodeJS.ProcessEnv = process.env): SpeechToText {
+export function createSpeechToText(projectRoot: string, env: NodeJS.ProcessEnv = process.env): SpeechToText & { debugDir?: string } {
   const modelDir = path.resolve(projectRoot, env.STT_MODEL_DIR ?? DEFAULT_STT_MODEL_DIR);
   const hasModel = existsSync(path.join(modelDir, 'tokens.txt'));
   const driver = env.STT_DRIVER ?? (hasModel ? 'sherpa' : 'off');
@@ -143,7 +203,7 @@ export function createSpeechToText(projectRoot: string, env: NodeJS.ProcessEnv =
   if (driver !== 'sherpa') throw new Error(`STT_DRIVER=${driver} no existe (sherpa | mock | off)`);
   if (!hasModel) throw new Error(`STT_DRIVER=sherpa pero no está el modelo en ${modelDir} (npm run stt:modelo)`);
   const threads = Number(env.STT_THREADS ?? Math.max(1, Math.min(4, os.availableParallelism() - 1)));
-  const stt = new SherpaSpeechToText(modelDir, threads);
+  const stt = new SherpaSpeechToText(modelDir, threads, voiceDebugDir(projectRoot, env));
   void stt.warmUp().catch(() => undefined);
   return stt;
 }

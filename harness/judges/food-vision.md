@@ -16,4 +16,4 @@ Referencias: 9-10 un nutricionista firmaría la estimación · 7-8 correcta con 
 5-6 utilizable pero con un error apreciable · 3-4 error grave en un ingrediente principal ·
 0-2 no se corresponde con la comida.
 
-Devuelve solo la nota y una justificación de 1-3 frases que cite el fallo o acierto concreto.
+Devuelve la nota, una justificación de 1-3 frases que cite el fallo o acierto concreto y, en `improvement`, una mejora concreta para el agente (qué cambiar en su prompt, en una skill o en una herramienta), o vacío si no hay.

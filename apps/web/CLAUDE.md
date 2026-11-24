@@ -18,10 +18,16 @@ Móvil primero. Una sola página con cuatro pestañas (Chat, Dashboard, Modelos,
 - `components/ObservabilityView.tsx` — Monitor: Flujo, Agentes LLM (ejecuciones con sus notas), Gasto y Aplicación (logs).
 - `components/TurnMapView.tsx` — Monitor → Flujo: mapa de cada turno (mapa resumido, árbol desplegable con línea de
   tiempo y detalle por paso). Se abre directo con `#observability/turn/<turnId>`, que es el enlace «Ver cómo lo procesé» del chat.
+- `components/AppLogsView.tsx` — Monitor → Aplicación: logs de servidor, móvil y agentes con filtros, seguimiento por #id y audio de notas fallidas.
+- `components/EvaluationsView.tsx` — Monitor → Evaluaciones: nota media por agente, tendencia, fiabilidad del juez y mejoras propuestas.
+- `lib/clientLog.ts` — `clog()` manda logs al servidor (agrupados; `sendBeacon` al ir a segundo plano) y captura errores globales.
 - `lib/api.ts` — lectura con SWR, escritura con `send`, `useLiveRefresh` (refresco por eventos) y streaming del chat.
 - `lib/theme.ts` — colores resueltos para Recharts. `lib/format.ts` — números y fechas en español.
 
 ## Reglas
+
+- Lo que pueda fallar en el móvil (red, micrófono, permisos) se registra con `clog()` y el mismo id que la petición
+  (`X-Request-Id`). Sin eso, un fallo en el teléfono de un usuario es invisible.
 
 - La web no calcula nutrición: pinta lo que devuelve la API.
 - Tras escribir no se toca el estado local: el backend anuncia el cambio por `/api/events` y SWR recarga.

@@ -13,4 +13,4 @@ Puntúa de 0 a 10 con esta rúbrica:
 Referencias: 9-10 consejo de un buen dietista con los datos delante · 7-8 útil y correcto ·
 5-6 correcto pero genérico · 3-4 ignora los datos o es confuso · 0-2 incorrecto o imprudente.
 
-Devuelve solo la nota y una justificación de 1-3 frases.
+Devuelve la nota, una justificación de 1-3 frases y, en `improvement`, una mejora concreta para el agente (qué cambiar en su prompt, en una skill o en una herramienta), o vacío si no hay.

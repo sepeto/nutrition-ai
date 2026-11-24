@@ -154,7 +154,44 @@ export interface AgentRunDTO {
   toolCalls: { name: string; ms: number; ok: boolean }[];
   traceUrl: string | null;
   createdAt: string;
-  verdicts: { judgeModel: string; score: number; rationale: string; metaModel: string | null; metaAgrees: boolean | null; metaScore: number | null; metaRationale: string | null }[];
+  verdicts: { judgeModel: string; score: number; rationale: string; improvement: string | null; metaModel: string | null; metaAgrees: boolean | null; metaScore: number | null; metaRationale: string | null }[];
+}
+
+/** Monitor → Evaluaciones: notas de los jueces, su fiabilidad y las mejoras que proponen. */
+export interface EvaluationsDTO {
+  days: number;
+  /** Una fila por agente evaluado (todos sus modelos juntos). */
+  byAgent: {
+    agent: string;
+    runs: number;
+    evaluated: number;
+    avgScore: number | null;
+    /** Nota media de la mitad más reciente del periodo frente a la más antigua: >0 mejora. */
+    trend: number | null;
+    low: number;
+    metaReviewed: number;
+    metaAgreement: number | null;
+    lastImprovement: string | null;
+  }[];
+  verdicts: EvaluationDTO[];
+}
+
+export interface EvaluationDTO {
+  id: string;
+  createdAt: string;
+  turnId: string;
+  agent: string;
+  model: string;
+  judgeModel: string;
+  score: number;
+  rationale: string;
+  improvement: string | null;
+  metaModel: string | null;
+  metaAgrees: boolean | null;
+  metaScore: number | null;
+  metaRationale: string | null;
+  /** Qué recibió el agente (recortado), para entender la nota sin abrir el turno. */
+  input: string | null;
 }
 
 export interface EfficacyDTO {

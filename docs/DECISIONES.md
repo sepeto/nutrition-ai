@@ -178,3 +178,25 @@ El texto vuelve a la caja para revisarlo (un "200 g" mal oído se corrige antes 
 - **Detrás de una interfaz** (`SpeechToText`, `STT_DRIVER=sherpa|mock|off`), como las fotos. Sin modelo descargado la
   app arranca igual y la web oculta el micrófono. ffmpeg convierte webm/opus (Android) y mp4/aac (iPhone) a 16 kHz.
 - Límites: 2 minutos y 8 MB por nota. Medido en el portátil (x86): 6 s de audio → 1,5 s de decodificación, texto exacto.
+
+## 20. Logs para depurar de punta a punta y pestaña Evaluaciones (24-11-2026)
+
+Fallos reales en el móvil (errores de red en el chat, notas de voz vacías) que no dejaban rastro útil.
+- **Un id por acción:** la web genera un id por mensaje y por nota de voz y lo manda como `X-Request-Id`; la API lo usa
+  como `reqId`. Pulsar ese id en Monitor → Aplicación junta lo que pasó en el móvil, en el servidor y en los agentes.
+- **Logs del navegador** (`POST /api/client-log`): errores de JavaScript, fase del corte del chat (`send`/`stream`), red y
+  visibilidad de la app en ese momento, y todo el ciclo del micrófono (permiso, formato, bytes, duración, resultado).
+- **Servidor:** mensaje recibido, desconexión del navegador a mitad del turno (el turno sigue y se guarda), fallos de
+  herramientas y del orquestador, y jueces que fallan (antes `.catch(() => undefined)`).
+- **Notas de voz sin texto:** se mide el volumen (pico/RMS en dBFS) para distinguir "micrófono mudo" de "el modelo no
+  entendió", y el audio se guarda 7 días para escucharlo desde Monitor.
+- Logs persistentes: el panel se rellena desde `logs/app.log` al arrancar (un despliegue ya no los borra).
+- **Corte de red en el chat:** el servidor acaba el turno aunque el móvil se desconecte. La web ya no muestra solo "error":
+  consulta el historial hasta ver la respuesta, y si el mensaje no llegó lo devuelve a la caja para reenviarlo. Al
+  reconectar el canal de avisos se refresca todo (antes se perdía la respuesta hasta recargar).
+- **Mensajes duplicados:** el mensaje guardado llegaba por el canal de avisos mientras seguía la burbuja provisional; ahora
+  los mensajes nuevos se ocultan hasta que acaba el turno.
+- **Evaluaciones:** el orquestador, que hace casi todos los turnos, no tenía juez; por eso casi nunca había notas. Ahora sí
+  (rúbrica `judges/orchestrator.md`), y cada veredicto trae una mejora concreta. Una config guardada sin el juez nuevo se
+  completa con el modelo del juez del coach en vez de volver en silencio a los modelos por defecto.
+

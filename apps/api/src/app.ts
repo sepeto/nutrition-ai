@@ -1,15 +1,17 @@
 // Construcción de la app Fastify (sin escuchar en ningún puerto: así los tests la usan con `inject`).
+import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import cors from '@fastify/cors';
 import multipart from '@fastify/multipart';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { ZodError } from 'zod';
-import { PROJECT_ROOT, agentMode } from '@nutrition/harness';
-import { NotFoundError, auth, createImageStorage, createSpeechToText, type SpeechToText } from '@nutrition/services';
+import { PROJECT_ROOT, agentMode, setHarnessLogger } from '@nutrition/harness';
+import { NotFoundError, auth, createImageStorage, createSpeechToText, voiceDebugDir, type SpeechToText } from '@nutrition/services';
 import { setupAuth } from './lib/auth';
 import { createLogger } from './lib/logs';
 import { agentRoutes } from './routes/agents';
 import { chatRoutes } from './routes/chat';
+import { clientLogRoutes } from './routes/clientLog';
 import { dashboardRoutes } from './routes/dashboard';
 import { speechRoutes } from './routes/speech';
 
@@ -17,7 +19,17 @@ import { speechRoutes } from './routes/speech';
 export async function buildApp(opts: { stt?: SpeechToText } = {}) {
   // trustProxy: la API solo escucha en localhost y delante siempre está la web (su proxy pone X-Forwarded-For),
   // así `req.ip` es la IP real del navegador, que es lo que usa el freno de intentos de login.
-  const app = Fastify({ loggerInstance: createLogger(PROJECT_ROOT), disableRequestLogging: true, trustProxy: true });
+  // reqId: el navegador manda X-Request-Id (un id por mensaje o nota de voz) y aquí se reutiliza, así sus logs y los del
+  // servidor comparten id. Si no viene, uno corto propio.
+  const logger = createLogger(PROJECT_ROOT);
+  setHarnessLogger(logger);
+  const app = Fastify({
+    loggerInstance: logger, disableRequestLogging: true, trustProxy: true,
+    genReqId: (req) => {
+      const h = req.headers['x-request-id'];
+      return typeof h === 'string' && /^[\w-]{6,64}$/.test(h) ? h : randomUUID().slice(0, 8);
+    },
+  });
   const storage = createImageStorage(PROJECT_ROOT);
   const stt = opts.stt ?? createSpeechToText(PROJECT_ROOT);
 
@@ -25,7 +37,7 @@ export async function buildApp(opts: { stt?: SpeechToText } = {}) {
   await app.register(multipart, { limits: { fileSize: 12 * 1024 * 1024, files: 4 } });
 
   // Una línea por petición, salvo los sondeos de la propia interfaz (ruido).
-  const QUIET = ['/api/events', '/api/logs', '/api/health'];
+  const QUIET = ['/api/events', '/api/logs', '/api/health', '/api/client-log'];
   app.addHook('onResponse', async (req, reply) => {
     if (QUIET.some((p) => req.url.startsWith(p)) || req.url.startsWith('/api/uploads/')) return;
     req.log.info({ method: req.method, url: req.url, status: reply.statusCode, ms: Math.round(reply.elapsedTime) }, 'http');
@@ -62,6 +74,7 @@ export async function buildApp(opts: { stt?: SpeechToText } = {}) {
   await app.register(dashboardRoutes);
   await app.register(chatRoutes, { storage });
   await app.register(agentRoutes);
-  await app.register(speechRoutes, { stt });
+  await app.register(speechRoutes, { stt, debugDir: voiceDebugDir(PROJECT_ROOT) });
+  await app.register(clientLogRoutes);
   return app;
 }

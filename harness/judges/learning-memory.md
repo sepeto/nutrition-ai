@@ -13,4 +13,4 @@ Puntúa de 0 a 10 con esta rúbrica:
 Referencias: 9-10 decisión que tomaría un analista cuidadoso · 7-8 correcta · 5-6 regla útil pero mal
 redactada o con evidencia justa · 3-4 sobreaprende o duplica · 0-2 regla sin base o dañina.
 
-Devuelve solo la nota y una justificación de 1-3 frases.
+Devuelve la nota, una justificación de 1-3 frases y, en `improvement`, una mejora concreta para el agente (qué cambiar en su prompt, en una skill o en una herramienta), o vacío si no hay.

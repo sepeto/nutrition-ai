@@ -4,6 +4,7 @@
 //   2. Recorre el flujo de mensajes y lo convierte en eventos de estado para la interfaz.
 //   3. Lleva la cuenta por agente (modelo, tokens, coste, latencia, herramientas).
 //   4. Vuelca la misma estructura a una traza de Langfuse.
+import { hlog } from '../log';
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { query, type AgentDefinition, type HookCallback, type Options } from '@anthropic-ai/claude-agent-sdk';
@@ -331,7 +332,7 @@ export async function runAgent(o: RunOptions): Promise<RunResult> {
         // Comprobación de cuadre: lo repartido entre agentes debe sumar el total que da el SDK.
         const assigned = stats.reduce((sum, s) => sum + s.costUsd, 0);
         if (totalCostUsd > 0 && Math.abs(assigned - totalCostUsd) > 0.01 * totalCostUsd) {
-          console.warn(`[coste] ${o.label}: repartido ${assigned.toFixed(4)} $ pero el SDK dice ${totalCostUsd.toFixed(4)} $; se ajusta al total del SDK`);
+          hlog.warn({ agent: o.label, assigned, totalCostUsd }, 'coste repartido entre agentes no cuadra con el del SDK; se ajusta al total');
           for (const s of stats) s.costUsd *= totalCostUsd / assigned;
         }
         if (msg.subtype === 'success') {

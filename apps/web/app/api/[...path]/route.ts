@@ -7,7 +7,7 @@ const API = `http://127.0.0.1:${process.env.API_PORT ?? 4200}`;
 export const dynamic = 'force-dynamic';
 
 /** Cabeceras que cruzan hacia la API. X-Forwarded-For: la IP real, para el freno de intentos de login. */
-const FORWARD = ['content-type', 'cookie', 'user-agent', 'x-forwarded-for', 'x-real-ip'];
+const FORWARD = ['content-type', 'cookie', 'user-agent', 'x-forwarded-for', 'x-real-ip', 'x-request-id'];
 
 async function proxy(req: Request, ctx: { params: Promise<{ path: string[] }> }) {
   const { path } = await ctx.params;
@@ -28,7 +28,9 @@ async function proxy(req: Request, ctx: { params: Promise<{ path: string[] }> })
     });
     for (const c of upstream.headers.getSetCookie()) out.append('set-cookie', c);
     return new Response(upstream.body, { status: upstream.status, headers: out });
-  } catch {
+  } catch (e) {
+    // Sale en `docker logs` (la web no escribe en logs/app.log). Si fue el navegador quien cortó, no es un fallo del backend.
+    if (!req.signal.aborted) console.error(JSON.stringify({ level: 50, time: Date.now(), src: 'web-proxy', msg: 'el proxy no pudo hablar con la API', url: `/api/${path.join('/')}`, err: e instanceof Error ? e.message : String(e) }));
     return Response.json({ error: 'El backend no responde. ¿Está arrancado (npm run dev)?' }, { status: 502 });
   }
 }

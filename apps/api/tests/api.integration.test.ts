@@ -61,6 +61,30 @@ function audioPart(mediaType: string, bytes = 'x'.repeat(64000)) {
 }
 
 describe('API', () => {
+  it('logs: el navegador manda los suyos y se pueden seguir por id', async () => {
+    const res = await call({ method: 'POST', url: '/api/client-log', payload: { entries: [{ level: 'warn', msg: 'chat: fallo de red o respuesta cortada [test-api]', clientId: 'testclient123', data: { phase: 'stream' } }] } }, userCookie);
+    expect(res.statusCode).toBe(204);
+    const byId = (await call('/api/logs?id=testclient123&level=info')).json() as { msg: string; src: string; user: string; phase: string }[];
+    expect(byId[0]).toMatchObject({ msg: 'chat: fallo de red o respuesta cortada [test-api]', src: 'web', user: 'Normal test', phase: 'stream' });
+    expect(((await call('/api/logs?src=web&q=[test-api]')).json() as unknown[]).length).toBeGreaterThan(0);
+    expect((await call({ method: 'POST', url: '/api/client-log', payload: { entries: [] } }, userCookie)).statusCode).toBe(400);
+    expect((await call('/api/logs', userCookie)).statusCode).toBe(403);
+  });
+
+  it('el X-Request-Id del navegador es el reqId de los logs del servidor', async () => {
+    const m = multipart('[test-api] he comido una manzana');
+    await call({ method: 'POST', url: '/api/chat', payload: m.payload, headers: { ...m.headers, 'x-request-id': 'reqtest-abc123' } });
+    const lines = (await call('/api/logs?id=reqtest-abc123&level=info')).json() as { msg: string }[];
+    expect(lines.map((l) => l.msg)).toEqual(expect.arrayContaining(['mensaje recibido', 'turno de chat']));
+  });
+
+  it('evaluaciones: resumen por agente, solo para administradores', async () => {
+    const res = await call('/api/evaluations?days=7');
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ days: 7, byAgent: expect.any(Array), verdicts: expect.any(Array) });
+    expect((await call('/api/evaluations', userCookie)).statusCode).toBe(403);
+  });
+
   it('nota de voz: devuelve el texto sin registrar nada y rechaza lo que no es audio', async () => {
     expect((await call('/api/transcribe', userCookie)).json()).toEqual({ enabled: true });
     const ok = await call({ method: 'POST', url: '/api/transcribe', ...audioPart('audio/webm;codecs=opus') }, userCookie);

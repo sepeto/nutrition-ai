@@ -9,12 +9,18 @@ Capa fina: valida la entrada, llama a `services/` o al `harness/` y devuelve DTO
 - `src/routes/agents.ts` — configuración de modelos, eficacia, ejecuciones, mapa de turnos (`/api/turns`), inventario del harness, logs y
   `/api/events` (canal de cambios en vivo).
 - `src/routes/speech.ts` — `GET /api/transcribe` (¿hay voz?) y `POST /api/transcribe` (multipart `audio` → `{ text }`). No registra nada.
-- `src/lib/logs.ts` — pino a consola, `logs/app.log` y un búfer en memoria para la pestaña Monitor.
+- `src/routes/clientLog.ts` — `POST /api/client-log`: logs del navegador (errores JS, cortes del chat, micrófono) con `src: 'web'`.
+- `src/lib/logs.ts` — pino a consola, `logs/app.log` (rota a 20 MB) y 5.000 líneas en memoria, rellenadas desde el fichero al
+  arrancar. `recentLogs` filtra por nivel, origen (`src`: api | web | harness), id (reqId/turnId/clientId) y texto.
 - `src/lib/sse.ts` — utilidad de Server-Sent Events.
 - `src/lib/auth.ts` — candado de sesión sobre todo `/api/*`, rutas `/api/auth/*` (login, logout, me, password),
   prefijos solo de administrador y freno de intentos. Las rutas usan `req.user` (nunca un usuario fijo).
 
 ## Reglas
+
+- **Logs:** el `reqId` es el `X-Request-Id` que manda la web (un id por mensaje o nota de voz), así una búsqueda por id
+  junta navegador, servidor y agentes. Cada línea lleva `user`. Un fallo nuevo que se pueda desviar en silencio
+  merece un `req.log.warn` con los datos para entenderlo (no solo el mensaje de error).
 
 - Entrada siempre validada con zod (los esquemas viven en `shared/`).
 - Errores: `ZodError` → 400, `NotFoundError` → 404, lo demás → 500 y al log. No se filtran trazas al cliente.

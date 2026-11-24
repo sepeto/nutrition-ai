@@ -26,6 +26,17 @@ export async function agentRoutes(app: FastifyInstance) {
     return usage.getUsage(req.user.timezone, q);
   });
 
+  /** Monitor → Evaluaciones. `maxScore` deja solo las notas bajas (las peores primero). */
+  app.get('/api/evaluations', async (req) => {
+    const q = z.object({
+      days: z.coerce.number().int().min(1).max(365).default(30),
+      agent: z.string().max(40).optional(),
+      maxScore: z.coerce.number().min(0).max(10).optional(),
+      limit: z.coerce.number().int().min(1).max(300).default(100),
+    }).parse(req.query);
+    return runs.getEvaluations(q);
+  });
+
   app.get('/api/runs', async (req) => {
     const { limit } = z.object({ limit: z.coerce.number().int().min(1).max(300).default(80) }).parse(req.query);
     return runs.listRuns({ limit, traceBaseUrl: traceBaseUrl() ?? undefined });
@@ -47,8 +58,15 @@ export async function agentRoutes(app: FastifyInstance) {
   app.get('/api/harness', async () => describeHarness());
 
   app.get('/api/logs', async (req) => {
-    const q = z.object({ level: z.enum(['debug', 'info', 'warn', 'error']).default('info'), limit: z.coerce.number().int().max(500).default(200) }).parse(req.query);
-    return recentLogs({ minLevel: q.level, limit: q.limit });
+    const q = z.object({
+      level: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+      limit: z.coerce.number().int().min(1).max(1000).default(300),
+      src: z.enum(['api', 'web', 'harness']).optional(),
+      id: z.string().max(100).optional(),
+      q: z.string().max(200).optional(),
+      noHttp: z.enum(['1', '0']).optional(),
+    }).parse(req.query);
+    return recentLogs({ minLevel: q.level, limit: q.limit, src: q.src, id: q.id, q: q.q, noHttp: q.noHttp === '1' });
   });
 
   /** Canal de cambios: cada escritura en servicios llega aquí y la web refresca los datos afectados. */

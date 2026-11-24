@@ -367,6 +367,8 @@ model JudgeVerdict {
   judgeModel    String
   score         Float
   rationale     String
+  /// Mejora concreta que propone el juez para el agente (prompt, skill o herramienta). Vacío si no ve nada.
+  improvement   String?
   metaModel     String?
   /// ¿Está de acuerdo el meta-juez con la nota? y qué nota habría puesto.
   metaAgrees    Boolean?

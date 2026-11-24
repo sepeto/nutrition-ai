@@ -20,16 +20,20 @@ export async function chatRoutes(app: FastifyInstance, opts: { storage: ImageSto
     let text = '';
     const photos: TurnPhoto[] = [];
     const attachments: { path: string; mediaType: string }[] = [];
+    let photoBytes = 0;
     for await (const part of req.parts()) {
       if (part.type === 'field' && part.fieldname === 'text') text = String(part.value).slice(0, 4000);
       if (part.type === 'file') {
         if (!isSupportedImage(part.mimetype)) return reply.code(400).send({ error: `Formato no admitido: ${part.mimetype}. Usa JPEG, PNG o WebP.` });
-        const key = await storage.save(await part.toBuffer(), part.mimetype);
+        const data = await part.toBuffer();
+        photoBytes += data.length;
+        const key = await storage.save(data, part.mimetype);
         photos.push({ key, absPath: await storage.localPath(key) });
         attachments.push({ path: key, mediaType: part.mimetype });
       }
     }
     if (!text.trim() && !photos.length) return reply.code(400).send({ error: 'Mensaje vacío' });
+    req.log.info({ chars: text.length, photos: photos.length, photoKb: Math.round(photoBytes / 1024) }, 'mensaje recibido');
 
     const history = await chat.listMessages(user.id, 12);
     await chat.saveMessage(user.id, { role: 'USER', text, attachments });
@@ -37,17 +41,32 @@ export async function chatRoutes(app: FastifyInstance, opts: { storage: ImageSto
     const sse = openSse(reply);
     const send = (e: ChatStreamEvent) => sse.send(e);
     const started = Date.now();
+    // Si el móvil corta la conexión (pantalla bloqueada, cambio de red, app en segundo plano) el turno SIGUE y se guarda;
+    // la web lo recupera al volver. Se deja constancia para no confundirlo con un fallo del servidor.
+    let finished = false;
+    let lastEvent = 'ninguno';
+    reply.raw.on('close', () => {
+      if (!finished) req.log.warn({ afterMs: Date.now() - started, lastEvent }, 'el navegador cortó la conexión a mitad del turno (el turno sigue y se guarda)');
+    });
     try {
       const turn = await runChatTurn({
         userId: user.id, text, photos, history,
-        onStatus: (agent, status) => send({ type: 'status', agent, text: status }),
-        onArtifact: (artifact) => send({ type: 'artifact', artifact }),
+        onStatus: (agent, status) => {
+          lastEvent = `${agent}: ${status}`;
+          send({ type: 'status', agent, text: status });
+        },
+        onArtifact: (artifact) => {
+          lastEvent = `artefacto ${artifact.type}`;
+          send({ type: 'artifact', artifact });
+        },
       });
       const message = await chat.saveMessage(user.id, { role: 'ASSISTANT', text: turn.text, artifacts: turn.artifacts, agents: turn.agents, turnId: turn.turnId });
-      req.log.info({ turnId: turn.turnId, ms: Date.now() - started, photos: photos.length, agents: turn.agents.map((a) => a.agent), ok: turn.ok }, 'turno de chat');
+      req.log[turn.ok ? 'info' : 'warn']({ turnId: turn.turnId, ms: Date.now() - started, photos: photos.length, agents: turn.agents.map((a) => a.agent), artifacts: turn.artifacts.map((a) => a.type), ok: turn.ok }, 'turno de chat');
+      finished = true;
       send({ type: 'done', message });
     } catch (e) {
-      req.log.error({ err: e instanceof Error ? e.message : String(e) }, 'turno de chat fallido');
+      finished = true;
+      req.log.error({ err: e instanceof Error ? e.message : String(e), stack: e instanceof Error ? e.stack?.split('\n').slice(0, 6).join(' | ') : undefined, afterMs: Date.now() - started }, 'turno de chat fallido');
       send({ type: 'error', message: 'No he podido responder. Mira los logs en Observabilidad.' });
     } finally {
       sse.close();

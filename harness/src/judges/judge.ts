@@ -7,14 +7,19 @@ import path from 'node:path';
 import { runs } from '@nutrition/services';
 import { JUDGED_AGENTS, type JudgedAgent, type ModelConfig } from '@nutrition/shared';
 import { RUBRICS_DIR } from '../config';
+import { errMsg, hlog } from '../log';
 import { recordRuns, type RecordedRun } from '../observability/recordRuns';
 import { score, type TraceNode } from '../observability/tracer';
 import { runAgent } from '../runtime/runAgent';
 
 const VERDICT_SCHEMA = {
   type: 'object',
-  properties: { score: { type: 'number', description: 'Nota de 0 a 10' }, rationale: { type: 'string', description: 'Justificación en 1-3 frases' } },
-  required: ['score', 'rationale'],
+  properties: {
+    score: { type: 'number', description: 'Nota de 0 a 10' },
+    rationale: { type: 'string', description: 'Justificación en 1-3 frases' },
+    improvement: { type: 'string', description: 'Una mejora concreta para el agente (prompt, skill o herramienta). Cadena vacía si no hay nada que mejorar.' },
+  },
+  required: ['score', 'rationale', 'improvement'],
   additionalProperties: false,
 };
 const META_SCHEMA = {
@@ -65,9 +70,12 @@ async function judgeOne(run: RecordedRun, agent: JudgedAgent, ctx: JudgeContext)
 
   const res = await runAgent({ ...common, label: 'judge', model: judges.models[agent], systemPrompt: await rubric(agent), prompt: theCase, outputSchema: VERDICT_SCHEMA });
   await recordRuns(ctx.turnId, res.stats, traceId);
-  const verdict = parseJson<{ score: number; rationale: string }>(res.structured, res.text);
-  if (!verdict || typeof verdict.score !== 'number') return;
-  const verdictId = await runs.recordVerdict({ agentRunId: run.runId, judgeModel: judges.models[agent], score: verdict.score, rationale: verdict.rationale });
+  const verdict = parseJson<{ score: number; rationale: string; improvement?: string }>(res.structured, res.text);
+  if (!verdict || typeof verdict.score !== 'number') {
+    hlog.warn({ turnId: ctx.turnId, agent, status: res.ok, text: res.text.slice(0, 300), error: res.error }, 'juez sin veredicto válido');
+    return;
+  }
+  const verdictId = await runs.recordVerdict({ agentRunId: run.runId, judgeModel: judges.models[agent], score: verdict.score, rationale: verdict.rationale, improvement: verdict.improvement?.trim() || null });
   if (traceId) score(traceId, `judge:${agent}`, verdict.score, verdict.rationale);
 
   if (Math.random() >= judges.metaSampleRate) return;
@@ -77,7 +85,10 @@ async function judgeOne(run: RecordedRun, agent: JudgedAgent, ctx: JudgeContext)
   });
   await recordRuns(ctx.turnId, meta.stats, traceId);
   const m = parseJson<{ agrees: boolean; score: number; rationale: string }>(meta.structured, meta.text);
-  if (!m || typeof m.agrees !== 'boolean') return;
+  if (!m || typeof m.agrees !== 'boolean') {
+    hlog.warn({ turnId: ctx.turnId, agent, text: meta.text.slice(0, 300), error: meta.error }, 'meta-juez sin veredicto válido');
+    return;
+  }
   await runs.recordMetaVerdict(verdictId, { metaModel: judges.metaModel, metaAgrees: m.agrees, metaScore: m.score, metaRationale: m.rationale });
   if (traceId) score(traceId, `meta-judge:${agent}`, m.agrees ? 1 : 0, m.rationale);
 }
@@ -88,6 +99,6 @@ export async function judgeRuns(recorded: RecordedRun[], ctx: JudgeContext): Pro
   for (const run of recorded) {
     const agent = JUDGED_AGENTS.find((a) => a === run.stats.agent);
     if (!agent || run.stats.status !== 'OK' || Math.random() >= ctx.config.judges.sampleRate) continue;
-    await judgeOne(run, agent, ctx).catch(() => undefined);
+    await judgeOne(run, agent, ctx).catch((e) => hlog.error({ turnId: ctx.turnId, agent, err: errMsg(e) }, 'el juez falló'));
   }
 }

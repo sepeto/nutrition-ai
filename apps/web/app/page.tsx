@@ -8,6 +8,7 @@ import { DashboardView } from '@/components/DashboardView';
 import { ModelsView } from '@/components/ModelsView';
 import { ObservabilityView } from '@/components/ObservabilityView';
 import { useLiveRefresh, useMe } from '@/lib/api';
+import { installClientLogging } from '@/lib/clientLog';
 
 const TABS = [
   { id: 'chat', label: 'Chat', icon: '💬', admin: false },
@@ -22,6 +23,7 @@ export default function Home() {
   const me = useMe();
   const tabs = TABS.filter((t) => !t.admin || me?.isAdmin);
   useLiveRefresh();
+  useEffect(installClientLogging, []);
 
   // La pestaña vive en el hash: recargar o compartir el enlace conserva dónde estabas.
   useEffect(() => {
