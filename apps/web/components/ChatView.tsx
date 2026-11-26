@@ -10,6 +10,7 @@ import { appendDictation, enterSends, isSupportedPhotoType, sendBlocker, turnSta
 import { clog, describeError, newClientId } from '@/lib/clientLog';
 import { MealCardById } from './MealCard';
 import { MicButton } from './MicButton';
+import { PhotoPicker } from './PhotoPicker';
 
 const MESSAGES = '/api/chat/messages';
 
@@ -175,7 +176,6 @@ export function ChatView() {
   const [notice, setNotice] = useState<Notice | null>(null);
   const [tall, setTall] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
   const boxRef = useRef<HTMLTextAreaElement>(null);
   /** Guardia síncrona: dos toques seguidos en ➤ llegan antes de que React pinte `pending`. */
   const sendingRef = useRef(false);
@@ -436,8 +436,7 @@ export function ChatView() {
           </div>
         )}
         <div className="relative flex items-end gap-2">
-          <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => { addPhotos(e.target.files); e.target.value = ''; }} />
-          <button type="button" className="grid h-11 w-11 flex-none place-items-center rounded-full border border-line bg-surface text-[19px]" onClick={() => fileRef.current?.click()} aria-label="Adjuntar foto">📷</button>
+          <PhotoPicker onFiles={addPhotos} />
           <textarea
             ref={boxRef}
             rows={1}

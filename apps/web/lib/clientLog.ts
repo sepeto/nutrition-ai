@@ -20,6 +20,28 @@ export const env = () => ({
   conn: (navigator as Navigator & { connection?: { effectiveType?: string } }).connection?.effectiveType,
 });
 
+let device: Promise<Record<string, unknown>> | undefined;
+/**
+ * Datos del móvil para diagnosticar fallos de cámara o micro. Chrome recorta el userAgent («Android 10; K»), así que
+ * la versión real de Android y el modelo se piden con User-Agent Client Hints; en Safari/Firefox queda el userAgent.
+ */
+export function deviceInfo(): Promise<Record<string, unknown>> {
+  device ??= (async () => {
+    const nav = navigator as Navigator & { userAgentData?: { mobile?: boolean; getHighEntropyValues?: (h: string[]) => Promise<Record<string, unknown>> } };
+    try {
+      const h = await nav.userAgentData?.getHighEntropyValues?.(['platform', 'platformVersion', 'model', 'fullVersionList']);
+      if (h) {
+        const brands = (h.fullVersionList as { brand: string; version: string }[] | undefined)?.filter((b) => !/Not.?A.?Brand/i.test(b.brand)).map((b) => `${b.brand} ${b.version.split('.')[0]}`);
+        return { os: `${h.platform} ${h.platformVersion}`, model: h.model || undefined, browser: brands?.join(', ') };
+      }
+    } catch {
+      /* sin Client Hints */
+    }
+    return { ua: navigator.userAgent.slice(0, 160) };
+  })();
+  return device;
+}
+
 function flush(beacon = false) {
   clearTimeout(timer);
   timer = undefined;
