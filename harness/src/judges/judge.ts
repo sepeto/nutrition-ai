@@ -84,8 +84,11 @@ async function judgeOne(run: RecordedRun, agent: JudgedAgent, ctx: JudgeContext)
     prompt: `${theCase}\n\n## Rúbrica que debía aplicar el juez\n${await rubric(agent)}\n\n## Veredicto del juez (${judges.models[agent]})\nNota: ${verdict.score}\nJustificación: ${verdict.rationale}`,
   });
   await recordRuns(ctx.turnId, meta.stats, traceId);
-  const m = parseJson<{ agrees: boolean; score: number; rationale: string }>(meta.structured, meta.text);
-  if (!m || typeof m.agrees !== 'boolean') {
+  const raw = parseJson<{ agrees?: unknown; agree?: unknown; score?: unknown; rationale?: unknown }>(meta.structured, meta.text);
+  // Tolerante con los descuidos de formato vistos en producción (`agree` en vez de `agrees`, nota como texto).
+  const agrees = raw ? (typeof raw.agrees === 'boolean' ? raw.agrees : typeof raw.agree === 'boolean' ? raw.agree : undefined) : undefined;
+  const m = raw && agrees !== undefined ? { agrees, score: Number(raw.score), rationale: String(raw.rationale ?? '') } : null;
+  if (!m || !Number.isFinite(m.score)) {
     hlog.warn({ turnId: ctx.turnId, agent, text: meta.text.slice(0, 300), error: meta.error }, 'meta-juez sin veredicto válido');
     return;
   }
@@ -96,9 +99,13 @@ async function judgeOne(run: RecordedRun, agent: JudgedAgent, ctx: JudgeContext)
 /** Evalúa las ejecuciones de un turno según la configuración (activado, muestreo, modelos). No lanza errores. */
 export async function judgeRuns(recorded: RecordedRun[], ctx: JudgeContext): Promise<void> {
   if (!ctx.config.judges.enabled) return;
+  // Se decide por TURNO, no por agente: o se juzga el turno entero o nada. Los turnos con foto o con algún
+  // fallo se juzgan siempre (son los que más enseñan); el resto, según el muestreo configurado.
+  const failed = recorded.some((r) => r.stats.status !== 'OK' || r.stats.toolCalls.some((t) => !t.ok));
+  if (!ctx.photos.length && !failed && Math.random() >= ctx.config.judges.sampleRate) return;
   for (const run of recorded) {
     const agent = JUDGED_AGENTS.find((a) => a === run.stats.agent);
-    if (!agent || run.stats.status !== 'OK' || Math.random() >= ctx.config.judges.sampleRate) continue;
+    if (!agent || run.stats.status !== 'OK') continue;
     await judgeOne(run, agent, ctx).catch((e) => hlog.error({ turnId: ctx.turnId, agent, err: errMsg(e) }, 'el juez falló'));
   }
 }

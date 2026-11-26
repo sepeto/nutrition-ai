@@ -1,0 +1,62 @@
+{
+  "label": "claude-haiku-5-5-md",
+  "at": "2026-11-26T10:58:59.668Z",
+  "visionModel": "claude-haiku-5-5",
+  "visionEffort": "md",
+  "passed": 1,
+  "total": 4,
+  "meanGramsError": 1.861179361179361,
+  "meanCostUsd": 0.03208507625,
+  "meanSeconds": 35.7435,
+  "outcomes": [
+    {
+      "photo": "salteado-verduras.jpg",
+      "rep": 1,
+      "ok": false,
+      "grams": null,
+      "expectedGrams": 147,
+      "error": null,
+      "kcal": null,
+      "costUsd": 0.033314535,
+      "seconds": 39.056,
+      "items": "",
+      "note": "no registró comida"
+    },
+    {
+      "photo": "ensaladilla.jpg",
+      "rep": 1,
+      "ok": false,
+      "grams": 230,
+      "expectedGrams": 55,
+      "error": 3.1818181818181817,
+      "kcal": 414,
+      "costUsd": 0.026628745000000002,
+      "seconds": 32.156,
+      "items": "Ensaladilla rusa 230 g"
+    },
+    {
+      "photo": "fideos-gambas.jpg",
+      "rep": 1,
+      "ok": false,
+      "grams": 170,
+      "expectedGrams": 370,
+      "error": 0.5405405405405406,
+      "kcal": 246,
+      "costUsd": 0.03372137,
+      "seconds": 37.737,
+      "items": "Pasta cocida 60 g · Gambas cocidas 18 g · Jamón serrano 13 g · Champiñones 25 g · Cebolla 20 g · Huevo cocido 30 g · Aceite de oliva 5 g"
+    },
+    {
+      "photo": "carbonara.jpg",
+      "rep": 1,
+      "ok": true,
+      "grams": 347,
+      "expectedGrams": null,
+      "error": null,
+      "kcal": 782,
+      "costUsd": 0.034675655,
+      "seconds": 34.025,
+      "items": "Pasta cocida 270 g · Panceta o guanciale dorado 35 g · Queso curado 12 g · Yema de huevo 25 g · Aceite de oliva 5 g"
+    }
+  ]
+}

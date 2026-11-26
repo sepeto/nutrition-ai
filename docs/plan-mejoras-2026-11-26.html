@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan de mejoras</title>
+<style>
+  :root { --page:#f9f9f7; --surface:#fcfcfb; --surface2:#f0efec; --ink:#0b0b0b; --ink2:#52514e; --muted:#898781; --line:rgba(11,11,11,.12);
+          --ok:#1baf7a; --ok-bg:#e3f6ee; --bad:#d03b3b; --bad-bg:#fbe9e9; --warn:#c4561f; --warn-bg:#fdeee6; --info:#2a78d6; --info-bg:#e6f0fb; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --page:#0d0d0d; --surface:#1a1a19; --surface2:#262624; --ink:#f0efec; --ink2:#c3c2b7; --muted:#898781; --line:rgba(255,255,255,.14);
+            --ok:#2fc48d; --ok-bg:#16322a; --bad:#e66767; --bad-bg:#3a1c1c; --warn:#f08455; --warn-bg:#3a2419; --info:#5a9ff0; --info-bg:#1b2a3d; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--page); color:var(--ink); font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  .wrap { max-width:900px; margin:0 auto; padding:28px 16px 80px; }
+  h1 { font-size:28px; margin:0 0 4px; letter-spacing:-.02em; }
+  h2 { font-size:21px; margin:44px 0 6px; display:flex; gap:10px; align-items:baseline; }
+  h2 .n { font:600 13px ui-monospace,Consolas,monospace; color:var(--muted); }
+  h3 { font-size:16px; margin:18px 0 4px; }
+  p, li { color:var(--ink2); }
+  p { margin:6px 0 12px; max-width:75ch; }
+  ul { margin:6px 0 12px; padding-left:20px; } li { margin:4px 0; }
+  .meta { color:var(--muted); font-size:13.5px; }
+  code { font:13px ui-monospace,Consolas,monospace; background:var(--surface2); padding:1px 5px; border-radius:5px; overflow-wrap:anywhere; }
+  .panel { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:14px 18px; margin:12px 0; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin:16px 0; }
+  .kpi { background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:12px 14px; }
+  .kpi b { display:block; font-size:24px; letter-spacing:-.02em; }
+  .kpi span { font-size:13px; color:var(--muted); }
+  .tag { display:inline-block; font-size:12px; font-weight:600; padding:2px 8px; border-radius:999px; vertical-align:middle; }
+  .t-bad { background:var(--bad-bg); color:var(--bad); } .t-warn { background:var(--warn-bg); color:var(--warn); }
+  .t-ok { background:var(--ok-bg); color:var(--ok); } .t-info { background:var(--info-bg); color:var(--info); }
+  table { width:100%; border-collapse:collapse; font-size:14.5px; }
+  th, td { text-align:left; padding:8px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; font-size:13px; }
+  .scroll { overflow-x:auto; }
+  .cause { border-left:3px solid var(--bad); padding-left:12px; margin:8px 0; }
+  .fix { border-left:3px solid var(--ok); padding-left:12px; margin:8px 0; }
+  .decision { border:1px solid var(--info); background:var(--info-bg); border-radius:14px; padding:12px 16px; margin:12px 0; }
+  .decision b { color:var(--info); }
+  .toc { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0 0; }
+  .toc a { font-size:13.5px; text-decoration:none; color:var(--ink); background:var(--surface2); padding:4px 10px; border-radius:999px; }
+  svg text { font-family:system-ui,sans-serif; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Plan de mejoras · Nutrition AI</h1>
+  <p class="meta">26-11-2026 · basado en el código actual y en 3,5 días de producción (22-11 → 26-11), 3 usuarios, 192 mensajes, 40 comidas. Versión 2: gráficas corregidas y decisiones tomadas. Nada implementado todavía: espera tu validación.</p>
+
+  <div class="kpis">
+    <div class="kpi"><b>7 de 17</b><span>fotos con texto en las que el agente no miró la foto</span></div>
+    <div class="kpi"><b>11</b><span>cortes de red en el chat; los 11 se recuperaron, hasta 5 min después</span></div>
+    <div class="kpi"><b>0</b><span>errores de servidor y turnos fallidos</span></div>
+    <div class="kpi"><b>3×</b><span>lo que cuestan los jueces respecto a los agentes</span></div>
+    <div class="kpi"><b>22</b><span>alimentos inventados (ESTIMATED) sin fuente</span></div>
+  </div>
+
+  <div class="toc">
+    <a href="#f1">1 · Foto + texto</a><a href="#f2">2 · Caja de texto y micro</a><a href="#f3">3 · Red</a>
+    <a href="#f4">4 · Alimentos por web</a><a href="#f5">5 · Razonamiento</a><a href="#f6">6 · Gráficas</a>
+    <a href="#f7">7 · Otros fallos</a><a href="#f8">8 · Interfaz</a><a href="#dec">Decisiones</a><a href="#orden">Orden</a>
+  </div>
+
+  <!-- 1 -->
+  <h2 id="f1"><span class="n">01</span>Foto y texto, un solo mensaje <span class="tag t-bad">crítico</span></h2>
+  <p>Son dos fallos distintos que se suman: el navegador a veces manda texto y foto por separado, y aunque lleguen juntos el agente a menudo no mira la foto.</p>
+  <div class="cause"><b>En el agente (el más grave).</b> En 7 de 17 mensajes con foto + texto el orquestador no abrió la foto: ni <code>Read</code> ni Food Vision. Ejemplo: «Voy a tomar esto con medio sobre de ketchup y medio de mayonesa» → registró solo ketchup y mayonesa (24 kcal) e ignoró el sándwich. Otro: «Le acabo de agregar este arroz» → «No veo la foto del arroz». La causa es que <code>orchestrator.md</code> dice «foto → food-vision» y justo debajo «descripción sencilla → resuélvelo tú». Haiku con razonamiento <code>low</code> se queda con la segunda.</div>
+  <div class="cause"><b>En el navegador.</b> La foto tarda 0,5-2 s en comprimirse antes de entrar en la bandeja. Si pulsas ➤ en ese rato, sale solo el texto y la foto queda para el envío siguiente. También: Enter durante «Transcribiendo…», doble toque, una respuesta rápida que vacía la bandeja, y un error de subida que borra foto y texto sin devolverlos.</div>
+  <div class="fix">
+    <b>Arreglo</b>
+    <ul>
+      <li><b>La foto se analiza siempre, sin excepción:</b> no se deja a elección del agente. Si el mensaje trae foto, el propio programa la manda a Food Vision junto con el texto. <b>Foto y texto del mismo mensaje son un conjunto:</b> la foto manda (qué hay y cuánto) y el texto la matiza («medio sobre de ketchup» = se añade, «me comí la mitad» = factor de cantidad, «es pan integral» = corrige el alimento). Si el texto contradice claramente la foto, gana la foto y el agente lo menciona.</li>
+      <li><b>El contexto de fotos anteriores:</b> si tu mensaje anterior traía fotos sin comida registrada y es de hace menos de 10 min, sus rutas se pasan al agente y puede abrirlas («le añadí esto», «la de antes era la mitad»).</li>
+      <li><b>Bandeja fiable:</b> miniatura al instante y ➤ bloqueado mientras se comprime («Preparando foto…»). Un solo envío a la vez (<code>useRef</code>), sin envío durante el dictado, y si falla la subida vuelven foto y texto a la caja. Aviso al adjuntar un formato no admitido (HEIC).</li>
+      <li><b>Test:</b> compresión lenta + ➤ = un único envío con foto y texto. Error 400 = la caja recupera todo. Eval de fotos (<code>npm run eval</code>) con casos «foto + especificación».</li>
+    </ul>
+  </div>
+
+  <!-- 2 -->
+  <h2 id="f2"><span class="n">02</span>Caja de texto y micrófono <span class="tag t-warn">alto</span></h2>
+  <h3>Caja de hasta 3 renglones</h3>
+  <p>Hoy es un <code>&lt;input&gt;</code> de una línea. Pasa a <code>&lt;textarea&gt;</code> que crece de 1 a 3 renglones y después hace scroll; las esquinas se suavizan al crecer. En el móvil Enter hace salto de línea y se envía con ➤; en escritorio Enter envía y Mayús+Enter salta. El borrador se guarda en la sesión (Android a veces mata la pestaña al abrir la cámara y se pierde lo escrito).</p>
+  <h3>Micro siempre disponible</h3>
+  <p>Ahora el micro solo aparece sin texto <i>y sin fotos</i> (<code>ChatView.tsx:222</code>). Pasa a: con foto se ven 🎤 y ➤ a la vez; el dictado se añade al texto que ya hubiera, en vez de sustituirlo.</p>
+  <h3>Lo raro del micro</h3>
+  <ul>
+    <li><b>Se cortan las primeras palabras:</b> la interfaz dice «grabando» antes de que el micro esté listo (0,3-1 s en Android). Estado «preparando» y vibración cuando de verdad graba.</li>
+    <li><b>Se cancela solo:</b> Samsung Internet lanza <code>pointercancel</code> con gestos del sistema y la grabación se tira. Si ya hay audio, se trata como «soltar» y se transcribe.</li>
+    <li><b>Pantalla bloqueada a mitad:</b> la nota llega vacía. Se cierra la grabación al ocultarse la pestaña, guardando lo que haya.</li>
+    <li><b>«Transcribiendo…» colgado:</b> sin tiempo límite el botón ➤ no vuelve. Límite de 30 s y mensaje claro.</li>
+    <li>4 transcripciones vacías el 23-24/11 (antes del diagnóstico de audio); desde entonces 13 de 13 bien. Se añade aviso «no se ha oído nada» en vez de no hacer nada.</li>
+  </ul>
+
+  <!-- 3 -->
+  <h2 id="f3"><span class="n">03</span>Errores de red <span class="tag t-warn">alto</span></h2>
+  <p>Los 11 cortes son siempre lo mismo: móvil Android, cambias de app 6-35 s después de enviar, y el sistema congela la pestaña y mata la conexión. <b>El servidor terminó y guardó los 11 turnos</b>; ningún mensaje se ha perdido. Lo malo es que la respuesta tardó en aparecer entre 16 s y 5 min, porque el reintento funciona con temporizadores que Android también congela.</p>
+  <div class="fix"><b>Arreglo</b>
+    <ul>
+      <li>Al volver a la app (<code>visibilitychange</code>) se recarga el chat al momento: la respuesta aparece en cuanto miras, no minutos después.</li>
+      <li>Los intentos con la pestaña oculta no cuentan para el «timeout»; el corte pasa a aviso suave («Tu respuesta se está preparando…») en vez de error.</li>
+      <li>Un trozo de stream mal formado ya no rompe la recuperación (<code>api.ts:127</code>), y el servidor deja de escribir en conexiones cerradas (<code>sse.ts:18</code>).</li>
+      <li>Fuera ruido: la tarjeta de una comida borrada se pidió <b>125 veces</b> con 404. Pasa a mostrarse «comida eliminada» y no se vuelve a pedir.</li>
+    </ul>
+  </div>
+
+  <!-- 4 -->
+  <h2 id="f4"><span class="n">04</span>Ingredientes que no están: buscar en internet y hacer la media <span class="tag t-warn">alto</span></h2>
+  <p>Hoy, si no está en el catálogo, el agente se inventa los valores por 100 g y lo dice («no lo tengo registrado»): 19 respuestas así y 22 alimentos sin fuente. Huecos del catálogo base: pimiento verde, acelgas, guisantes, calamar, solomillo de cerdo, pollo cocido, pescadilla, caldo, ketchup.</p>
+  <svg viewBox="0 0 860 130" width="100%" role="img" aria-label="Flujo: catálogo, Open Food Facts, búsqueda web con 3 fuentes, media calculada por código, alta en catálogo">
+    <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor" style="color:var(--muted)"/></marker></defs>
+    <g style="font-size:13px">
+      <rect x="4" y="30" width="150" height="62" rx="12" fill="var(--surface)" stroke="var(--line)"/>
+      <text x="79" y="56" text-anchor="middle" fill="var(--ink)" font-weight="600">1 · Catálogo</text><text x="79" y="76" text-anchor="middle" fill="var(--muted)">search_food</text>
+      <rect x="180" y="30" width="150" height="62" rx="12" fill="var(--surface)" stroke="var(--line)"/>
+      <text x="255" y="56" text-anchor="middle" fill="var(--ink)" font-weight="600">2 · Envasados</text><text x="255" y="76" text-anchor="middle" fill="var(--muted)">Open Food Facts</text>
+      <rect x="356" y="30" width="170" height="62" rx="12" fill="var(--info-bg)" stroke="var(--info)"/>
+      <text x="441" y="56" text-anchor="middle" fill="var(--ink)" font-weight="600">3 · Web: 3 fuentes</text><text x="441" y="76" text-anchor="middle" fill="var(--muted)">subagente food-research</text>
+      <rect x="552" y="30" width="140" height="62" rx="12" fill="var(--ok-bg)" stroke="var(--ok)"/>
+      <text x="622" y="56" text-anchor="middle" fill="var(--ink)" font-weight="600">4 · Media</text><text x="622" y="76" text-anchor="middle" fill="var(--muted)">la calcula el código</text>
+      <rect x="718" y="30" width="138" height="62" rx="12" fill="var(--surface)" stroke="var(--line)"/>
+      <text x="787" y="56" text-anchor="middle" fill="var(--ink)" font-weight="600">5 · Catálogo</text><text x="787" y="76" text-anchor="middle" fill="var(--muted)">con sus 3 enlaces</text>
+      <g stroke="var(--muted)" stroke-width="1.5" fill="none"><path d="M154 61 H176" marker-end="url(#a)"/><path d="M330 61 H352" marker-end="url(#a)"/><path d="M526 61 H548" marker-end="url(#a)"/><path d="M692 61 H714" marker-end="url(#a)"/></g>
+      <text x="166" y="22" text-anchor="middle" fill="var(--muted)" font-size="11.5">no está</text><text x="342" y="22" text-anchor="middle" fill="var(--muted)" font-size="11.5">no está</text>
+      <text x="430" y="118" text-anchor="middle" fill="var(--muted)" font-size="11.5">Si algo falla en 3-4, se registra igual con estimación y se marca para revisar: nunca «no lo tengo».</text>
+    </g>
+  </svg>
+  <div class="fix"><b>Cómo se monta</b>
+    <ul>
+      <li><b>Subagente nuevo <code>food-research</code></b> con la herramienta <code>WebSearch</code> del SDK (y <code>WebFetch</code> para leer la tabla). Es el único agente con red; el resto sigue sin ella.</li>
+      <li><b>Skill <code>investigar-alimento</code>:</b> primero catálogo y envasados; si no está, 3 fuentes <i>distintas</i> (tablas oficiales tipo BEDCA/USDA, webs nutricionales, etiqueta del fabricante), mismo estado del alimento (crudo/cocido) y valores por 100 g.</li>
+      <li><b>Herramienta <code>save_researched_food</code>:</b> recibe las 3 fuentes con su enlace; <b>la media la calcula <code>services/</code></b> (regla 2 del proyecto). Descarta una fuente que se aleje más de un 40 % de las otras dos o cuyas kcal no cuadren con 4P+4C+9G, y avisa.</li>
+      <li><b>Nuevo origen <code>RESEARCHED</code></b> (migración) con las fuentes guardadas; en la tarjeta, un distintivo «🌐 media de 3 fuentes» que enseña los enlaces.</li>
+      <li><b>Va al catálogo común</b> (decidido): una vez investigado lo aprovechan los 3 usuarios y la próxima vez no se busca; tú, como admin, puedes corregirlo. Coste aprox.: 0,01 $ por alimento nuevo y 5-10 s más ese turno.</li>
+      <li>Se arregla de paso: Open Food Facts guarda en el catálogo todo lo que encuentra (26 importados, 5 usados) y uno trae datos imposibles («Wafers 0 %»: 118 kcal con macros de 498). Solo se guarda lo usado y se rechaza lo incoherente.</li>
+      <li>Una pasada única para rellenar los huecos del catálogo base listados arriba, y re-investigar los 22 ESTIMATED actuales (recalcula sus comidas).</li>
+    </ul>
+  </div>
+
+  <!-- 5 -->
+  <h2 id="f5"><span class="n">05</span>Razonamiento adaptable con límite <span class="tag t-info">medio</span></h2>
+  <p><b>Hoy:</b> orquestador en Haiku 5.5 con razonamiento <code>low</code> fijo y tope de 30 vueltas; Food Vision en <code>medium</code>; coach y aprendizaje heredan <code>low</code>. En la práctica: mediana de 4 llamadas al modelo por turno (máximo 13), ninguna ejecución cerca del tope. Turno de texto 7 s, con foto 20 s (p90 34 s).</p>
+  <div class="scroll"><table>
+    <tr><th>Tipo de turno (lo decide el código)</th><th>Razonamiento</th><th>Tope de vueltas</th><th>Tope de gasto</th></tr>
+    <tr><td>Charla, pregunta corta, «1 plátano»</td><td><code>low</code></td><td>12</td><td rowspan="4">0,15 $ por turno (<code>maxBudgetUsd</code>); al tocarlo, cierra con lo que tenga</td></tr>
+    <tr><td>Foto, foto + texto, plato complejo</td><td><code>medium</code> (Food Vision también)</td><td>20</td></tr>
+    <tr><td>Corrección, varias comidas en un mensaje, investigar alimento</td><td><code>medium</code></td><td>20</td></tr>
+    <tr><td>Coach (balances, qué como)</td><td><code>medium</code></td><td>16</td></tr>
+  </table></div>
+  <p>Razonamiento <i>adaptativo</i> del SDK (<code>thinking: adaptive</code>): el modelo piensa más solo cuando lo necesita, y el nivel fija hasta dónde. Se valida con el eval de fotos antes de dejarlo (regla del proyecto). En Monitor se verá qué nivel usó cada turno.</p>
+
+  <!-- 6 -->
+  <h2 id="f6"><span class="n">06</span>Gráficas: áreas apiladas, proporcionales y con escalón suave <span class="tag t-warn">alto</span></h2>
+  <p><b>Los números están bien</b>: comprobados contra la base de datos al decimal. Se mantiene el formato de ahora (áreas que se acumulan en escalón); lo que cambia es que cada gráfica sea <b>fiel a su propia escala</b> y que el escalón se lea.</p>
+  <div class="cause"><b>Gráfica de gramos: hoy no apila, superpone.</b> Las tres áreas salen todas desde 0, transparentes, y la de grasa se pinta la última, encima y más saturada. Por eso ves «más grasa» aunque tengas el doble de proteína. Ese es el fallo que describías.</div>
+  <div class="cause"><b>Gráfica de calorías: apila bien, pero en kcal.</b> 1 g de grasa son 9 kcal y 1 g de proteína 4, así que el 25-11 (124 g P, 58 g G) la banda de grasa (522 kcal) es algo más alta que la de proteína (494 kcal). En kcal eso es correcto; solo hay que rotularlo para que no se confunda con los gramos.</div>
+  <div class="cause"><b>Escalón seco y sin valor:</b> cada comida es un salto vertical y no se ve dónde empieza ni cuánto vale.</div>
+  <svg viewBox="0 0 900 210" width="100%" role="img" aria-label="Propuesta: áreas apiladas con escalón redondeado, en kcal y en gramos, con punto y valor en la última comida">
+    <g style="font-size:12px">
+      <text x="10" y="18" fill="var(--muted)" font-weight="600">PROPUESTA · kcal apiladas (altura = kcal)</text>
+      <path d="M10 190 H78 Q90 190.0 90 169.0 Q90 148.0 102 148.0 H178 Q190 148.0 190 123.7 Q190 99.4 202 99.4 H288 Q300 99.4 300 69.7 Q300 40.0 312 40.0 H390 V190 Z" fill="var(--warn)" opacity="1"/>
+      <path d="M10 190 H78 Q90 190.0 90 169.0 Q90 148.0 102 148.0 H178 Q190 148.0 190 123.7 Q190 99.4 202 99.4 H288 Q300 99.4 300 69.7 Q300 40.0 312 40.0 H390" fill="none" stroke="var(--surface)" stroke-width="1.2"/>
+      <path d="M10 190 H78 Q90 190.0 90 175.8 Q90 161.7 102 161.7 H178 Q190 161.7 190 146.5 Q190 131.3 202 131.3 H288 Q300 131.3 300 112.1 Q300 92.8 312 92.8 H390 V190 Z" fill="var(--ok)" opacity="1"/>
+      <path d="M10 190 H78 Q90 190.0 90 175.8 Q90 161.7 102 161.7 H178 Q190 161.7 190 146.5 Q190 131.3 202 131.3 H288 Q300 131.3 300 112.1 Q300 92.8 312 92.8 H390" fill="none" stroke="var(--surface)" stroke-width="1.2"/>
+      <path d="M10 190 H78 Q90 190.0 90 183.9 Q90 177.9 102 177.9 H178 Q190 177.9 190 169.8 Q190 161.7 202 161.7 H288 Q300 161.7 300 150.8 Q300 140.0 312 140.0 H390 V190 Z" fill="var(--info)" opacity="1"/>
+      <path d="M10 190 H78 Q90 190.0 90 183.9 Q90 177.9 102 177.9 H178 Q190 177.9 190 169.8 Q190 161.7 202 161.7 H288 Q300 161.7 300 150.8 Q300 140.0 312 140.0 H390" fill="none" stroke="var(--surface)" stroke-width="1.2"/>
+      <circle cx="300" cy="40.0" r="5" fill="var(--surface)" stroke="var(--ink)" stroke-width="2"><animate attributeName="r" values="5;8;5" dur="1.6s" repeatCount="indefinite"/></circle>
+      <text x="292" y="28.0" text-anchor="end" fill="var(--ink)" font-weight="600">1.482 kcal</text>
+      <text x="396" y="169.0" fill="var(--ink2)" font-size="11.5">P 494</text>
+      <text x="396" y="120.4" fill="var(--ink2)" font-size="11.5">H 466</text>
+      <text x="396" y="70.4" fill="var(--ink2)" font-size="11.5">G 522</text>
+      <text x="450" y="18" fill="var(--muted)" font-weight="600">PROPUESTA · gramos apilados (altura = g)</text>
+      <path d="M450 190 H518 Q530 190.0 530 168.6 Q530 147.3 542 147.3 H618 Q630 147.3 630 123.4 Q630 99.5 642 99.5 H728 Q740 99.5 740 69.8 Q740 40.0 752 40.0 H830 V190 Z" fill="var(--warn)" opacity="1"/>
+      <path d="M450 190 H518 Q530 190.0 530 168.6 Q530 147.3 542 147.3 H618 Q630 147.3 630 123.4 Q630 99.5 642 99.5 H728 Q740 99.5 740 69.8 Q740 40.0 752 40.0 H830" fill="none" stroke="var(--surface)" stroke-width="1.2"/>
+      <path d="M450 190 H518 Q530 190.0 530 172.4 Q530 154.8 542 154.8 H618 Q630 154.8 630 136.0 Q630 117.1 642 117.1 H728 Q740 117.1 740 93.2 Q740 69.3 752 69.3 H830 V190 Z" fill="var(--ok)" opacity="1"/>
+      <path d="M450 190 H518 Q530 190.0 530 172.4 Q530 154.8 542 154.8 H618 Q630 154.8 630 136.0 Q630 117.1 642 117.1 H728 Q740 117.1 740 93.2 Q740 69.3 752 69.3 H830" fill="none" stroke="var(--surface)" stroke-width="1.2"/>
+      <path d="M450 190 H518 Q530 190.0 530 182.5 Q530 174.9 542 174.9 H618 Q630 174.9 630 164.9 Q630 154.8 642 154.8 H728 Q740 154.8 740 141.3 Q740 127.9 752 127.9 H830 V190 Z" fill="var(--info)" opacity="1"/>
+      <path d="M450 190 H518 Q530 190.0 530 182.5 Q530 174.9 542 174.9 H618 Q630 174.9 630 164.9 Q630 154.8 642 154.8 H728 Q740 154.8 740 141.3 Q740 127.9 752 127.9 H830" fill="none" stroke="var(--surface)" stroke-width="1.2"/>
+      <circle cx="740" cy="40.0" r="5" fill="var(--surface)" stroke="var(--ink)" stroke-width="2"><animate attributeName="r" values="5;8;5" dur="1.6s" repeatCount="indefinite"/></circle>
+      <text x="732" y="28.0" text-anchor="end" fill="var(--ink)" font-weight="600">298 g</text>
+      <text x="836" y="162.9" fill="var(--ink2)" font-size="11.5">P 124 g</text>
+      <text x="836" y="102.6" fill="var(--ink2)" font-size="11.5">H 117 g</text>
+      <text x="836" y="58.6" fill="var(--ink2)" font-size="11.5">G 58 g</text>
+    </g>
+  </svg>
+  <p class="meta">Azul proteína · verde hidratos · naranja grasa. Mismo día en las dos: en gramos la proteína es la banda más alta; en kcal la grasa crece porque vale 9 kcal/g.</p>
+  <div class="fix"><b>Propuesta (misma pantalla, mismas tarjetas, mismo tipo de gráfica)</b>
+    <ul>
+      <li><b>Áreas apiladas en las dos</b>, como ahora: cada banda se suma encima de la anterior. La de gramos pasa de «superpuesta» a apilada de verdad.</li>
+      <li><b>Altura siempre proporcional a su escala:</b> en la de gramos, el grosor de cada banda = gramos de ese macro; en la de calorías, = kcal de ese macro. Sin transparencias que se mezclen: colores sólidos con una fina línea separadora.</li>
+      <li><b>Escalón suave:</b> el salto de cada comida conserva su forma de escalón pero con las esquinas redondeadas (un pequeño radio), así se ve dónde empieza el nuevo escalón sin que parezca que se comió poco a poco.</li>
+      <li><b>Al registrar algo:</b> el escalón nuevo crece con una animación corta y queda marcado con un punto y su valor («1.482 kcal», «+52 g»), para ver al momento dónde encaja.</li>
+      <li><b>Etiqueta final de cada banda</b> a la derecha (P 124 g · H 117 g · G 58 g) y título claro: «Calorías acumuladas (kcal)» / «Macros acumulados (g)». Al tocar un escalón: lo que sumó esa comida en g y en kcal.</li>
+      <li><b>Barrita de colores de cada tarjeta de comida</b> (la que hay debajo de «P 37 g · G 19 g»): hoy reparte por kcal debajo de un texto en gramos, la misma confusión en pequeño. Pasa a <b>gramos</b>, coherente con el texto que tiene al lado.</li>
+      <li><b>Últimos 7 días:</b> se quedan las barras; la línea del objetivo no vuelve a desaparecer cuando quedas lejos y el toque enseña P/H/G.</li>
+      <li>Fin del día con el «día nutricional» (hasta las 7:00, ver bloque 7) y en la zona horaria del usuario, no la del navegador.</li>
+      <li><b>Librería:</b> se sigue con Recharts 3 (ya instalada). El escalón redondeado se hace con una curva propia de pocas líneas; no hace falta three.js ni otra librería.</li>
+    </ul>
+  </div>
+
+  <!-- 7 -->
+  <h2 id="f7"><span class="n">07</span>Otros fallos encontrados en producción</h2>
+  <div class="scroll"><table>
+    <tr><th>Fallo</th><th>Evidencia</th><th>Arreglo</th></tr>
+    <tr><td>Lo de madrugada cuenta para el día siguiente</td><td>Comidas a las 00:13-01:22 en el día nuevo. Pediste en el chat que lo de madrugada fuera del día anterior y el agente dijo que no podía.</td><td>«Día nutricional» que acaba a las <b>7:00</b> (decidido): lo de antes de las 7 cuenta para el día anterior, en resúmenes, gráficas y lo que lee el agente.</td></tr>
+    <tr><td>Hora real de la comida</td><td>Desayuno de Usuario C guardado a las 13:58, «café por la tarde» a las 20:09.</td><td>Si dice «desayuno», «esta mañana», «a media tarde», se fija una hora coherente, no la del mensaje.</td></tr>
+    <tr><td>Comidas duplicadas</td><td>«Sopa con pasta» igual a las 14:58 y 16:52; dos fotos en 13 s → dos comidas.</td><td><code>log_meal</code> avisa si hay una casi idéntica en las últimas 3 h; el agente pregunta antes de duplicar.</td></tr>
+    <tr><td>Tipo de comida «OTHER»</td><td>Salteado de las 09:12 llamado «cena», calamares de las 15:37.</td><td>El código asigna el tipo por hora si el agente no lo da.</td></tr>
+    <tr><td>Haiku copia mal los ids</td><td>Un id con una letra de menos; reintentó bien.</td><td>Las herramientas aceptan también un alias corto (#1, #2…) que da <code>get_day</code>.</td></tr>
+    <tr><td>Jueces caros</td><td>Cuestan 3× los agentes: 100 % de turnos juzgados + meta-juez al 50 %. El meta-juez rompe su formato 7 de 140 veces.</td><td>Revisar el 30 % de los mensajes al azar, y siempre los que llevan foto o han tenido algún fallo (decidido); arreglar el formato del meta-juez.</td></tr>
+    <tr><td>Log sin rotar</td><td><code>app.log</code> crece sin límite.</td><td>Rotación diaria, 14 días.</td></tr>
+    <tr><td>Fugas de memoria en el chat</td><td>Las miniaturas de fotos no se liberan nunca.</td><td>Liberarlas al quitar/enviar; comprimir fotos de una en una.</td></tr>
+  </table></div>
+
+  <!-- 8 -->
+  <h2 id="f8"><span class="n">08</span>Sugerencias de interfaz (sin tocar la estructura)</h2>
+  <ul>
+    <li><b>Micro de «tocar para fijar»:</b> mantener pulsado sigue igual; deslizar hacia arriba lo deja grabando sin dedo (como WhatsApp). Menos cortes en Samsung.</li>
+    <li><b>Estado de la foto en la bandeja:</b> «Preparando…» → ✓, y la foto se queda pegada al texto que escribes debajo como un solo bloque.</li>
+    <li><b>«Respuesta lista»:</b> si cambias de app mientras piensa, al volver aparece la respuesta con un pequeño aviso en vez de un error.</li>
+    <li><b>Ingrediente dudoso resaltado</b> en la tarjeta de comida (el que el agente ya nombra), con un toque para corregir gramos.</li>
+    <li><b>Origen del dato</b> en cada ingrediente: catálogo · envasado · 🌐 3 fuentes · estimado; toque = ver fuentes.</li>
+    <li><b>Gráficas:</b> número grande «1.478 / 2.200 kcal» encima de la curva y vibración leve al tocar un punto.</li>
+  </ul>
+
+  <!-- decisiones -->
+  <h2 id="dec"><span class="n">✓</span>Decisiones</h2>
+  <div class="panel">
+    <p><b>1 · Alimentos de la web → catálogo común.</b> Decidido.</p>
+    <p><b>2 · Día nutricional hasta las 7:00.</b> Decidido.</p>
+    <p><b>3 · La foto se analiza siempre.</b> Decidido. «Por código» quería decir esto: hoy es el agente quien elige si mira la foto, y a veces no lo hace; con el cambio, el propio programa manda siempre la foto al analizador, sin que el agente pueda saltárselo. Foto y texto del mismo mensaje se tratan como un conjunto: la foto manda y el texto la matiza.</p>
+    <p><b>4 · Barrita de colores de la tarjeta de comida.</b> Debajo de cada comida del chat hay una barrita P/H/G; hoy reparte por kcal mientras el texto de al lado va en gramos. Siguiendo tu criterio de «proporcional a su escala», la paso a gramos. No hace falta que decidas nada más.</p>
+    <p><b>5 · Jueces.</b> Decidido. Son agentes que, después de cada respuesta, la puntúan para detectar fallos (lo que ves en Monitor → Evaluaciones). Hoy revisan el 100 % de los mensajes y cuestan 3 veces más que la propia app. Pasan a revisar el 30 % al azar, y siempre los mensajes con foto o con algún fallo.</p>
+  </div>
+
+  <!-- orden -->
+  <h2 id="orden"><span class="n">→</span>Orden de trabajo</h2>
+  <div class="scroll"><table>
+    <tr><th>#</th><th>Bloque</th><th>Qué toca</th><th>Se valida con</th></tr>
+    <tr><td>1</td><td>Foto + texto (navegador y agente)</td><td><code>ChatView</code>, <code>api.ts</code>, <code>chatTurn.ts</code>, <code>orchestrator.md</code></td><td>tests de envío + eval de fotos + prueba en tu móvil</td></tr>
+    <tr><td>2</td><td>Caja de 3 renglones, micro, red</td><td><code>ChatView</code>, <code>MicButton</code>, <code>sse.ts</code>, <code>MealCard</code></td><td>prueba en Samsung: dictar con foto, cambiar de app a mitad</td></tr>
+    <tr><td>3</td><td>Alimentos por web</td><td>subagente + skill + herramienta + migración</td><td>test de la media y del descarte; 5 alimentos reales</td></tr>
+    <tr><td>4</td><td>Razonamiento adaptable</td><td><code>chatTurn.ts</code>, <code>runAgent.ts</code>, agentes</td><td>eval de fotos: mismo error de gramos o mejor, coste y tiempo</td></tr>
+    <tr><td>5</td><td>Gráficas</td><td><code>DashboardView</code>, <code>MealCard</code></td><td>capturas comparadas con los totales del 24 y 25-11</td></tr>
+    <tr><td>6</td><td>Otros fallos + interfaz</td><td>servicios, herramientas, jueces, logs</td><td>tests + <code>npm run typecheck</code></td></tr>
+  </table></div>
+  <p>Cada bloque lleva sus tests, una línea en <code>docs/DECISIONES.md</code> y su tarea en <code>tareas/</code>. Al final: copia de la base de datos, <code>npm run deploy</code> (te pregunto antes) y una revisión de logs a las 24 h.</p>
+</div>
+</body>
+</html>

@@ -27,6 +27,7 @@ export const MEAL_TYPES = ['BREAKFAST', 'LUNCH', 'SNACK', 'DINNER', 'OTHER'] as 
 
 export const LogMealInputSchema = z.object({
   name: z.string().min(1).max(120),
+  /** Sin tipo (u OTHER), lo pone el servidor según la hora. */
   type: z.enum(MEAL_TYPES).default('OTHER'),
   source: z.enum(['PHOTO', 'TEXT', 'MANUAL']).default('TEXT'),
   /** ISO 8601. Si falta, ahora. */

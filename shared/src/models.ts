@@ -78,7 +78,7 @@ export const DEFAULT_MODEL_CONFIG: ModelConfig = {
   judges: {
     enabled: true,
     models: { orchestrator: 'claude-sonnet-5-5', 'food-vision': 'claude-opus-5-5', 'nutrition-coach': 'claude-sonnet-5-5', 'learning-memory': 'claude-sonnet-5-5' },
-    sampleRate: 1,
+    sampleRate: 0.3,
     metaModel: 'claude-fable-5-2',
     metaSampleRate: 0.5,
   },

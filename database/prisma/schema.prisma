@@ -131,6 +131,7 @@ enum FoodSource {
   OPEN_FOOD_FACTS  // producto envasado importado de la API pública
   ESTIMATED        // valores propuestos por Claude, pendientes de revisar
   USER             // valores dados o corregidos por el usuario: mandan sobre cualquier otro
+  RESEARCHED       // media de varias fuentes web (food-research); `sources` guarda los enlaces
 }
 
 /// Valores por 100 g. normalizedName evita duplicados ("Arroz Blanco" = "arroz blanco").
@@ -145,6 +146,8 @@ model FoodCatalog {
   protein100     Float
   carbs100       Float
   fat100         Float
+  /// Solo RESEARCHED: [{ title, url, per100 }] de cada fuente usada en la media.
+  sources        Json?
   createdAt      DateTime   @default(now())
 
   items MealItem[]

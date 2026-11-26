@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import useSWR, { mutate } from 'swr';
 import type { ChatStreamEvent } from '@nutrition/shared';
+import { parseSseBlock } from './chatLogic';
 import { clog } from './clientLog';
 
 /** Sesión caducada o cerrada en otro sitio: a la pantalla de entrada, recordando dónde estabas. */
@@ -123,8 +124,12 @@ export async function streamChat(text: string, photos: Blob[], onEvent: (e: Chat
     const chunks = buffer.split('\n\n');
     buffer = chunks.pop() ?? '';
     for (const c of chunks) {
-      if (!c.startsWith('data: ')) continue;
-      const ev = JSON.parse(c.slice(6)) as ChatStreamEvent;
+      // Un trozo mal formado (corte a mitad, proxy) no rompe el bucle: se salta y la recuperación hace el resto.
+      const ev = parseSseBlock(c);
+      if (!ev) {
+        if (c.startsWith('data: ')) clog('warn', 'chat: trozo SSE mal formado, se ignora', { bytes: c.length }, clientId);
+        continue;
+      }
       if (ev.type === 'done' || ev.type === 'error') gotDone = true;
       onEvent(ev);
     }

@@ -3,6 +3,7 @@
 export * as nutrition from './nutrition';
 export * as catalog from './catalog';
 export * as foods from './foods';
+export * as research from './research';
 export * as meals from './meals';
 export * as summaries from './summaries';
 export * as users from './users';

@@ -10,7 +10,7 @@ for (const line of readFileSync(new URL('./.env', import.meta.url), 'utf8').spli
 
 export default defineConfig({
   test: {
-    include: ['{services,harness,apps/api}/tests/**/*.test.ts'],
+    include: ['{services,harness,apps/api,apps/web}/tests/**/*.test.ts'],
     env: { ...env, AGENT_MODE: 'mock', LANGFUSE_PUBLIC_KEY: '', LANGFUSE_SECRET_KEY: '' },
     fileParallelism: false,
     testTimeout: 20000,

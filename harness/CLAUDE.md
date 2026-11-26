@@ -21,7 +21,9 @@ de desarrollo e instrucciones personales. Comprobar qué carga cada agente: `npm
 
 - `CLAUDE.md` — principios comunes a todos los agentes.
 - `.claude/agents/<nombre>.md` — un agente por fichero: `orchestrator` (habla con el usuario y registra),
-  `food-vision` (mira fotos), `nutrition-coach` (analiza y propone), `learning-memory` (propone reglas).
+  `food-vision` (mira fotos), `food-research` (investiga en la web lo que falta en el catálogo), `nutrition-coach`
+  (analiza y propone), `learning-memory` (propone reglas). `food-research` no tiene modelo propio en la pestaña Modelos:
+  hereda el del orquestador.
   El frontmatter fija herramientas, skills y el razonamiento (`effort: low|medium|high`; sin él, el subagente hereda
   el `low` del orquestador). **El modelo no está aquí**: lo inyecta `agentDefs.ts` desde la
   configuración guardada en la base de datos (pestaña Modelos).
@@ -56,8 +58,11 @@ de desarrollo e instrucciones personales. Comprobar qué carga cada agente: `npm
   del administrador (`ctx.isAdmin`). Una regla FOOD aceptada por otro usuario se queda como PERSONAL.
 - Una herramienta nueva: lógica en `services/`, envoltorio en `nutritionServer.ts`, nombre añadido al
   frontmatter del agente que la usa, y etiqueta en `TOOL_STATUS` (`runAgent.ts`).
-- Los agentes no tienen `Bash`, `Write` ni red. Solo `Read` (limitado por un hook a las fotos exactas del turno),
-  `Skill`, `Agent` y las herramientas MCP propias.
+- Los agentes no tienen `Bash` ni `Write`. Solo `Read` (limitado por un hook a las fotos exactas del turno y las de los
+  últimos 10 min), `Skill`, `Agent` y las herramientas MCP propias. **Red: solo `food-research`** (`WebSearch`/`WebFetch`,
+  por su frontmatter), para investigar alimentos que faltan; la media de sus fuentes la calcula `services/research.ts`.
+- Con fotos, `chatTurn` lanza `food-vision` ANTES del orquestador (no lo decide el modelo). Razonamiento y vueltas del
+  orquestador según `planTurn` (texto sencillo `low`; foto, corrección, coach o varias comidas `medium`).
 - El backend no guarda estado de conversación: el historial viaja en el prompt desde PostgreSQL.
 - La memoria automática del SDK está desactivada: el conocimiento vive en la base de datos y en `rules/`.
 - Solo las skills de `workspace/.claude/skills` (`skills: [...]` + `CLAUDE_CODE_DISABLE_BUNDLED_SKILLS`), y `title` fijo

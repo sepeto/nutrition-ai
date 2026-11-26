@@ -51,6 +51,10 @@ export interface RunOptions {
   maxTurns?: number;
   /** Esfuerzo de razonamiento del hilo principal. Bajo para enrutar; el del modelo por defecto si se omite. */
   effort?: 'low' | 'medium' | 'high';
+  /** Razonamiento adaptativo: el modelo decide cuánto pensar en cada llamada, con el `effort` como techo. */
+  adaptiveThinking?: boolean;
+  /** Tope de gasto de la ejecución entera (subagentes incluidos). Red de seguridad, no un objetivo. */
+  maxBudgetUsd?: number;
   trace: TraceNode;
   onStatus?: (agent: string, text: string) => void;
 }
@@ -67,6 +71,9 @@ export interface RunResult {
 
 const TOOL_STATUS: Record<string, string> = {
   Read: 'mirando la foto',
+  WebSearch: 'buscando el alimento en internet',
+  WebFetch: 'leyendo una tabla nutricional',
+  save_researched_food: 'guardando el alimento investigado',
   Skill: 'consultando un procedimiento',
   search_food: 'buscando en el catálogo',
   save_food: 'actualizando el catálogo',
@@ -173,6 +180,8 @@ export function buildOptions(o: RunOptions): Options {
     // reales (los mensajes completos traen los del arranque, casi siempre 1-5).
     includePartialMessages: true,
     ...(o.effort ? { effort: o.effort } : {}),
+    ...(o.adaptiveThinking ? { thinking: { type: 'adaptive' as const, display: 'omitted' as const } } : {}),
+    ...(o.maxBudgetUsd ? { maxBudgetUsd: o.maxBudgetUsd } : {}),
     additionalDirectories: o.readableDirs ?? [],
     hooks: { PreToolUse: [{ matcher: 'Read', hooks: [readGuard(o.readableDirs ?? [], o.readableFiles)] }] },
     ...(o.outputSchema ? { outputFormat: { type: 'json_schema' as const, schema: o.outputSchema } } : {}),
@@ -347,6 +356,10 @@ export async function runAgent(o: RunOptions): Promise<RunResult> {
           structured = msg.structured_output;
         } else {
           error = `El agente terminó con ${msg.subtype}`;
+          // Al tocar el tope de vueltas o de gasto, se aprovecha lo último que escribió si es una respuesta.
+          if ((msg.subtype === 'error_max_turns' || msg.subtype === 'error_max_budget_usd') && text.trim()) {
+            hlog.warn({ agent: o.label, subtype: msg.subtype }, 'agente cortado por su límite; se usa su último texto');
+          }
         }
       }
     }

@@ -3,7 +3,7 @@
 // Los agentes nunca tocan la base de datos; solo ven estas funciones (mcp__nutrition__<nombre>).
 import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
-import { catalog, foods, learning, meals, portions, profile, summaries, time, users } from '@nutrition/services';
+import { catalog, foods, learning, meals, portions, profile, research, summaries, time, users } from '@nutrition/services';
 import { hlog } from '../log';
 import type { Artifact, MealDTO, MealItemInput } from '@nutrition/shared';
 
@@ -38,7 +38,7 @@ const toItem = (i: { food_id?: string; name?: string; grams: number; confidence?
   foodId: i.food_id, name: i.name, grams: i.grams, confidence: i.confidence, estimatedPer100: i.estimated_per_100,
 });
 
-const hhmm = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+const hhmm = time.clock; // minutos de día nutricional → hora de reloj (1530 → 01:30)
 const compactMeal = (m: MealDTO) => ({
   meal_id: m.id, name: m.name, type: m.type, date: m.localDate, time: hhmm(m.localMinutes), totals: m.totals,
   items: m.items.map((i) => ({ item_id: i.id, food: i.food.name, source: i.food.source, grams: i.grams, kcal: i.kcal })),
@@ -58,6 +58,13 @@ export function createNutritionServer(ctx: ToolContext) {
     ctx.artifacts.push(a);
     ctx.onArtifact?.(a);
   };
+  // Ids mal copiados por el modelo (pasó en producción: una letra de menos) se reparan contra los del usuario.
+  // Ids de alimentos que el agente ha visto en este turno (search_food, save_researched_food): contra ellos se
+  // reparan los food_id mal copiados antes de registrar.
+  const seenFoods = new Set<string>();
+  const fixFood = <T extends { food_id?: string }>(i: T): T => (i.food_id ? { ...i, food_id: meals.closestId(i.food_id, [...seenFoods]) } : i);
+  let idResolver: Promise<Awaited<ReturnType<typeof meals.resolveIds>>> | undefined;
+  const ids = () => (idResolver ??= meals.resolveIds(ctx.userId));
   const mealChanged = async (m: MealDTO) => {
     emit({ type: 'meal', mealId: m.id });
     const day = await summaries.getDay(ctx.userId, m.localDate);
@@ -68,7 +75,10 @@ export function createNutritionServer(ctx: ToolContext) {
     // ── Catálogo ──
     tool('search_food', 'Busca alimentos en el catálogo. Devuelve id y valores por 100 g. Usa include_packaged para productos envasados de marca (Open Food Facts).',
       { query: z.string().describe('Nombre del alimento en español, con su estado: "arroz blanco cocido"'), include_packaged: z.boolean().optional() },
-      safe(async (a) => (await catalog.searchFoods(a.query, { includePackaged: a.include_packaged })).map((f) => ({ id: f.id, name: f.name, source: f.source, per100: f.per100 })))),
+      safe(async (a) => (await catalog.searchFoods(a.query, { includePackaged: a.include_packaged })).map((f) => {
+        seenFoods.add(f.id);
+        return { id: f.id, name: f.name, source: f.source, per100: f.per100 };
+      }))),
 
     tool('save_food', 'Da de alta un alimento en el catálogo o corrige uno existente, con los valores que da el USUARIO (etiqueta, báscula, dato propio). Con food_id corrige ese alimento; sin food_id lo crea. Corregir valores recalcula las comidas ya registradas con él. No lo uses para estimaciones tuyas: para eso basta log_meal.',
       { food_id: z.string().optional().describe('id del alimento a corregir (de search_food). Omítelo para crear uno nuevo.'), name: z.string().optional().describe('Nombre. Obligatorio al crear; al corregir, solo si hay que renombrar.'), brand: z.string().optional(), per_100: per100.optional().describe('Valores por 100 g. Obligatorio al crear.') },
@@ -88,20 +98,47 @@ export function createNutritionServer(ctx: ToolContext) {
     tool('list_added_foods', 'Alimentos del catálogo que no son del catálogo base (estimados, importados o del usuario), con cuántas veces se han usado. Útil para revisar el catálogo y encontrar duplicados.', {},
       safe(async () => (await foods.listAddedFoods()).map((f) => ({ id: f.id, name: f.name, source: f.source, per100: f.per100, times_used: f.timesUsed })))),
 
+    tool('save_researched_food',
+      'Da de alta en el catálogo común un alimento investigado en la web. Pasa las fuentes (mínimo 3, de webs distintas) con sus valores por 100 g TAL CUAL los da cada una: la media la calcula el sistema, que descarta las incoherentes o atípicas. Si no quedan bastantes válidas, te pide otra fuente.',
+      {
+        name: z.string().min(2).max(120).describe('Nombre genérico en español y con su estado: "Calamar a la plancha", "Acelgas cocidas".'),
+        sources: z.array(z.object({ title: z.string().describe('Nombre de la web o tabla'), url: z.string().url(), per100 })).min(2).max(6),
+      },
+      safe(async (a) => {
+        const r = await research.saveResearchedFood(a.name, a.sources);
+        if (r.ok) seenFoods.add(r.food.id);
+        else if (r.existing) seenFoods.add(r.existing.id);
+        hlog.info({ turnId: ctx.turnId, name: a.name, ok: r.ok, verdicts: r.verdicts }, 'alimento investigado en la web');
+        return r.ok
+          ? { food: { id: r.food.id, name: r.food.name, per100: r.food.per100 }, created: r.created, meals_recalculated: r.mealsRecalculated, sources: r.verdicts }
+          : { saved: false, reason: r.reason, ...(r.existing ? { existing: { id: r.existing.id, name: r.existing.name, per100: r.existing.per100 } } : {}), sources: r.verdicts };
+      })),
+
     // ── Registro y correcciones ──
     tool('log_meal', 'Registra una comida que el usuario HA COMIDO. Calcula y devuelve los totales y cómo queda el día. Nunca para propuestas o hipótesis.',
       {
         name: z.string().describe('Nombre corto del plato'),
-        type: z.enum(['BREAKFAST', 'LUNCH', 'SNACK', 'DINNER', 'OTHER']),
+        type: z.enum(['BREAKFAST', 'LUNCH', 'SNACK', 'DINNER', 'OTHER']).optional().describe('Omitir si el usuario no lo dice: se deduce de la hora.'),
         eaten_at: z.string().optional().describe('ISO 8601 con desfase. Omitir si es ahora.'),
         photo_path: z.string().optional().describe('Ruta de la foto del turno, si la comida viene de una foto.'),
         confidence: z.number().min(0).max(1).optional(),
         items: z.array(z.object(itemShape)).min(1),
+        allow_duplicate: z.boolean().optional().describe('true solo si el usuario confirma que es OTRA comida igual a una de las últimas 3 h.'),
       },
       safe(async (a) => {
+        if (!a.allow_duplicate) {
+          const same = await meals.findRecentSameName(ctx.userId, a.name);
+          if (same.length) {
+            hlog.info({ turnId: ctx.turnId, name: a.name, duplicateOf: same[0]!.id }, 'log_meal: posible comida repetida, se pregunta al usuario');
+            return {
+              not_logged: true, possible_duplicate_of: compactMeal(same[0]!),
+              action: 'Ya hay una comida igual registrada hace poco. Si el mensaje la describe a ella (p. ej. otra foto del mismo plato), no registres nada más. Si de verdad es otra, pregunta al usuario con suggest_replies ("Es otra", "Es la misma") y, si confirma, repite log_meal con allow_duplicate: true.',
+            };
+          }
+        }
         const photoKey = a.photo_path ? ctx.photos.get(a.photo_path) ?? [...ctx.photos.values()][0] : undefined;
         const meal = await meals.logMeal(ctx.userId, {
-          name: a.name, type: a.type, eatenAt: a.eaten_at, confidence: a.confidence, items: a.items.map(toItem),
+          name: a.name, type: a.type ?? 'OTHER', eatenAt: a.eaten_at, confidence: a.confidence, items: a.items.map((i) => toItem(fixFood(i))),
           source: photoKey ? 'PHOTO' : 'TEXT', photoPath: photoKey,
           clientRequestId: `${ctx.turnId}:${catalog.normalizeFoodName(a.name)}`, // mismo turno + mismo plato = misma comida
         });
@@ -116,23 +153,24 @@ export function createNutritionServer(ctx: ToolContext) {
         };
       })),
     tool('update_item_grams', 'Corrige los gramos de un ingrediente ya registrado.', { item_id: z.string(), grams: z.number() },
-      safe(async (a) => mealChanged(await meals.updateItemGrams(ctx.userId, a.item_id, a.grams, 'CHAT')))),
+      safe(async (a) => mealChanged(await meals.updateItemGrams(ctx.userId, (await ids()).item(a.item_id), a.grams, 'CHAT')))),
     tool('replace_item', 'Sustituye un ingrediente por otro alimento (era quinoa, no arroz).', { item_id: z.string(), ...itemShape },
-      safe(async (a) => mealChanged(await meals.replaceItemFood(ctx.userId, a.item_id, toItem(a), 'CHAT')))),
+      safe(async (a) => mealChanged(await meals.replaceItemFood(ctx.userId, (await ids()).item(a.item_id), toItem(fixFood(a)), 'CHAT')))),
     tool('add_item', 'Añade un ingrediente que faltaba a una comida registrada.', { meal_id: z.string(), ...itemShape },
-      safe(async (a) => mealChanged(await meals.addItem(ctx.userId, a.meal_id, toItem(a), 'CHAT')))),
+      safe(async (a) => mealChanged(await meals.addItem(ctx.userId, (await ids()).meal(a.meal_id), toItem(fixFood(a)), 'CHAT')))),
     tool('remove_item', 'Quita un ingrediente de una comida registrada.', { item_id: z.string() },
-      safe(async (a) => mealChanged(await meals.removeItem(ctx.userId, a.item_id, 'CHAT')))),
+      safe(async (a) => mealChanged(await meals.removeItem(ctx.userId, (await ids()).item(a.item_id), 'CHAT')))),
     tool('delete_meal', 'Elimina una comida registrada por error.', { meal_id: z.string() },
       safe(async (a) => {
-        await meals.deleteMeal(ctx.userId, a.meal_id, 'CHAT');
-        return { deleted: a.meal_id };
+        const id = (await ids()).meal(a.meal_id);
+        await meals.deleteMeal(ctx.userId, id, 'CHAT');
+        return { deleted: id };
       })),
 
     // ── Lectura ──
     tool('get_day', 'Comidas, totales, objetivo y lo que falta de un día. Sin fecha = hoy.', { date: z.string().optional().describe('AAAA-MM-DD') },
       safe(async (a) => {
-        const now = time.localParts(new Date(), ctx.timezone);
+        const now = time.nutritionDay(new Date(), ctx.timezone);
         const day = await summaries.getDay(ctx.userId, a.date ?? now.date);
         const left = (k: 'kcal' | 'proteinG' | 'carbsG' | 'fatG') => Math.round(day.goal[k] - day.totals[k]);
         return {

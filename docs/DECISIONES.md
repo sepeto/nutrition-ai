@@ -221,3 +221,28 @@ la baja (lo real era el 54 % de lo estimado).
 - **Administrador**: cambiar o fusionar alimentos del catálogo común y activar reglas FOOD es solo del admin. Una regla
   FOOD aceptada por otro usuario se queda como PERSONAL. `Read` solo abre las fotos exactas del turno (antes, la carpeta
   del mes, compartida por todos los usuarios).
+
+
+## 22. Revisión tras 3,5 días de uso real (26-11-2026)
+
+Plan completo y evidencias en `docs/plan-mejoras-2026-11-26.html` (192 mensajes, 40 comidas, 3 usuarios).
+- **La foto se analiza siempre, por código.** En 7 de 17 mensajes con foto + texto el orquestador no abrió la foto (registró
+  "ketchup y mayonesa" e ignoró el sándwich). Ahora, si hay fotos, `chatTurn` lanza primero `food-vision` con el texto del
+  mismo mensaje como especificación ("la foto manda, el texto matiza") y pasa su análisis al orquestador. El agente ya no
+  puede saltarse la foto. Las fotos de mensajes de hace ≤10 min también le llegan, por si el usuario se refiere a ellas.
+- **Alimentos que faltan → web, 3 fuentes, media por código.** Subagente `food-research` (el único con `WebSearch`/`WebFetch`;
+  la regla "los agentes no tienen red" pasa a "solo food-research") + herramienta `save_researched_food`. La media la hace
+  `services/research.ts`, que descarta fuentes incoherentes (kcal ≠ 4P+4C+9G), repetidas o atípicas; mínimo 2 válidas.
+  Origen nuevo `RESEARCHED` con sus enlaces; va al **catálogo común** (decisión del usuario). Lo mismo filtra Open Food Facts.
+- **Razonamiento adaptable con límite.** `planTurn` decide por código: texto sencillo `low` y 12 vueltas; foto, corrección,
+  coach o varias comidas `medium` y 16-20 vueltas. Razonamiento adaptativo del SDK y tope de 0,25 $ por ejecución.
+- **Día nutricional de 7:00 a 7:00** (decisión del usuario). Lo de madrugada cuenta para el día anterior y su minuto es
+  1440 + minuto (01:30 → 1530) para ordenar tras la cena. Migración: `npm run dia:migrar -- --aplicar`.
+- **Gráficas**: la de gramos superponía tres áreas translúcidas (la grasa, pintada la última, parecía la mayor). Ahora
+  ambas apilan de verdad, cada una proporcional a su escala (g o kcal), con escalón de esquinas redondeadas y el valor del
+  último escalón marcado. La barrita de la tarjeta de comida pasa a gramos.
+- **Jueces** por turno: el 30 % al azar y siempre los turnos con foto o con algún fallo (antes el 100 %, 3× el coste de
+  la app). El meta-juez acepta `agree`/`agrees`.
+- **Menores**: `log_meal` no duplica una comida del mismo nombre en 3 h sin confirmación; deduce el tipo por la hora;
+  ids mal copiados por el modelo se reparan si hay un único candidato a ≤2 letras; la tarjeta de una comida borrada ya
+  no se pide en bucle (125 veces con 404).

@@ -29,7 +29,9 @@
     "dev:web": "npm run dev -w @nutrition/web",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "eval": "npm run eval -w @nutrition/harness"
+    "eval": "npm run eval -w @nutrition/harness",
+    "dia:migrar": "tsx --env-file-if-exists=.env services/scripts/dia-nutricional.ts",
+    "catalogo:investigar": "tsx --env-file-if-exists=.env harness/scripts/investigar-catalogo.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

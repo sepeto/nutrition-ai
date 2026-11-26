@@ -22,7 +22,7 @@ function check(per100: Macros): void {
 }
 
 /** Recalcula los ingredientes registrados con este alimento y los resúmenes de los días afectados. */
-async function recalcItemsOf(tx: Tx, foodId: string, per100: Macros): Promise<number> {
+export async function recalcItemsOf(tx: Tx, foodId: string, per100: Macros): Promise<number> {
   const items = await tx.mealItem.findMany({ where: { foodId }, include: { meal: { select: { userId: true, localDate: true } } } });
   const days = new Map<string, { userId: string; localDate: string }>();
   for (const item of items) {

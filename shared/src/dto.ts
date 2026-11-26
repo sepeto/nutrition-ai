@@ -8,7 +8,16 @@ export interface Macros {
 }
 export const ZERO: Macros = { kcal: 0, proteinG: 0, carbsG: 0, fatG: 0 };
 
-export type FoodSource = 'CATALOG' | 'OPEN_FOOD_FACTS' | 'ESTIMATED' | 'USER';
+export type FoodSource = 'CATALOG' | 'OPEN_FOOD_FACTS' | 'ESTIMATED' | 'USER' | 'RESEARCHED';
+
+/** El día nutricional empieza a las 7:00: lo comido de madrugada cuenta para el día anterior. */
+export const DAY_START_MINUTES = 7 * 60;
+
+/** Una fuente web de la que salió un alimento investigado (RESEARCHED). */
+export interface FoodSourceRef {
+  title: string;
+  url: string;
+}
 export type MealType = 'BREAKFAST' | 'LUNCH' | 'SNACK' | 'DINNER' | 'OTHER';
 
 export interface FoodDTO {
@@ -17,6 +26,8 @@ export interface FoodDTO {
   brand: string | null;
   source: FoodSource;
   per100: Macros;
+  /** Solo en RESEARCHED: las fuentes web cuya media dio los valores. */
+  sources?: FoodSourceRef[];
 }
 
 export interface MealItemDTO extends Macros {
@@ -34,7 +45,8 @@ export interface MealDTO {
   source: 'PHOTO' | 'TEXT' | 'MANUAL';
   eatenAt: string;
   localDate: string;
-  /** Minutos desde medianoche en la zona del usuario. */
+  /** Minutos desde la medianoche de `localDate` en la zona del usuario. Lo comido de madrugada (antes de
+   *  DAY_START_MINUTES) pertenece al día anterior y vale 1440 + minutos (01:30 → 1530). Mostrar con `% 1440`. */
   localMinutes: number;
   photoUrl: string | null;
   confidence: number | null;

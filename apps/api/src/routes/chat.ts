@@ -21,21 +21,41 @@ export async function chatRoutes(app: FastifyInstance, opts: { storage: ImageSto
     const photos: TurnPhoto[] = [];
     const attachments: { path: string; mediaType: string }[] = [];
     let photoBytes = 0;
+    // Primero se leen y validan TODAS las fotos; solo si todas valen se guardan. Antes, con una buena y otra no
+    // admitida, la buena quedaba en el almacén huérfana (sin mensaje que la usara).
+    const received: { data: Buffer; mediaType: string }[] = [];
     for await (const part of req.parts()) {
       if (part.type === 'field' && part.fieldname === 'text') text = String(part.value).slice(0, 4000);
       if (part.type === 'file') {
-        if (!isSupportedImage(part.mimetype)) return reply.code(400).send({ error: `Formato no admitido: ${part.mimetype}. Usa JPEG, PNG o WebP.` });
+        if (!isSupportedImage(part.mimetype)) {
+          req.log.warn({ mediaType: part.mimetype, file: part.filename, validBefore: received.length }, 'foto rechazada: formato no admitido');
+          return reply.code(400).send({ error: `Formato no admitido: ${part.mimetype}. Usa JPEG, PNG o WebP.` });
+        }
         const data = await part.toBuffer();
         photoBytes += data.length;
-        const key = await storage.save(data, part.mimetype);
-        photos.push({ key, absPath: await storage.localPath(key) });
-        attachments.push({ path: key, mediaType: part.mimetype });
+        received.push({ data, mediaType: part.mimetype });
       }
+    }
+    for (const { data, mediaType } of received) {
+      const key = await storage.save(data, mediaType);
+      photos.push({ key, absPath: await storage.localPath(key) });
+      attachments.push({ path: key, mediaType });
     }
     if (!text.trim() && !photos.length) return reply.code(400).send({ error: 'Mensaje vacío' });
     req.log.info({ chars: text.length, photos: photos.length, photoKb: Math.round(photoBytes / 1024) }, 'mensaje recibido');
 
     const history = await chat.listMessages(user.id, 12);
+    // Fotos de mensajes del usuario de los últimos 10 min: el agente puede volver a abrirlas si se refiere a
+    // ellas ("la de antes era la mitad"). Antes solo veía "[adjuntó foto]" y no podía mirarlas.
+    const recentPhotos: (TurnPhoto & { minutesAgo: number })[] = [];
+    for (const m of history) {
+      const minutesAgo = Math.round((Date.now() - new Date(m.createdAt).getTime()) / 60_000);
+      if (m.role !== 'USER' || minutesAgo > 10) continue;
+      for (const url of m.photoUrls) {
+        const key = url.replace(/^\/api\/uploads\//, '');
+        try { recentPhotos.push({ key, absPath: await storage.localPath(key), minutesAgo }); } catch { /* foto ya no disponible */ }
+      }
+    }
     await chat.saveMessage(user.id, { role: 'USER', text, attachments });
 
     const sse = openSse(reply);
@@ -50,7 +70,7 @@ export async function chatRoutes(app: FastifyInstance, opts: { storage: ImageSto
     });
     try {
       const turn = await runChatTurn({
-        userId: user.id, text, photos, history,
+        userId: user.id, text, photos, history, recentPhotos,
         onStatus: (agent, status) => {
           lastEvent = `${agent}: ${status}`;
           send({ type: 'status', agent, text: status });

@@ -2,7 +2,7 @@
 // Tarjeta de comida. Es LA MISMA en el chat y en el dashboard: corregir en un sitio se ve en el otro.
 import { useState } from 'react';
 import useSWR from 'swr';
-import type { Macros, MealDTO, MealItemDTO } from '@nutrition/shared';
+import type { FoodDTO, Macros, MealDTO, MealItemDTO } from '@nutrition/shared';
 import { fetcher, send } from '@/lib/api';
 import { FOOD_SOURCE, MEAL_TYPE, dec, hhmm, int } from '@/lib/format';
 
@@ -19,16 +19,46 @@ export function MacroLine({ m, digits = 0, className = '' }: { m: Macros; digits
   );
 }
 
-/** Barrita con el reparto de las calorías del alimento entre los tres macros. */
-function KcalSplit({ m }: { m: Macros }) {
-  const parts = [{ c: 'prot', v: 4 * m.proteinG }, { c: 'carb', v: 4 * m.carbsG }, { c: 'fat', v: 9 * m.fatG }];
+/** Barrita con el reparto en GRAMOS entre los tres macros: la misma escala que el texto «P 37 g · G 19 g» de encima. */
+function GramsSplit({ m }: { m: Macros }) {
+  const parts = [{ c: 'prot', v: m.proteinG }, { c: 'carb', v: m.carbsG }, { c: 'fat', v: m.fatG }];
   const total = parts.reduce((s, p) => s + p.v, 0);
   if (!total) return null;
   return (
-    <div className="mt-1.5 flex h-1 max-w-[220px] gap-0.5" title="Reparto de sus calorías por macro">
+    <div className="mt-1.5 flex h-1 max-w-[220px] gap-0.5" title="Reparto de sus gramos por macro">
       {parts.filter((p) => p.v / total > 0.005).map((p) => <i key={p.c} className="min-w-0.5 rounded-sm" style={{ flex: p.v, background: `var(--${p.c})` }} />)}
     </div>
   );
+}
+
+/** De dónde salen los valores del alimento. Lo investigado en la web enseña sus fuentes; lo estimado se distingue. */
+function FoodOrigin({ food }: { food: FoodDTO }) {
+  const [open, setOpen] = useState(false);
+  const sources = food.sources ?? [];
+  if (food.source === 'RESEARCHED') {
+    return (
+      <div className="text-[11.5px] text-muted">
+        <button type="button" className="chip !py-0 !text-[11px]" onClick={() => setOpen(!open)} aria-expanded={open}
+          title="Valores por 100 g: media de varias fuentes web">
+          🌐 {sources.length || 3} fuentes {open ? '▲' : '▼'}
+        </button>
+        {open && (
+          <ul className="mt-1 flex flex-col gap-0.5 pl-1">
+            {sources.length === 0 && <li>Sin enlaces guardados.</li>}
+            {sources.map((src) => (
+              <li key={src.url} className="truncate">
+                <a href={src.url} target="_blank" rel="noopener noreferrer" className="text-ink2 underline underline-offset-2">{src.title || src.url}</a>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    );
+  }
+  if (food.source === 'ESTIMATED') {
+    return <div className="text-[11.5px] text-muted"><span className="chip !border !border-dashed !border-line !bg-transparent !py-0 !text-[11px] italic" title="Valores por 100 g estimados por Claude, sin fuente">estimado</span></div>;
+  }
+  return <div className="text-[11.5px] text-muted">{FOOD_SOURCE[food.source]}</div>;
 }
 
 function ItemRow({ item, editing, onGrams, onRemove }: { item: MealItemDTO; editing: boolean; onGrams: (g: number) => void; onRemove: () => void }) {
@@ -37,9 +67,9 @@ function ItemRow({ item, editing, onGrams, onRemove }: { item: MealItemDTO; edit
     <div className="flex items-center gap-2 border-b border-grid py-2 last:border-b-0">
       <div className="min-w-0 flex-1">
         <div>{item.food.name}</div>
-        <div className="text-[11.5px] text-muted">{FOOD_SOURCE[item.food.source]}</div>
+        <FoodOrigin food={item.food} />
         <MacroLine m={item} digits={1} className="mt-0.5 text-[12px] text-ink2" />
-        <KcalSplit m={item} />
+        <GramsSplit m={item} />
       </div>
       {editing && <button className={step} onClick={() => onGrams(Math.max(5, item.grams - 10))} aria-label="Menos">−</button>}
       <div className="whitespace-nowrap text-right tabular-nums">
@@ -98,10 +128,36 @@ export function MealCard({ meal, defaultOpen = false }: { meal: MealDTO; default
   );
 }
 
-/** Tarjeta a partir de un id (artefacto del chat). Si la comida se eliminó, lo dice. */
+/** Comidas que la API ya dijo que no existen (404): no se vuelven a pedir en esta sesión. */
+const GONE_KEY = 'mealcard.gone';
+const gone: Set<string> = (() => {
+  try { return new Set<string>(JSON.parse(sessionStorage.getItem(GONE_KEY) ?? '[]') as string[]); } catch { return new Set<string>(); }
+})();
+function markGone(id: string) {
+  gone.add(id);
+  try { sessionStorage.setItem(GONE_KEY, JSON.stringify([...gone].slice(-200))); } catch { /* sin almacenamiento: basta la memoria */ }
+}
+
+/** Como `fetcher`, pero un 404 no es un error: devuelve null (comida eliminada). */
+async function mealFetcher(url: string): Promise<MealDTO | null> {
+  const res = await fetch(url);
+  if (res.status === 404) return null;
+  if (res.ok) return (await res.json()) as MealDTO;
+  return fetcher(url) as Promise<MealDTO>; // 401 y demás: el camino común (redirige al login, mensaje de error)
+}
+
+const Gone = () => <div className="rounded-2xl border border-line bg-surface px-3 py-1.5 text-[12.5px] italic text-muted">Comida eliminada</div>;
+
+/** Tarjeta a partir de un id (artefacto del chat). Si la comida se eliminó, lo dice y no la vuelve a pedir. */
 export function MealCardById({ id }: { id: string }) {
-  const { data, error } = useSWR<MealDTO>(`/api/meals/${id}`, fetcher, { shouldRetryOnError: false });
-  if (error) return <div className="rounded-2xl border border-line bg-surface px-3 py-2 text-[13px] italic text-muted">Comida eliminada.</div>;
+  const [isGone, setGone] = useState(() => gone.has(id));
+  // Con clave null SWR no pide nada, ni siquiera cuando el canal de cambios revalida todo lo de /api/meals.
+  const { data, error } = useSWR<MealDTO | null>(isGone ? null : `/api/meals/${id}`, mealFetcher, {
+    shouldRetryOnError: false,
+    onSuccess: (d) => { if (d === null) { markGone(id); setGone(true); } },
+  });
+  if (isGone || data === null) return <Gone />;
+  if (error) return <div className="rounded-2xl border border-line bg-surface px-3 py-1.5 text-[12.5px] italic text-muted">No se pudo cargar la comida.</div>;
   if (!data) return <div className="h-[86px] animate-pulse rounded-2xl bg-surface2" />;
   return <MealCard meal={data} defaultOpen />;
 }

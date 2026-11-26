@@ -1,6 +1,7 @@
 // Catálogo de alimentos: búsqueda local, importación desde Open Food Facts y altas estimadas.
 import { prisma, type Tx, type FoodCatalog } from '@nutrition/database';
-import type { FoodDTO, Macros } from '@nutrition/shared';
+import type { FoodDTO, FoodSourceRef, Macros } from '@nutrition/shared';
+import { isCoherent } from './research';
 
 export const normalizeFoodName = (s: string) =>
   s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9% ]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -8,6 +9,7 @@ export const normalizeFoodName = (s: string) =>
 export const toFoodDTO = (f: FoodCatalog): FoodDTO => ({
   id: f.id, name: f.name, brand: f.brand, source: f.source,
   per100: { kcal: f.kcal100, proteinG: f.protein100, carbsG: f.carbs100, fatG: f.fat100 },
+  ...(Array.isArray(f.sources) ? { sources: (f.sources as unknown as FoodSourceRef[]).map((s) => ({ title: s.title, url: s.url })) } : {}),
 });
 
 /** Palabras vacías que no ayudan a encontrar un alimento. */
@@ -61,6 +63,8 @@ export async function searchOpenFoodFacts(query: string, limit = 3): Promise<Foo
     const name = (p.product_name_es || p.product_name || '').trim();
     const per100: Macros = { kcal: num('energy-kcal_100g'), proteinG: num('proteins_100g'), carbsG: num('carbohydrates_100g'), fatG: num('fat_100g') };
     if (!name || Object.values(per100).some((v) => !Number.isFinite(v))) continue;
+    // Datos de OFF imposibles (p. ej. 118 kcal con macros que suman 498): no entran en el catálogo.
+    if (!isCoherent(per100)) continue;
     const brand = p.brands?.split(',')[0]?.trim() || null;
     const fullName = brand ? `${name} (${brand})` : name;
     const normalizedName = normalizeFoodName(fullName);
