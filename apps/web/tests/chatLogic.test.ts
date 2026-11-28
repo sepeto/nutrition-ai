@@ -1,7 +1,7 @@
 // Reglas puras de la caja del chat: cuándo se puede enviar, Enter, dictado, formatos de foto, recuperación y SSE.
 import { describe, expect, it } from 'vitest';
 import type { ChatMessageDTO } from '@nutrition/shared';
-import { appendDictation, enterSends, isSupportedPhotoType, parseSseBlock, sendBlocker, turnState } from '../lib/chatLogic';
+import { appendDictation, enterSends, isSupportedPhotoType, parseSseBlock, sendBlocker, turnState, usualChips } from '../lib/chatLogic';
 
 const base = { text: '', photos: [] as { status: 'preparing' | 'ready' }[], pending: false, sending: false, recording: false };
 
@@ -20,6 +20,24 @@ describe('sendBlocker', () => {
   it('vacío no se envía; solo foto sí', () => {
     expect(sendBlocker({ ...base, text: '   ' })).toBe('empty');
     expect(sendBlocker({ ...base, photos: [{ status: 'ready' }] })).toBeNull();
+  });
+});
+
+describe('usualChips («lo de siempre»)', () => {
+  const usual = ['café', 'tostada', 'yogur', 'plátano', 'ensalada', 'pollo'];
+  it('con la caja vacía enseña las 5 primeras, en el orden del servidor', () => {
+    expect(usualChips(usual, base)).toEqual(usual.slice(0, 5));
+    expect(usualChips(usual, base, 3)).toHaveLength(3);
+  });
+  it('no estorba: fuera al escribir, con fotos, grabando o con un mensaje en curso', () => {
+    expect(usualChips(usual, { ...base, text: 'he com' })).toEqual([]);
+    expect(usualChips(usual, { ...base, photos: [{ status: 'ready' }] })).toEqual([]);
+    expect(usualChips(usual, { ...base, recording: true })).toEqual([]);
+    expect(usualChips(usual, { ...base, pending: true })).toEqual([]);
+  });
+  it('sin habituales (o aún cargando) no se pinta nada', () => {
+    expect(usualChips([], base)).toEqual([]);
+    expect(usualChips(undefined, base)).toEqual([]);
   });
 });
 

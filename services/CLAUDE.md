@@ -8,6 +8,7 @@ dashboard pasan por la misma función.
 |---|---|
 | `nutrition.ts` | Cálculo puro: macros por gramos, sumas, reparto de kcal por macro, línea temporal, y extras (fibra, azúcares, saturadas, sal) con su cobertura |
 | `meals.ts` | Registrar y corregir comidas. Cada escritura es una transacción que guarda la corrección y recalcula el día |
+| `usual.ts` | «Lo de siempre», sin tabla propia: comidas habituales (mismos alimentos ≥ 2 veces en 60 días), `repeatMeal` (copia con `logMeal`, origen `REPEAT`, idempotente) y ración habitual (mediana de gramos en 90 días, ≥ 3 registros) |
 | `summaries.ts` | Día completo, rangos y medias (`DailySummary` es una caché recalculable) |
 | `catalog.ts` | Búsqueda de alimentos: catálogo propio → Open Food Facts → estimación. De OFF guarda también extras, ingredientes, alérgenos y NOVA (`offLabel`); `npm run catalogo:off` rellena los ya importados |
 | `foods.ts` | Mantenimiento del catálogo por el usuario: alta, corrección (recalcula el histórico) y fusión de duplicados |
@@ -37,4 +38,4 @@ dashboard pasan por la misma función.
 - Todas las funciones reciben `userId`; quién es lo decide la sesión en la API. `users.getDefaultUser()` existe
   solo para scripts de consola (smoke, eval), nunca para HTTP.
 
-Tests: `tests/nutrition.test.ts` (puro) y `tests/meals.integration.test.ts` (PostgreSQL real).
+Tests: `tests/nutrition.test.ts` (puro) y `tests/meals.integration.test.ts`, `tests/usual.integration.test.ts` (PostgreSQL real).

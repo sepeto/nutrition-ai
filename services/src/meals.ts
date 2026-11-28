@@ -10,7 +10,7 @@ import { mealTypeAt, nutritionDay } from './time';
 
 export class NotFoundError extends Error {}
 
-const mealInclude = {
+export const mealInclude = {
   items: { where: { removedAt: null }, include: { food: true }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }, // el id desempata: los ingredientes de una comida nacen en el mismo instante
   _count: { select: { corrections: true } },
 } satisfies Prisma.MealInclude;

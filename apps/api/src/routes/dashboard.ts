@@ -1,9 +1,9 @@
-// Datos del dashboard y correcciones manuales. Sin LLM: todo son llamadas directas a servicios.
+// Datos del dashboard, correcciones manuales y «lo de siempre» (habituales y repetir). Sin LLM: todo son llamadas directas a servicios.
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { maybeRunLearningPass } from '@nutrition/harness';
-import { meals, profile, summaries, time, users } from '@nutrition/services';
-import { DateSchema, GoalInputSchema, ProfileInputSchema } from '@nutrition/shared';
+import { chat, meals, profile, summaries, time, users, usual } from '@nutrition/services';
+import { DateSchema, GoalInputSchema, ProfileInputSchema, RepeatMealInputSchema } from '@nutrition/shared';
 
 export async function dashboardRoutes(app: FastifyInstance) {
   /** Tras una corrección manual, el agente de aprendizaje mira si ya hay patrón. En segundo plano. */
@@ -51,7 +51,24 @@ export async function dashboardRoutes(app: FastifyInstance) {
     return users.logWeight(req.user.id, b.weightKg, b.date);
   });
 
+  // «Lo de siempre»: comidas y raciones habituales, calculadas del histórico. Ningún modelo interviene.
+  app.get('/api/meals/usual', async (req) => usual.usualMeals(req.user.id));
+  app.get('/api/meals/usual-portions', async (req) => usual.usualPortions(req.user.id));
+
   app.get('/api/meals/:id', async (req) => meals.getMeal(req.user.id, (req.params as { id: string }).id));
+
+  /** Repite una comida con un toque. Deja en el chat el par de mensajes, para que siga siendo el diario completo. */
+  app.post('/api/meals/:id/repeat', async (req) => {
+    const u = req.user;
+    const { clientRequestId } = RepeatMealInputSchema.parse(req.body);
+    const { meal, created } = await usual.repeatMeal(u.id, (req.params as { id: string }).id, clientRequestId);
+    if (created) {
+      await chat.saveMessage(u.id, { role: 'USER', text: `Lo de siempre: ${meal.name}` });
+      await chat.saveMessage(u.id, { role: 'ASSISTANT', text: `Apuntado: ${meal.name} (${Math.round(meal.totals.kcal)} kcal).`, artifacts: [{ type: 'meal', mealId: meal.id }] });
+      req.log.info({ mealId: meal.id, from: (req.params as { id: string }).id }, 'comida repetida sin modelo');
+    }
+    return meal;
+  });
 
   app.patch('/api/meal-items/:id', async (req) => {
     const u = req.user;

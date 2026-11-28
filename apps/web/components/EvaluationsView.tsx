@@ -6,6 +6,7 @@ import useSWR from 'swr';
 import { AGENT_LABEL, modelLabel, type EvaluationDTO, type EvaluationsDTO, type PortionAccuracyDTO } from '@nutrition/shared';
 import { fetcher } from '@/lib/api';
 import { dec } from '@/lib/format';
+import { turnHash } from '@/lib/navLogic';
 
 const pct = (x: number | null) => (x === null ? '—' : `${Math.round(x * 100)} %`);
 const when = (iso: string) => new Date(iso).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -23,7 +24,7 @@ function Verdict({ v }: { v: EvaluationDTO }) {
         <span className="text-muted">· {modelLabel(v.model)} · juez {modelLabel(v.judgeModel)} · {when(v.createdAt)}</span>
         <span className="flex-1" />
         {v.metaAgrees !== null && <span className={`chip ${v.metaAgrees ? '' : '!text-crit'}`}>{v.metaAgrees ? 'meta-juez de acuerdo' : `meta-juez: ${dec(v.metaScore ?? 0)}`}</span>}
-        <a className="text-[12.5px] font-semibold text-accent" href={`#observability/turn/${v.turnId}`}>Ver turno</a>
+        <a className="text-[12.5px] font-semibold text-accent" href={turnHash(v.turnId)}>Ver turno</a>
       </div>
       <div className="text-[13.5px] text-ink2">{v.rationale}</div>
       {v.improvement && <div className="rounded-xl bg-surface2 px-3 py-2 text-[13.5px]"><b>💡 Mejora propuesta:</b> {v.improvement}</div>}
@@ -127,7 +128,7 @@ export function EvaluationsPanel() {
             {improvements.slice(0, 12).map((v) => (
               <div key={v.id} className="flex gap-2 border-t border-grid py-1.5 text-[13.5px] first:border-t-0">
                 <span className={`mt-1.5 h-2 w-2 flex-none rounded-full ${dot(v.score)}`} />
-                <span><b>{AGENT_LABEL[v.agent] ?? v.agent}:</b> {v.improvement} <a className="text-[12px] text-accent" href={`#observability/turn/${v.turnId}`}>turno</a></span>
+                <span><b>{AGENT_LABEL[v.agent] ?? v.agent}:</b> {v.improvement} <a className="text-[12px] text-accent" href={turnHash(v.turnId)}>turno</a></span>
               </div>
             ))}
           </div>

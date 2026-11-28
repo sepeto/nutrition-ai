@@ -77,7 +77,8 @@ export interface MealDTO {
   id: string;
   name: string;
   type: MealType;
-  source: 'PHOTO' | 'TEXT' | 'MANUAL';
+  /** REPEAT = «lo de siempre»: copiada de una comida anterior con un toque, sin LLM. */
+  source: 'PHOTO' | 'TEXT' | 'MANUAL' | 'REPEAT';
   eatenAt: string;
   localDate: string;
   /** Minutos desde la medianoche de `localDate` en la zona del usuario. Lo comido de madrugada (antes de
@@ -89,6 +90,30 @@ export interface MealDTO {
   totals: Macros;
   extras: ExtrasTotals;
   items: MealItemDTO[];
+}
+
+/** Una comida que se repite («lo de siempre»). Sale del histórico: no hay tabla propia. */
+export interface UsualMealDTO {
+  /** La comida más reciente con esos alimentos: es la que se copia al repetir (`POST /api/meals/:id/repeat`). */
+  mealId: string;
+  name: string;
+  /** Tipo más frecuente entre las veces que se ha comido. */
+  type: MealType;
+  /** Encaja con la franja horaria de ahora (van primero). */
+  fitsNow: boolean;
+  times: number;
+  lastEatenAt: string;
+  totals: Macros;
+  items: { foodId: string; name: string; grams: number }[];
+}
+
+/** Ración habitual de un alimento para una persona: la mediana de lo que ha comido de él. */
+export interface UsualPortionDTO {
+  foodId: string;
+  name: string;
+  grams: number;
+  /** Cuántos registros hay detrás de la mediana. */
+  samples: number;
 }
 
 /** Punto de la línea temporal acumulada del día (uno por comida, ordenados). kcalFrom* reparte las kcal por macro. */

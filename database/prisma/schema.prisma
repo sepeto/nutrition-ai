@@ -176,6 +176,7 @@ enum MealSource {
   PHOTO
   TEXT
   MANUAL
+  REPEAT // «lo de siempre»: copia de una comida anterior, sin LLM
 }
 
 model Meal {

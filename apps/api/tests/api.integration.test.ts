@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { InjectOptions } from 'fastify';
 import { prisma } from '@nutrition/database';
 import { auth, mockSpeechToText } from '@nutrition/services';
-import type { ChatStreamEvent, DayDTO, MealDTO } from '@nutrition/shared';
+import type { ChatMessageDTO, ChatStreamEvent, DayDTO, MealDTO, UsualMealDTO } from '@nutrition/shared';
 import { buildApp } from '../src/app';
 import { resetLoginThrottle } from '../src/lib/auth';
 
@@ -119,6 +119,50 @@ describe('API', () => {
     const patched = (await call({ method: 'PATCH', url: `/api/meal-items/${item.id}`, payload: { grams: item.grams + 50 } })).json() as MealDTO;
     expect(patched.totals.kcal).toBeGreaterThan(meal.totals.kcal);
     expect(patched.items[0]).toMatchObject({ gramsEstimated: item.grams, grams: item.grams + 50 });
+  });
+
+  it('«lo de siempre»: repetir crea la comida y sus dos mensajes de chat sin modelo, sin duplicar ni cruzar usuarios', async () => {
+    const res = await call({ method: 'POST', url: '/api/chat', ...multipart('[test-api] he comido lo de siempre') });
+    const originalId = (events(res.body).find((e) => e.type === 'artifact') as { artifact: { mealId: string } }).artifact.mealId;
+    created.push(originalId);
+    const original = (await call(`/api/meals/${originalId}`)).json() as MealDTO;
+    const runsBefore = await prisma.agentRun.count();
+    const messages = async () => (await call('/api/chat/messages')).json() as ChatMessageDTO[];
+    const before = (await messages()).length;
+
+    const repeat = (cookie = adminCookie, payload: unknown = { clientRequestId: 'toque-test-api-1' }) =>
+      call({ method: 'POST', url: `/api/meals/${originalId}/repeat`, payload: payload as object }, cookie);
+    const done = await repeat();
+    expect(done.statusCode).toBe(200);
+    const meal = done.json() as MealDTO;
+    created.push(meal.id);
+    expect(meal.id).not.toBe(originalId);
+    expect(meal).toMatchObject({ name: original.name, source: 'REPEAT', totals: original.totals });
+    expect(meal.items.map((i) => [i.food.id, i.grams])).toEqual(original.items.map((i) => [i.food.id, i.grams]));
+
+    const after = await messages();
+    expect(after.length).toBe(before + 2);
+    expect(after.at(-2)).toMatchObject({ role: 'USER', text: `Lo de siempre: ${original.name}` });
+    expect(after.at(-1)).toMatchObject({ role: 'ASSISTANT', artifacts: [{ type: 'meal', mealId: meal.id }], agents: [], turnId: null });
+    expect(await prisma.agentRun.count()).toBe(runsBefore); // ningún agente ni juez ha trabajado
+
+    // Reintento del mismo toque: misma comida y ni un mensaje más.
+    expect((await repeat()).json().id).toBe(meal.id);
+    expect((await messages()).length).toBe(before + 2);
+
+    // Otro usuario no puede repetir una comida ajena, y nada aparece en su chat ni en su día.
+    expect((await repeat(userCookie)).statusCode).toBe(404);
+    expect(((await call('/api/chat/messages', userCookie)).json() as ChatMessageDTO[]).some((m) => m.text.startsWith('Lo de siempre'))).toBe(false);
+    expect((await repeat(adminCookie, {})).statusCode).toBe(400);
+    expect((await app.inject({ method: 'POST', url: `/api/meals/${originalId}/repeat`, payload: { clientRequestId: 'toque-test-api-2' } })).statusCode).toBe(401);
+
+    // La original y su copia ya hacen una comida habitual; las listas son de cada uno.
+    const usual = (await call('/api/meals/usual')).json() as UsualMealDTO[];
+    expect(usual.find((u) => u.name === original.name)).toMatchObject({ mealId: meal.id, totals: original.totals });
+    expect(usual.find((u) => u.name === original.name)!.times).toBeGreaterThanOrEqual(2);
+    expect((await call('/api/meals/usual', userCookie)).json()).toEqual([]);
+    expect((await call('/api/meals/usual-portions')).statusCode).toBe(200);
+    expect((await call('/api/meals/usual-portions', userCookie)).json()).toEqual([]);
   });
 
   it('al llegar al tope de gasto del día el chat responde 429 y no registra nada', async () => {

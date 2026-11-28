@@ -1,13 +1,16 @@
 'use client';
 // Pestaña Chat: conversación con el orquestador, fotos, y los artefactos que devuelven los agentes
 // (tarjetas de comida, respuestas rápidas y propuestas de regla). Incluye la caja de escribir (crece hasta 3 renglones,
-// guarda el borrador), la bandeja de fotos y la recuperación de la respuesta cuando el móvil corta la conexión.
+// guarda el borrador), la bandeja de fotos, los chips de «lo de siempre» (registran una comida habitual con un toque,
+// sin modelo) y la recuperación de la respuesta cuando el móvil corta la conexión.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import useSWR, { mutate } from 'swr';
-import { AGENT_LABEL, modelLabel, type Artifact, type ChatMessageDTO, type LearningDTO } from '@nutrition/shared';
-import { ChatNetworkError, fetcher, send, shrinkImage, streamChat, useMe } from '@/lib/api';
-import { appendDictation, enterSends, isSupportedPhotoType, sendBlocker, turnState } from '@/lib/chatLogic';
+import { AGENT_LABEL, modelLabel, type Artifact, type ChatMessageDTO, type LearningDTO, type UsualMealDTO } from '@nutrition/shared';
+import { ChatNetworkError, fetcher, repeatMeal, send, shrinkImage, streamChat, useMe } from '@/lib/api';
+import { appendDictation, enterSends, isSupportedPhotoType, sendBlocker, turnState, usualChips } from '@/lib/chatLogic';
 import { clog, describeError, newClientId } from '@/lib/clientLog';
+import { int } from '@/lib/format';
+import { turnHash } from '@/lib/navLogic';
 import { MealCardById } from './MealCard';
 import { MicButton } from './MicButton';
 import { PhotoPicker } from './PhotoPicker';
@@ -74,7 +77,7 @@ function Message({ m, onChoice }: { m: ChatMessageDTO; onChoice?: (text: string)
       {m.agents.length > 0 && (
         <div className="flex flex-wrap items-center gap-x-2 text-[11.5px] font-semibold text-muted">
           <span>{m.agents.map((a) => `${AGENT_LABEL[a.agent] ?? a.agent} · ${modelLabel(a.model)}`).join('  →  ')}</span>
-          {m.turnId && me?.isAdmin && <a className="text-accent" href={`#observability/turn/${m.turnId}`}>Ver cómo lo procesé ›</a>}
+          {m.turnId && me?.isAdmin && <a className="text-accent" href={turnHash(m.turnId)}>Ver cómo lo procesé ›</a>}
         </div>
       )}
       {m.text && <div className="whitespace-pre-wrap rounded-[16px_16px_16px_4px] border border-line bg-surface px-3.5 py-2">{m.text}</div>}
@@ -169,6 +172,9 @@ async function recoverTurn(known: Set<string>, text: string, hadPhotos: boolean,
 
 export function ChatView() {
   const { data: messages } = useSWR<ChatMessageDTO[]>(MESSAGES, fetcher);
+  const { data: usual } = useSWR<UsualMealDTO[]>('/api/meals/usual', fetcher);
+  /** Comida habitual que se está registrando (un toque cada vez). */
+  const [repeating, setRepeating] = useState<string | null>(null);
   const [text, setText] = useState('');
   const [photos, setPhotos] = useState<TrayPhoto[]>([]);
   const [pending, setPending] = useState<Pending | null>(null);
@@ -380,6 +386,22 @@ export function ChatView() {
     }
   }
 
+  /** «Lo de siempre»: registra la comida sin modelo. Los mensajes y la tarjeta los guarda el servidor y llegan solos. */
+  async function repeat(m: UsualMealDTO) {
+    if (repeating || sendingRef.current) return;
+    setRepeating(m.mealId);
+    setError('');
+    try {
+      await repeatMeal(m.mealId);
+    } catch (e) {
+      clog('warn', 'chat: no se pudo repetir la comida habitual', describeError(e));
+      setError(e instanceof Error ? e.message : 'No se pudo registrar');
+    } finally {
+      await mutate(MESSAGES);
+      setRepeating(null);
+    }
+  }
+
   function onKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     const coarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
     if (enterSends({ key: e.key, shiftKey: e.shiftKey, isComposing: e.nativeEvent.isComposing }, coarse)) {
@@ -396,6 +418,7 @@ export function ChatView() {
   // la capa del micro tapa la fila y ➤ queda debajo, desactivado. Si no hay voz en el servidor, MicButton no pinta nada.
   const showMic = !text.trim() || recording;
   const showSend = text.trim() || photos.length > 0;
+  const chips = usualChips(usual, { text, photos, pending: !!pending, recording });
   return (
     <div className="flex h-full flex-col">
       <div ref={listRef} className="mx-auto flex w-full max-w-[760px] flex-1 flex-col gap-3 overflow-y-auto p-4">
@@ -424,6 +447,16 @@ export function ChatView() {
       </div>
 
       <form className="mx-auto w-full max-w-[760px] border-t border-line bg-surface px-4 py-2.5" onSubmit={(e) => { e.preventDefault(); void submit(text); }}>
+        {chips.length > 0 && (
+          <div className="-mx-4 mb-2 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]" aria-label="Lo de siempre">
+            {chips.map((m) => (
+              <button key={m.mealId} type="button" disabled={repeating !== null} onClick={() => void repeat(m)}
+                className={`flex-none whitespace-nowrap rounded-full border border-line bg-page px-3 py-1.5 text-[13px] font-semibold text-ink2 ${repeating === m.mealId ? 'animate-pulse' : ''}`}>
+                ⭐ {m.name} <span className="font-normal text-muted">· {int(m.totals.kcal)} kcal</span>
+              </button>
+            ))}
+          </div>
+        )}
         {photos.length > 0 && (
           <div className="mb-2 flex items-center gap-2">
             {photos.map((p) => (

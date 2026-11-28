@@ -4,7 +4,9 @@ Capa fina: valida la entrada, llama a `services/` o al `harness/` y devuelve DTO
 
 - `src/server.ts` — arranque. Escucha solo en `127.0.0.1:4200`; a la red sale la web, que hace de proxy.
 - `src/app.ts` — construye la app (errores, logs, fotos). Los tests la usan con `inject`, sin abrir puerto.
-- `src/routes/dashboard.ts` — día, rango, peso, objetivos y correcciones manuales (sin LLM).
+- `src/routes/dashboard.ts` — día, rango, peso, objetivos y correcciones manuales (sin LLM). También «lo de siempre»:
+  `GET /api/meals/usual`, `GET /api/meals/usual-portions` y `POST /api/meals/:id/repeat` (registra la copia y guarda en el chat
+  el mensaje del usuario y el del asistente con su tarjeta; ningún modelo interviene).
 - `src/routes/chat.ts` — historial, `POST /api/chat` (multipart → respuesta SSE) y validación de aprendizajes.
 - `src/routes/agents.ts` — configuración de modelos, eficacia, ejecuciones, mapa de turnos (`/api/turns`), inventario del harness, logs y
   `/api/events` (canal de cambios en vivo).

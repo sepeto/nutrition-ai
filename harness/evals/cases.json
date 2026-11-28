@@ -6,14 +6,18 @@
       "origin": "Producción 24-11-2026. Corregido por el usuario: 60 g de champiñones y unos 80 g del resto, más 8 g de aceite. La versión de entonces estimó 498 g.",
       "text": "",
       "grams": 147,
-      "mustInclude": ["champi"]
+      "mustInclude": [
+        "champi"
+      ]
     },
     {
       "photo": "ensaladilla.jpg",
       "origin": "Producción 22-11-2026. Estimó 150 g; el usuario corrigió a 55 g.",
       "text": "",
       "grams": 55,
-      "mustInclude": ["ensaladilla"]
+      "mustInclude": [
+        "ensaladilla"
+      ]
     },
     {
       "photo": "fideos-gambas.jpg",
@@ -27,8 +31,55 @@
       "photo": "carbonara.jpg",
       "origin": "Caso inicial: rango de calorías.",
       "text": "",
-      "kcal": [600, 950],
-      "mustInclude": ["pasta"]
+      "kcal": [
+        600,
+        950
+      ],
+      "mustInclude": [
+        "pasta"
+      ]
+    },
+    {
+      "photo": "salteado-atun.jpg",
+      "origin": "Producción 25-11-2026. El usuario subió el atún de 35 a 60 g y aceptó el resto.",
+      "text": "",
+      "grams": 173,
+      "mustInclude": [
+        "champi",
+        "atun"
+      ]
+    },
+    {
+      "photo": "merluza-frita.jpg",
+      "origin": "Producción 23-11-2026. El usuario añadió el rebozado y aceptó los gramos (200 g de merluza). Verdad menos firme.",
+      "text": "",
+      "grams": 220,
+      "tolerance": 0.35,
+      "mustInclude": [
+        "merluza"
+      ]
+    },
+    {
+      "photo": "bocadillo-pollo.jpg",
+      "origin": "Producción 26-11-2026. El usuario quitó un ingrediente y aceptó el resto. Verdad menos firme.",
+      "text": "",
+      "grams": 380,
+      "tolerance": 0.35,
+      "mustInclude": [
+        "pan",
+        "pollo"
+      ]
+    },
+    {
+      "photo": "fideos-soba.jpg",
+      "origin": "Producción 27-11-2026. El usuario corrigió dos alimentos (no los gramos). Verdad menos firme.",
+      "text": "",
+      "grams": 298,
+      "tolerance": 0.35,
+      "mustInclude": [
+        "huevo"
+      ]
     }
-  ]
+  ],
+  "_como_ampliarlo": "Cada foto del administrador cuyos ingredientes se han corregido o revisado en producción es un caso nuevo: se copia la foto a photos/, y 'grams' es la suma de los gramos confirmados. Si solo se revisó (sin tocar gramos), la verdad es menos firme: tolerance 0.35. Solo fotos del administrador (las de otros usuarios no se traen al repositorio)."
 }

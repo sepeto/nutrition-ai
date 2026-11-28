@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import useSWR, { mutate } from 'swr';
 import type { ChatStreamEvent } from '@nutrition/shared';
 import { parseSseBlock } from './chatLogic';
-import { clog } from './clientLog';
+import { clog, newClientId } from './clientLog';
 
 /** Sesión caducada o cerrada en otro sitio: a la pantalla de entrada, recordando dónde estabas. */
 function toLogin() {
@@ -24,9 +24,12 @@ export const fetcher = (url: string) => fetch(url).then(parse);
 export const send = (method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, body?: unknown) =>
   fetch(url, { method, headers: body ? { 'content-type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined }).then(parse);
 
-export type Me = { id: string; name: string; email: string | null; isAdmin: boolean; timezone: string };
+/** «Lo de siempre»: registra ahora una comida igual a `mealId`, sin modelo. Un id por toque evita duplicados si se reintenta. */
+export const repeatMeal = (mealId: string) => send('POST', `/api/meals/${mealId}/repeat`, { clientRequestId: newClientId() });
 
-/** Usuario de la sesión. `isAdmin` decide si se ven Modelos y Monitor (la API lo exige igualmente). */
+export type Me ={ id: string; name: string; email: string | null; isAdmin: boolean; timezone: string };
+
+/** Usuario de la sesión. `isAdmin` decide si se ven Modelos y Monitor en Ajustes (la API lo exige igualmente). */
 export function useMe() {
   return useSWR<{ user: Me }>('/api/auth/me', fetcher, { revalidateOnFocus: false }).data?.user;
 }

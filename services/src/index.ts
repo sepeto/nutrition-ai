@@ -5,6 +5,7 @@ export * as catalog from './catalog';
 export * as foods from './foods';
 export * as research from './research';
 export * as meals from './meals';
+export * as usual from './usual';
 export * as summaries from './summaries';
 export * as users from './users';
 export * as auth from './auth';

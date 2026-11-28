@@ -90,17 +90,20 @@ for (const c of cases.filter((x) => !only || x.photo.includes(only))) {
 
 const withError = outcomes.filter((o) => o.error !== null);
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
+// La mediana aguanta mejor un caso disparatado (una foto que sale al triple) que la media.
+const median = (xs: number[]) => { const o = [...xs].sort((x, y) => x - y); const m = Math.floor(o.length / 2); return o.length ? (o.length % 2 ? o[m]! : (o[m - 1]! + o[m]!) / 2) : 0; };
 const summary = {
   label, at: new Date().toISOString(), visionModel: visionModel ?? stored.agents['food-vision'], visionEffort: visionEffort ?? 'md',
   passed: outcomes.filter((o) => o.ok).length, total: outcomes.length,
   meanGramsError: mean(withError.map((o) => o.error!)),
+  medianGramsError: median(withError.map((o) => o.error!)),
   meanCostUsd: mean(outcomes.map((o) => o.costUsd)), meanSeconds: mean(outcomes.map((o) => o.seconds)),
   outcomes,
 };
 mkdirSync(path.join(dir, 'results'), { recursive: true });
 const file = path.join(dir, 'results', `${summary.at.slice(0, 16).replace(/[:T]/g, '-')}-${label}.json`);
 writeFileSync(file, JSON.stringify(summary, null, 2));
-console.log(`\n[${label}] ${summary.passed}/${summary.total} correctos · error medio de gramos ${Math.round(summary.meanGramsError * 100)} % · ${summary.meanCostUsd.toFixed(3)} $/foto · ${summary.meanSeconds.toFixed(0)} s/foto`);
+console.log(`\n[${label}] ${summary.passed}/${summary.total} correctos · error de gramos: media ${Math.round(summary.meanGramsError * 100)} %, mediana ${Math.round(summary.medianGramsError * 100)} % · ${summary.meanCostUsd.toFixed(3)} $/foto · ${summary.meanSeconds.toFixed(0)} s/foto`);
 console.log(`Resultado guardado en ${path.relative(process.cwd(), file)}`);
 await prisma.$disconnect();
 process.exit(summary.meanGramsError > Number(process.env.EVAL_MAX_ERR ?? 0.5) ? 1 : 0);

@@ -36,7 +36,8 @@ de desarrollo e instrucciones personales. Comprobar qué carga cada agente: `npm
 - `chatTurn.ts` — un turno completo. Empieza a leer por aquí.
 - `runtime/runAgent.ts` — el **único** sitio que llama a `query()` del SDK. Fija permisos, recoge uso y traza.
 - `runtime/agentDefs.ts` — lee los `.md` de agentes y les pone el modelo configurado.
-- `tools/nutritionServer.ts` — servidor MCP en proceso: las herramientas son envoltorios finos de `services/`.
+- `tools/nutritionServer.ts` — servidor MCP en proceso: las herramientas son envoltorios finos de `services/`. `search_food`
+  añade `usual_grams` (ración habitual de ese usuario, `services/usual.ts`) cuando la hay; lo explica su descripción, no los prompts.
 - `judges/judge.ts` + `judges/*.md` — juez por agente (orquestador incluido desde el 24-11-2026) y meta-juez; las rúbricas son
   Markdown. Cada veredicto trae nota, justificación y `improvement` (una mejora concreta). Se ven en Monitor → Evaluaciones.
 - `learningPass.ts` — tras 3 correcciones sin estudiar, lanza a `learning-memory`.

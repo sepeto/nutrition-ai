@@ -36,7 +36,7 @@ export const LogMealInputSchema = z.object({
   name: z.string().min(1).max(120),
   /** Sin tipo (u OTHER), lo pone el servidor según la hora. */
   type: z.enum(MEAL_TYPES).default('OTHER'),
-  source: z.enum(['PHOTO', 'TEXT', 'MANUAL']).default('TEXT'),
+  source: z.enum(['PHOTO', 'TEXT', 'MANUAL', 'REPEAT']).default('TEXT'),
   /** ISO 8601. Si falta, ahora. */
   eatenAt: z.string().datetime({ offset: true }).optional(),
   photoPath: z.string().optional(),
@@ -45,6 +45,9 @@ export const LogMealInputSchema = z.object({
   clientRequestId: z.string().optional(),
 });
 export type LogMealInput = z.input<typeof LogMealInputSchema>;
+
+/** «Lo de siempre»: el id lo genera la web por cada toque, para que un reintento no duplique la comida. */
+export const RepeatMealInputSchema = z.object({ clientRequestId: z.string().min(8).max(80) });
 
 export const GoalInputSchema = z.object({
   kcal: z.number().int().min(800).max(6000),

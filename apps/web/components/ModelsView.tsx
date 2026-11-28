@@ -1,5 +1,5 @@
 'use client';
-// Pestaña Modelos: qué modelo usa cada agente y cada juez (Configuración) y qué tal lo hace cada uno (Eficacia).
+// Ajustes → Modelos (solo administrador): qué modelo usa cada agente y cada juez (Configuración) y qué tal lo hace cada uno (Eficacia).
 import { useState } from 'react';
 import useSWR from 'swr';
 import { AGENTS, AGENT_LABEL, JUDGED_AGENTS, MODELS, modelLabel, type EfficacyDTO, type ModelConfig } from '@nutrition/shared';

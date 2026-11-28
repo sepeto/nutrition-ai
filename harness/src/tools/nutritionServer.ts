@@ -3,7 +3,7 @@
 // Los agentes nunca tocan la base de datos; solo ven estas funciones (mcp__nutrition__<nombre>).
 import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
-import { catalog, foods, learning, meals, portions, profile, research, summaries, time, users } from '@nutrition/services';
+import { catalog, foods, learning, meals, portions, profile, research, summaries, time, users, usual } from '@nutrition/services';
 import { hlog } from '../log';
 import type { Artifact, MealDTO, MealItemInput } from '@nutrition/shared';
 
@@ -74,6 +74,15 @@ export function createNutritionServer(ctx: ToolContext) {
   const fixFood = <T extends { food_id?: string }>(i: T): T => (i.food_id ? { ...i, food_id: meals.closestId(i.food_id, [...seenFoods]) } : i);
   let idResolver: Promise<Awaited<ReturnType<typeof meals.resolveIds>>> | undefined;
   const ids = () => (idResolver ??= meals.resolveIds(ctx.userId));
+  // Raciones habituales del usuario (mediana de su histórico, sin LLM): se calculan una vez por turno. Si fallan,
+  // la búsqueda sigue sin ellas.
+  let usualByFood: Promise<Map<string, number>> | undefined;
+  const usualGrams = () => (usualByFood ??= usual.usualPortions(ctx.userId)
+    .then((list) => new Map(list.map((p) => [p.foodId, p.grams])))
+    .catch((e) => {
+      hlog.warn({ turnId: ctx.turnId, err: e instanceof Error ? e.message : String(e) }, 'raciones habituales no disponibles');
+      return new Map<string, number>();
+    }));
   /** Alérgenos declarados en la etiqueta de los envasados de una comida, para contrastarlos con las restricciones de la ficha. */
   const labelAllergens = (m: MealDTO) => m.items.filter((i) => i.food.allergens.length).map((i) => ({ food: i.food.name, contains: i.food.allergens }));
   const mealChanged = async (m: MealDTO) => {
@@ -85,15 +94,20 @@ export function createNutritionServer(ctx: ToolContext) {
 
   const tools = [
     // ── Catálogo ──
-    tool('search_food', 'Busca alimentos en el catálogo. Devuelve id y valores por 100 g. Usa include_packaged para productos envasados de marca (Open Food Facts).',
+    tool('search_food', 'Busca alimentos en el catálogo. Devuelve id y valores por 100 g. Usa include_packaged para productos envasados de marca (Open Food Facts). Si viene usual_grams, es lo que esta persona suele comer de ese alimento: úsalo como punto de partida cuando la foto o el texto no den una cantidad clara.',
       { query: z.string().describe('Nombre del alimento en español, con su estado: "arroz blanco cocido"'), include_packaged: z.boolean().optional() },
-      safe(async (a) => (await catalog.searchFoods(a.query, { includePackaged: a.include_packaged })).map((f) => {
-        seenFoods.add(f.id);
-        return {
-          id: f.id, name: f.name, source: f.source, per100: f.per100, extra100: known(f.extra100),
-          ...(f.allergens.length ? { allergens: f.allergens } : {}), ...(f.traces.length ? { may_contain: f.traces } : {}), ...(f.novaGroup ? { nova: f.novaGroup } : {}),
-        };
-      }))),
+      safe(async (a) => {
+        const [found, portionsByFood] = await Promise.all([catalog.searchFoods(a.query, { includePackaged: a.include_packaged }), usualGrams()]);
+        return found.map((f) => {
+          seenFoods.add(f.id);
+          const usualG = portionsByFood.get(f.id);
+          return {
+            id: f.id, name: f.name, source: f.source, per100: f.per100, extra100: known(f.extra100),
+            ...(usualG ? { usual_grams: usualG } : {}),
+            ...(f.allergens.length ? { allergens: f.allergens } : {}), ...(f.traces.length ? { may_contain: f.traces } : {}), ...(f.novaGroup ? { nova: f.novaGroup } : {}),
+          };
+        });
+      })),
 
     tool('save_food', 'Da de alta un alimento en el catálogo o corrige uno existente, con los valores que da el USUARIO (etiqueta, báscula, dato propio). Con food_id corrige ese alimento; sin food_id lo crea. Corregir valores recalcula las comidas ya registradas con él. No lo uses para estimaciones tuyas: para eso basta log_meal.',
       { food_id: z.string().optional().describe('id del alimento a corregir (de search_food). Omítelo para crear uno nuevo.'), name: z.string().optional().describe('Nombre. Obligatorio al crear; al corregir, solo si hay que renombrar.'), brand: z.string().optional(), per_100: per100.optional().describe('Valores por 100 g. Obligatorio al crear.') },

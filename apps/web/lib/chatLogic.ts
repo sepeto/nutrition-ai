@@ -38,6 +38,15 @@ export function sendBlocker(s: SendState): null | 'empty' | 'busy' | 'recording'
 }
 
 /**
+ * Chips de «lo de siempre» sobre la caja. No deben estorbar: desaparecen en cuanto se escribe, se adjunta una foto,
+ * se graba o hay un mensaje en curso. La lista ya viene ordenada del servidor (primero lo que encaja con la hora).
+ */
+export function usualChips<T>(usual: T[] | undefined, s: Pick<SendState, 'text' | 'photos' | 'pending' | 'recording'>, max = 5): T[] {
+  if (!usual?.length || s.text.trim() || s.photos.length || s.pending || s.recording) return [];
+  return usual.slice(0, max);
+}
+
+/**
  * Situación del turno en el historial tras un corte: `answered` = está el mensaje del usuario y una respuesta detrás;
  * `saved` = el mensaje llegó pero aún no hay respuesta; `missing` = ni rastro del mensaje.
  */

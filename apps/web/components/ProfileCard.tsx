@@ -1,5 +1,5 @@
 'use client';
-// Tarjeta "Tu ficha" del Dashboard: datos personales que usan los agentes (y el cálculo del objetivo) y el objetivo
+// Tarjeta "Tu ficha" (Ajustes → Mi ficha y objetivos): datos personales que usan los agentes (y el cálculo del objetivo) y el objetivo
 // sugerido frente al vigente. El cálculo lo hace la API (services/profile.ts); aquí solo se pinta y se edita.
 import { useEffect, useState, type FormEvent } from 'react';
 import useSWR from 'swr';
@@ -113,7 +113,7 @@ export function ProfileCard() {
             <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Guardando…' : 'Guardar'}</button>
             <button type="button" className="btn" onClick={() => { setEditing(false); setError(''); }}>Cancelar</button>
           </div>
-          <div className="text-[12px] text-muted sm:col-span-2">El peso se anota en la tarjeta Peso o diciéndoselo al chat.</div>
+          <div className="text-[12px] text-muted sm:col-span-2">El peso se anota en la tarjeta Peso de la pestaña Hoy o diciéndoselo al chat.</div>
         </form>
       ) : (
         <div className="flex flex-col gap-1 text-[13.5px]">

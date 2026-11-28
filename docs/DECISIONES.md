@@ -291,3 +291,26 @@ Sale de la auditoría del 28-11 (`docs/auditoria-2026-11-28.html`).
   corrección 14, varias comidas 16 (antes 12/16/20/20). Aprendizaje 8 (antes 12). Food Vision (16) y jueces (6) se
   quedan: ya estaban ajustados a lo medido. Los subagentes no tenían tope propio: ahora `maxTurns` en su frontmatter
   (`food-research` 30, `nutrition-coach` 12).
+
+## 2026-11-28 · Pestaña «Ajustes» y «lo de siempre»
+
+Primeros dos pasos de `docs/propuesta-salud-integral.html`, aprobada por el usuario.
+
+- **Chat · Hoy · Ajustes.** Modelos y Monitor dejan de ser pestañas y pasan a secciones de Ajustes (solo administrador),
+  junto a la ficha (que sale del Dashboard), las comidas habituales y las raciones habituales. Así queda hueco para
+  «Ejercicio» sin pasar de cuatro pestañas. «Hoy» conserva el id `dashboard`, y los enlaces antiguos `#models` y
+  `#observability/turn/<id>` se traducen a `#settings/...` al leerlos (`lib/navLogic.ts`): los mensajes de chat y los
+  logs ya guardados siguen abriendo su turno.
+- **Comidas habituales sin tabla.** Se calculan del histórico al pedirlas (`services/usual.ts`): misma «firma»
+  (conjunto de alimentos) ≥ 2 veces en 60 días; primero las de la franja horaria de ahora, luego frecuencia y recencia.
+  Una tabla de favoritos habría que mantenerla a mano y se quedaría vieja; el histórico ya dice qué se repite. La firma
+  ignora los gramos a propósito: el mismo café con 180 o 200 ml de leche es el mismo café.
+- **Repetir no pasa por ningún modelo** (0 $ y al instante): `repeatMeal` copia alimentos y gramos **confirmados** de
+  la vez más reciente con `logMeal` (misma transacción, mismo recálculo del día), con origen nuevo `REPEAT` para poder
+  medir cuánto se usa y no mezclarlo con `MANUAL`. Idempotente por un id que genera la web en cada toque. La API deja en
+  el chat «Lo de siempre: …» y la respuesta con la tarjeta, sin agentes ni `turnId`: el chat sigue siendo el diario
+  completo y el orquestador lo ve en su historial.
+- **Ración habitual = mediana**, por alimento, de los gramos confirmados en 90 días, con ≥ 3 registros. Mediana y no
+  media para que un día raro no la mueva. Llega al agente como `usual_grams` en `search_food`, explicado en la
+  descripción de la herramienta: no se tocan prompts ni skills, así que no exige pasar el eval. Por ahora es de solo
+  lectura en Ajustes (la propuesta habla de «editable»: queda pendiente; se corrige sola corrigiendo comidas).

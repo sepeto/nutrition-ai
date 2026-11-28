@@ -1,7 +1,7 @@
 # Nutrition AI
 
 App personal de seguimiento nutricional: el usuario manda fotos o texto de lo que come, unos agentes
-(Claude Agent SDK) lo identifican y registran en PostgreSQL, y un dashboard lo muestra.
+(Claude Agent SDK) lo identifican y registran en PostgreSQL, y un dashboard lo muestra. Tres pestañas: Chat · Hoy · Ajustes.
 Monorepo npm workspaces, TypeScript ESM ejecutado con `tsx` (no hay paso de compilación en el backend).
 
 ## Mapa

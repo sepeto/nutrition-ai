@@ -9,6 +9,7 @@ import { useEffect, useMemo, useState } from 'react';
 import useSWR from 'swr';
 import { AGENT_LABEL, modelLabel, type TurnListItemDTO, type TurnMapDTO, type TurnStepDTO, type TurnStepKind } from '@nutrition/shared';
 import { fetcher } from '@/lib/api';
+import { turnHash } from '@/lib/navLogic';
 import { clock, dec, int, secs, tokens, usd } from '@/lib/format';
 
 const KIND: Record<TurnStepKind, { label: string; icon: string; color: string }> = {
@@ -329,7 +330,7 @@ export function TurnMapView() {
   const pickTurn = (id: string) => {
     setTurnId(id);
     setSel(null);
-    history.replaceState(null, '', `#observability/turn/${id}`);
+    history.replaceState(null, '', turnHash(id));
   };
 
   if (turns && !turns.length) return <div className="card text-ink2">Todavía no hay mensajes procesados. Envía uno en el chat y aparecerá aquí su mapa.</div>;

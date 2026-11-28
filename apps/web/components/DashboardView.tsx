@@ -1,5 +1,6 @@
 'use client';
-// Pestaña Dashboard: el día de un vistazo, su evolución por horas, la semana, el peso, las comidas y la ficha.
+// Pestaña «Hoy» (id `dashboard`): el día de un vistazo, su evolución por horas, la semana, el peso y las comidas.
+// La ficha del usuario está en Ajustes.
 // Todo sale de servicios deterministas (GET /api/day, /api/range, /api/weights): aquí no hay LLM.
 import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -10,7 +11,6 @@ import { addDays, dayNumber, dec, hhmm, hourLabel, int, longDate, nowMinutesIn, 
 import { roundedStep } from '@/lib/roundedStep';
 import { useColors, type Colors } from '@/lib/theme';
 import { MacroLine, MealCard, extraText } from './MealCard';
-import { ProfileCard } from './ProfileCard';
 
 const MACROS = [
   { key: 'proteinG', kcalKey: 'kcalFromProtein', label: 'Proteína', color: 'prot' },
@@ -427,8 +427,6 @@ export function DashboardView() {
           <WeightCard c={c} today={today} />
         </div>
 
-        <div className="section">Tú</div>
-        <ProfileCard />
       </div>
     </div>
   );

@@ -1,5 +1,5 @@
 'use client';
-// Pestaña Monitor. Cinco partes: «Flujo» (mapa interactivo de cada turno, en TurnMapView.tsx), «Evaluaciones» (notas de los jueces y mejoras que proponen, en EvaluationsView.tsx), «Gasto» (dinero y tokens, en SpendView.tsx), «Agentes LLM» (qué hizo cada agente en cada turno, con su nota, su coste y
+// Ajustes → Monitor (solo administrador). Cinco partes: «Flujo» (mapa interactivo de cada turno, en TurnMapView.tsx), «Evaluaciones» (notas de los jueces y mejoras que proponen, en EvaluationsView.tsx), «Gasto» (dinero y tokens, en SpendView.tsx), «Agentes LLM» (qué hizo cada agente en cada turno, con su nota, su coste y
 // el enlace a la traza completa en Langfuse) y «Aplicación» (salud del backend y sus logs).
 import { useEffect, useState } from 'react';
 import useSWR from 'swr';
@@ -127,7 +127,7 @@ function Agents() {
 
 export function ObservabilityView() {
   const [sub, setSub] = useState<'flow' | 'evals' | 'agents' | 'spend' | 'app'>('flow');
-  // Los enlaces «Ver turno» (#observability/turn/<id>) desde Evaluaciones o Aplicación llevan al mapa de ese turno.
+  // Los enlaces «Ver turno» (#settings/monitor/turn/<id>; el antiguo #observability/turn/<id> también vale) desde Evaluaciones o Aplicación llevan al mapa de ese turno.
   useEffect(() => {
     const onHash = () => /turn\//.test(window.location.hash) && setSub('flow');
     window.addEventListener('hashchange', onHash);

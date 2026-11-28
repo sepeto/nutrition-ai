@@ -5,6 +5,7 @@
 import { useState } from 'react';
 import useSWR from 'swr';
 import { fetcher } from '@/lib/api';
+import { turnHash } from '@/lib/navLogic';
 
 interface LogLine { time: number; level: number; msg: string; [k: string]: unknown }
 
@@ -40,7 +41,7 @@ function Line({ l, onId }: { l: LogLine; onId: (id: string) => void }) {
         <span className="chip !py-0 font-sans !text-[11px]">{SRC[src] ?? src}</span>
         {typeof l.user === 'string' && <span className="font-sans text-[11.5px] text-ink2">{l.user}</span>}
         {id && <button className="font-sans text-[11.5px] text-accent underline" onClick={() => onId(id)} title="Ver todo lo de este mensaje">#{id.slice(0, 8)}</button>}
-        {typeof l.turnId === 'string' && <a className="font-sans text-[11.5px] text-accent underline" href={`#observability/turn/${l.turnId}`}>mapa del turno</a>}
+        {typeof l.turnId === 'string' && <a className="font-sans text-[11.5px] text-accent underline" href={turnHash(l.turnId)}>mapa del turno</a>}
       </div>
       <button className="mt-0.5 block w-full text-left" onClick={() => setOpen(!open)} aria-expanded={open}>
         <span className="break-words">{l.msg !== 'http' && <b>{l.msg} </b>}<span className="text-ink2">{summary(l)}</span></span>
