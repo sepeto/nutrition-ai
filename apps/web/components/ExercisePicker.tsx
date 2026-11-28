@@ -188,7 +188,7 @@ export function ExercisePicker({ initialMuscle = null, initialPart = null, onPic
       {catalog && (
         <section aria-label="Catálogo de ejercicios">
           <div className="section !mx-0 !mt-0 mb-1" aria-live="polite">
-            {filtering ? `${list.length} ${list.length === 1 ? 'ejercicio' : 'ejercicios'}${muscle ? ` para ${MUSCLE_LABEL[muscle].toLowerCase()}` : ''}` : 'Todos los ejercicios'}
+            {filtering ? `${list.length} ${list.length === 1 ? 'ejercicio' : 'ejercicios'}${muscle ? ` para ${MUSCLE_LABEL[muscle].toLowerCase()}${part ? ` · ${MUSCLE_PART_LABEL[part].toLowerCase()}` : ''}` : ''}` : 'Todos los ejercicios'}
           </div>
           {list.length > 0 && (
             <ul className="card !py-1">

@@ -633,3 +633,15 @@ el pecho se trabajan más que el hombro y los abdominales», y que cada ejercici
   se apagan sin perder su dato. La elección vive en `ExerciseView` y la comparten la tarjeta y el detalle desplegable del músculo,
   cuyas filas de partes ya se pueden tocar. El detalle abierto lleva un velo que lo cierra al tocar fuera.
 - **El reparto llega a las listas:** cada fila del buscador enseña sus tres músculos con barrita, y con una parte filtrada, cuánto le dedica.
+
+**Zoom del músculo sobre el cuerpo (petición del usuario):**
+
+- Al tocar un músculo con partes (pecho, hombros, glúteos, cuello) el cuerpo se desenfoca y **encima crece su dibujo ampliado**
+  (`MuscleZoom`), con cada parte pintada según sus series de 7 días. Las partes se eligen ahí mismo y la tarjeta de debajo cambia
+  sus ejercicios. «Cuerpo entero» vuelve a la figura; tocar otra vez el músculo reabre el zoom. La tarjeta ya no repite el dibujo:
+  conserva los botones de parte, que son el control para teclado y lector de pantalla.
+- **Un solo dibujo de partes** (`PartDiagram`) para el zoom y para la ficha de cada ejercicio, donde se pinta según lo que el
+  ejercicio le dedica a cada parte (≥ 45 % intenso, ≥ 20 % medio, resto suave) con su cifra.
+- **Reparto por partes afinado:** un aislamiento (un principal y como mucho un apoyo) concentra el 80 % en la parte nombrada; un
+  compuesto, el 65 %; y una parte nombrada nunca recibe menos que su reparto normal más un margen (centro del glúteo: 87 %).
+- La parte elegida brilla con el color de su carga: una parte sin trabajar no brilla en rojo.

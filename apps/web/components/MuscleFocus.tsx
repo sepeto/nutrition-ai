@@ -10,10 +10,11 @@ import useSWR from 'swr';
 import { MUSCLE_PART_LABEL, muscleOfPart, partsOf, type ExerciseAmount, type ExerciseDTO, type MuscleFocusDTO, type MuscleLoadDTO, type MusclePartId, type MusclePartLoadDTO, type MuscleSuggestionDTO, type WeeklyExerciseDTO } from '@nutrition/shared';
 import { fetcher } from '@/lib/api';
 import { FOCUS_CARD_COUNT, FOCUS_SHEET_COUNT, PERIOD_WHEN, PLACE_FILTERS, amountText, filterExercises, lastWorkedText, loadText, placeLabel, effortOf, setsText, shortName, stretchLead, stretchesOfPart, NECK_NOTE, suggestionWhy, suggestionsIn, suggestionsOfPart, weekBarScale, LEVEL_LABEL, type PlaceFilter } from '@/lib/exerciseLogic';
-import { PART_INFO, PART_SHAPES, PART_VIEW } from '@/lib/partShapes';
+import { PART_INFO, PART_SHAPES } from '@/lib/partShapes';
 import { useCatalog } from '@/lib/useCatalog';
 import { InfoIcon, hasMove } from './ExerciseInfo';
 import { LevelDot } from './MuscleMap';
+import { PartDiagram } from './PartDiagram';
 import { Sheet } from './Sheet';
 
 export interface MuscleFocusActions {
@@ -57,7 +58,7 @@ function Rows({ list, muscle, actions, hideWhy = false, part = null }: { list: M
               <span className="block truncate text-[12px] text-ink2">{placeLabel(s.exercise)}{why && <> · <span className="font-semibold text-ink">{why}</span></>}</span>
               {effort && (
                 <span className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-ink2">
-                  <span className="block h-2 w-20 flex-none overflow-hidden rounded-full bg-surface2 shadow-[inset_0_1px_2px_rgba(0,0,0,0.12)]" aria-hidden="true">
+                  <span className="block h-2 w-14 flex-none overflow-hidden rounded-full bg-surface2 shadow-[inset_0_1px_2px_rgba(0,0,0,0.12)]" aria-hidden="true">
                     <i className="bar-grow block h-full rounded-full" style={{ width: `${effort.share}%`, background: `linear-gradient(180deg, color-mix(in srgb, ${FILL[effort.level]} 75%, white), ${FILL[effort.level]})`, ['--i' as string]: i }} />
                   </span>
                   <span className="truncate">{effort.text}</span>
@@ -114,41 +115,19 @@ function useTotal(muscle: MuscleLoadDTO['muscle']): number | null {
  * botón por parte con sus series. El dibujo se puede tocar, pero los botones son el control de verdad (teclado y lector
  * de pantalla). Lo elegido se marca con tinta y un ✓, nunca con rojo: aquí el rojo es carga.
  */
-function PartPicker({ muscle, parts, part, onPart, counts }: { muscle: MuscleLoadDTO['muscle']; parts: MusclePartLoadDTO[] | null; part: MusclePartId | null; onPart: (p: MusclePartId | null) => void; counts: boolean }) {
+function PartPicker({ muscle, parts, part, onPart, counts, draw = true }: { muscle: MuscleLoadDTO['muscle']; parts: MusclePartLoadDTO[] | null; part: MusclePartId | null; onPart: (p: MusclePartId | null) => void; counts: boolean; draw?: boolean }) {
   const view = PART_SHAPES[muscle];
   const levelOf = (p: MusclePartId) => parts?.find((x) => x.part === p)?.level ?? 0;
   const [tip, setTip] = useState(true);
   const chosen = part ? parts?.find((x) => x.part === part) : null;
-  // La parte elegida se pinta la última para que su sombra quede por encima de las demás.
-  const drawn = view ? [...view.shapes].sort((a, b) => Number(a.part === part) - Number(b.part === part)) : [];
   const chip = (on: boolean) => `press flex min-h-11 min-w-0 items-center gap-1.5 rounded-full border px-3 text-left text-[13px] font-semibold ${on ? 'border-ink bg-surface2 text-ink shadow-[inset_0_0_0_1px_var(--ink)]' : 'border-line bg-surface text-ink2'}`;
   const half = parts?.some((p) => !Number.isInteger(p.sets));
   return (
     <div className="mt-1 border-t border-grid pt-2">
       <div className="text-[12.5px] font-bold">Sus partes <span className="font-normal text-ink2">· {counts ? 'series en los últimos 7 días' : 'elige cuál estirar'}</span></div>
-      {view && (
+      {view && draw && (
         <>
-          <svg viewBox={`0 0 ${PART_VIEW.width} ${PART_VIEW.height}`} className="part-draw mx-auto mt-1 block h-auto w-full max-w-[300px] overflow-visible" aria-hidden="true">
-            <defs>
-              <linearGradient id="part-light" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity="0.5" /><stop offset="0.45" stopColor="#fff" stopOpacity="0.06" /><stop offset="1" stopColor="#000" stopOpacity="0.14" /></linearGradient>
-              <linearGradient id="part-light-on" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity="0.75" /><stop offset="0.35" stopColor="#fff" stopOpacity="0.12" /><stop offset="1" stopColor="#000" stopOpacity="0.22" /></linearGradient>
-              <radialGradient id="part-shine" cx="0.3" cy="0.1" r="0.7"><stop offset="0" stopColor="#fff" stopOpacity="0.35" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></radialGradient>
-            </defs>
-            {view.extras?.map((x) => x.d && <path key={x.d} d={x.d} fill="var(--body)" />)}
-            {drawn.map((s) => (
-              <g key={s.d} className={`part ${part === s.part ? 'part-on' : part ? 'part-dim' : ''}`} onClick={() => { onPart(part === s.part ? null : s.part); setTip(true); }}>
-                <path d={s.d} fill={FILL[levelOf(s.part)]} stroke={part === s.part ? '#fff' : 'var(--axis)'} strokeWidth={part === s.part ? 1.6 : 1}
-                  strokeDasharray={part !== s.part && levelOf(s.part) === 0 ? '3 2' : undefined} strokeLinejoin="round" />
-                <path d={s.d} fill={part === s.part ? 'url(#part-light-on)' : 'url(#part-light)'} pointerEvents="none" />
-                <path d={s.d} fill="url(#part-shine)" pointerEvents="none" />
-              </g>
-            ))}
-            {view.shapes.map((s) => s.label && (
-              <text key={`t${s.d}`} x={s.label[0]} y={s.label[1]} textAnchor="middle" fontSize={part === s.part ? 10 : 9} fontWeight="700" fill="var(--ink)" pointerEvents="none" opacity={part && part !== s.part ? 0.75 : 1}
-                style={{ paintOrder: 'stroke', stroke: 'color-mix(in srgb, var(--surface) 82%, transparent)', strokeWidth: 1.8, strokeLinejoin: 'round' }}>{MUSCLE_PART_LABEL[s.part]}</text>
-            ))}
-            {view.extras?.map((x) => x.text && x.at && <text key={x.text} x={x.at[0]} y={x.at[1]} textAnchor="middle" fontSize="9" fontWeight="600" fill="var(--ink2)">{x.text}</text>)}
-          </svg>
+          <PartDiagram muscle={muscle} levelOf={levelOf} part={part} onPart={(p) => { onPart(p); setTip(true); }} className="mx-auto mt-1 max-w-[300px]" />
           <p className="min-h-[34px] text-center text-[11.5px] text-muted">{view.note}. Toca una parte.</p>
         </>
       )}
@@ -172,7 +151,7 @@ function PartPicker({ muscle, parts, part, onPart, counts }: { muscle: MuscleLoa
       {half && counts && <p className="mt-1 text-[11.5px] text-muted">Media serie: un ejercicio en el que esa parte solo ayuda.</p>}
       {/* Detalle de la parte elegida: su cabecera lo abre y lo cierra, y se pliega con suavidad (no aparece ni desaparece de golpe). */}
       {part && (
-        <div key={part} className="vol pop relative mt-2">
+        <div key={part} className={`vol pop relative mt-2 ${chosen && chosen.level === 0 ? 'vol-flat' : ''}`}>
           <button type="button" className="press flex min-h-11 w-full items-center gap-2 px-3 py-1.5 text-left" aria-expanded={tip} onClick={() => setTip(!tip)}>
             <LevelDot level={chosen?.level ?? 0} />
             <span className="min-w-0 flex-1 text-[13.5px] leading-tight">
@@ -233,7 +212,7 @@ export function MuscleFocusCard({ load, actions, onMore, part: chosenPart, onPar
     <section id="muscle-focus" className="vol-soft row-in mt-2 scroll-mt-3 rounded-2xl border border-line bg-surface px-3 py-2" aria-label={`Ejercicios para ${name}`}>
       <h3 className="text-[14px] font-bold">{mode === 'stretch' ? 'Para estirar' : 'Para fortalecer'}: {name}</h3>
       <p className="min-h-[18px] text-[12px] text-ink2">{data && mode === 'train' ? lastWorkedText(data.daysSince) : ''}</p>
-      {hasParts && <PartPicker muscle={load.muscle} parts={data?.parts ?? null} part={part} onPart={setPart} counts={mode === 'train'} />}
+      {hasParts && <PartPicker muscle={load.muscle} parts={data?.parts ?? null} part={part} onPart={setPart} counts={mode === 'train'} draw={false} />}
       {(!data || data.stretches.length > 0) && <ModeTabs mode={mode} onMode={setMode} />}
       <div className="min-h-[164px]">
         {hasParts && (
@@ -250,7 +229,7 @@ export function MuscleFocusCard({ load, actions, onMore, part: chosenPart, onPar
       </div>
       <div className="mt-1 flex flex-col gap-2 border-t border-grid pt-2 sm:flex-row">
         <button type="button" className="btn-lg press min-w-0 flex-1" onClick={() => actions.onAll(mode === 'train' ? part : null)}>
-          <span className="truncate">{part && mode === 'train' ? `Ver todos los de esta parte en el buscador →` : `Ver ${total === null ? 'todos los' : `los ${total}`} ejercicios en el buscador →`}</span>
+          <span className="truncate">{part && mode === 'train' ? `Ver todos los de esta parte →` : `Ver ${total === null ? 'todos los' : `los ${total}`} ejercicios en el buscador →`}</span>
         </button>
         <button type="button" className="btn-lg press min-w-0 flex-1" onClick={onMore}><span className="truncate">Ver todo sobre este músculo</span></button>
       </div>
@@ -404,5 +383,38 @@ export function MuscleSheet({ load, week, actions, onClose }: { load: MuscleLoad
         </button>
       </div>
     </Sheet>
+  );
+}
+
+// Desde qué punto del cuerpo «sale» el zoom de cada músculo (porcentajes de la figura).
+const ZOOM_ORIGIN: Partial<Record<MuscleLoadDTO['muscle'], string>> = { pecho: '50% 26%', hombros: '50% 20%', gluteos: '50% 50%', cuello: '50% 10%' };
+
+/**
+ * Zoom del músculo tocado, encima del cuerpo: su dibujo ampliado con cada parte pintada según sus series de 7 días.
+ * Tocar una parte la elige (y la tarjeta de debajo cambia sus ejercicios); «Cuerpo entero» vuelve a la figura.
+ */
+export function MuscleZoom({ load, part: chosenPart, onPart, onClose }: { load: MuscleLoadDTO; part: MusclePartId | null; onPart: (p: MusclePartId | null) => void; onClose: () => void }) {
+  const { data } = useFocus(load.muscle);
+  const view = PART_SHAPES[load.muscle];
+  if (!view) return null;
+  const part = chosenPart && muscleOfPart(chosenPart) === load.muscle ? chosenPart : null;
+  const of = (p: MusclePartId) => data?.parts.find((x) => x.part === p);
+  const chosen = part ? of(part) : null;
+  return (
+    <div className="zoom-veil absolute inset-0 z-10 flex flex-col items-center justify-center rounded-2xl px-2" role="group" aria-label={`${load.label} ampliado, por partes`}>
+      <div className="zoom-in w-full max-w-[340px]" style={{ transformOrigin: ZOOM_ORIGIN[load.muscle] ?? '50% 30%' }}>
+        <div className="text-center text-[13px]"><b>{load.label}</b> <span className="text-ink2">· {view.note.toLowerCase()} · series en 7 días</span></div>
+        <PartDiagram muscle={load.muscle} levelOf={(p) => of(p)?.level ?? 0} part={part} onPart={onPart} className="mt-2"
+          caption={(p) => { const x = of(p); return x && x.sets > 0 ? `· ${setsText(x.sets)}` : undefined; }} />
+        <p className="mt-3 min-h-[38px] text-center text-[12.5px] leading-snug text-ink2" aria-live="polite">
+          {part && chosen
+            ? <><b className="text-ink">{MUSCLE_PART_LABEL[part]}</b>: {setsText(chosen.sets)} {chosen.sets === 1 ? 'serie' : 'series'} en 7 días ({LEVEL_LABEL[chosen.level].toLowerCase()}). Abajo, sus ejercicios.</>
+            : 'Toca una parte: verás lo que lleva y los ejercicios que más la trabajan.'}
+        </p>
+      </div>
+      <button type="button" className="press vol-soft absolute left-1 top-1 flex min-h-11 items-center gap-1 rounded-full bg-surface px-3 text-[13px] font-semibold" onClick={onClose}>
+        <span aria-hidden>←</span> Cuerpo entero
+      </button>
+    </div>
   );
 }

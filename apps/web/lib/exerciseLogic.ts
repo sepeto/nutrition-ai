@@ -354,7 +354,7 @@ export function effortOf(e: Pick<ExerciseDTO, 'focus'>, muscle: MuscleId, part: 
   const f = e.focus?.find((x) => x.muscle === muscle);
   if (!f) return null;
   const p = part ? f.parts.find((x) => x.part === part) : null;
-  return p ? { share: p.share, level: f.level, text: `${p.share} % va a esta parte` } : { share: f.share, level: f.level, text: `Lo trabaja ${FOCUS_WORD[f.level].toLowerCase()}` };
+  return p ? { share: Math.round((f.share * p.share) / 100), level: f.level, text: `${p.share} % a esta parte` } : { share: f.share, level: f.level, text: `Lo trabaja ${FOCUS_WORD[f.level].toLowerCase()}` };
 }
 
 /**

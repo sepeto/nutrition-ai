@@ -239,14 +239,17 @@ const NAMED_SHARE: Record<number, number[]> = { 1: [0.65], 2: [0.5, 0.35], 3: [0
 export const focusLevel = (share: number): 1 | 2 | 3 => (share >= 0.8 ? 3 : share >= 0.45 ? 2 : 1);
 
 /** Tanto por ciento de cada parte de un músculo en un ejercicio (enteros que suman 100), de mayor a menor. Vacío si el músculo no se divide. */
-export function partSplit(muscle: MuscleId, parts: readonly string[]): PartShareDTO[] {
+export function partSplit(muscle: MuscleId, parts: readonly string[], isolated = false): PartShareDTO[] {
   const all = partsOf(muscle);
   if (!all.length) return [];
   const named = [...new Set(parts)].filter((p): p is MusclePartId => (all as readonly string[]).includes(p));
   const raw = new Map<MusclePartId, number>();
   if (!named.length) for (const p of all) raw.set(p, DEFAULT_PART_SHARE[p]);
   else {
-    const given = named.length === all.length ? (all.length === 2 ? [0.6, 0.4] : NAMED_SHARE[3]!) : NAMED_SHARE[named.length]!;
+    let given = named.length === all.length ? (all.length === 2 ? [0.6, 0.4] : NAMED_SHARE[3]!) : NAMED_SHARE[named.length]!;
+    // Una sola parte nombrada: 65 % (80 % si el ejercicio la aísla) y nunca menos que su reparto normal más un margen
+    // (nombrar el centro del glúteo no puede darle menos que no nombrar nada).
+    if (named.length === 1) given = [Math.max(isolated ? 0.8 : given[0]!, Math.min(0.9, DEFAULT_PART_SHARE[named[0]!] + 0.12))];
     named.forEach((p, i) => raw.set(p, given[i]!));
     const rest = all.filter((p) => !named.includes(p));
     const left = 1 - given.reduce((s, x) => s + x, 0);
@@ -268,8 +271,10 @@ export function exerciseFocus(primary: readonly string[], secondary: readonly st
   const valid = (list: readonly string[]) => [...new Set(list)].filter((m): m is MuscleId => (MUSCLES as readonly string[]).includes(m));
   const main = valid(primary);
   const support = valid(secondary).filter((m) => !main.includes(m));
+  // Aislamiento: un solo músculo principal y como mucho uno de apoyo (elevaciones laterales, abducciones, cuello). Solo cuenta para las partes de ese principal.
+  const isolated = main.length === 1 && support.length <= 1;
   const item = (muscle: MuscleId, share: number): ExerciseFocusDTO =>
-    ({ muscle, label: MUSCLE_LABEL[muscle], share: Math.round(share * 100), level: focusLevel(share), parts: partSplit(muscle, parts) });
+    ({ muscle, label: MUSCLE_LABEL[muscle], share: Math.round(share * 100), level: focusLevel(share), parts: partSplit(muscle, parts, isolated && muscle === main[0]) });
   const list = [
     ...main.map((m, i) => item(m, PRIMARY_SHARE[Math.min(i, PRIMARY_SHARE.length - 1)]!)),
     ...support.map((m, i) => item(m, SECONDARY_SHARE[Math.min(i, SECONDARY_SHARE.length - 1)]!)),

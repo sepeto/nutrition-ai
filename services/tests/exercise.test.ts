@@ -278,3 +278,18 @@ describe('el orden del catálogo es la importancia de cada músculo', () => {
     expect(exercise.orderedMuscles(['triceps', 'pecho', 'triceps', 'espalda'])).toEqual(['triceps', 'pecho']);
   });
 });
+
+describe('reparto por partes: aislamiento y partes grandes', () => {
+  const split = (name: string, muscle: string) => { const e = EXERCISES.find((x) => x.name === name)!; return exercise.exerciseFocus(e.primary, e.secondary, e.parts).find((f) => f.muscle === muscle)!.parts.map((p) => [p.part, p.share]); };
+
+  it('nombrar el centro del glúteo nunca le da menos que no nombrar nada', () => {
+    expect(split('Hip thrust', 'gluteos')[0]).toEqual(['gluteos.mayor', 87]);
+    expect(exercise.partSplit('gluteos', [])[0]).toEqual({ part: 'gluteos.mayor', label: 'Centro', share: 75 });
+  });
+
+  it('un aislamiento concentra más (80 %) que un compuesto (65 %)', () => {
+    expect(exercise.partSplit('hombros', ['hombros.lateral'], true)[0]!.share).toBe(80);
+    expect(exercise.partSplit('hombros', ['hombros.lateral'])[0]!.share).toBe(65);
+    expect(split('Press inclinado con mancuernas', 'pecho')[0]).toEqual(['pecho.superior', 65]); // con dos apoyos, no es aislamiento
+  });
+});

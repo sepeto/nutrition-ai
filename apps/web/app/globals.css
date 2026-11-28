@@ -123,10 +123,16 @@ button:disabled { cursor: default; opacity: 0.5; }
 /* Partes del músculo en el dibujo: la elegida sube y gana color; las demás se apagan. */
 .part { cursor: pointer; transform-box: fill-box; transform-origin: center; transition: opacity 0.25s ease, filter 0.25s ease, transform 0.32s cubic-bezier(0.2, 1.3, 0.4, 1), stroke-width 0.2s ease; }
 .part-on { transform: translateY(-3px) scale(1.08);
-  filter: drop-shadow(0 0 0.6px var(--ink)) drop-shadow(0 7px 7px rgba(0, 0, 0, 0.34)) drop-shadow(0 0 9px color-mix(in srgb, var(--move) 65%, transparent)) saturate(1.35);
+  filter: drop-shadow(0 0 0.6px var(--ink)) drop-shadow(0 7px 7px rgba(0, 0, 0, 0.34)) drop-shadow(0 0 9px color-mix(in srgb, var(--glow, var(--move)) 65%, transparent)) saturate(1.35);
   animation: part-glow 0.55s ease-out; }
-@keyframes part-glow { 40% { filter: drop-shadow(0 0 0.6px var(--ink)) drop-shadow(0 9px 9px rgba(0, 0, 0, 0.34)) drop-shadow(0 0 20px var(--move)) saturate(1.5) brightness(1.1); } }
+@keyframes part-glow { 40% { filter: drop-shadow(0 0 0.6px var(--ink)) drop-shadow(0 9px 9px rgba(0, 0, 0, 0.34)) drop-shadow(0 0 20px var(--glow, var(--move))) saturate(1.5) brightness(1.1); } }
 .part-dim { opacity: 0.6; filter: saturate(0.6) brightness(1.03); }
+.part-still { transform-box: fill-box; transform-origin: center; }
+.vol-flat { background: linear-gradient(180deg, color-mix(in srgb, var(--surface) 86%, white) 0%, var(--surface) 60%); }
+/* Zoom del músculo sobre el cuerpo: el cuerpo se desenfoca detrás y el dibujo crece desde donde está el músculo. */
+.zoom-veil { background: color-mix(in srgb, var(--surface) 93%, transparent); backdrop-filter: blur(14px) saturate(0.7); -webkit-backdrop-filter: blur(14px) saturate(0.7); animation: veil-in 0.25s ease-out both; }
+.zoom-in { animation: zoom-in 0.5s cubic-bezier(0.2, 1.15, 0.35, 1) both; }
+@keyframes zoom-in { from { opacity: 0; transform: scale(0.22); filter: blur(4px); } 60% { opacity: 1; filter: none; } }
 /* Velo tras un detalle abierto y plegado suave de los que viven dentro de la tarjeta. */
 .veil { animation: veil-in 0.2s ease-out both; }
 @keyframes veil-in { from { opacity: 0; } }
@@ -141,7 +147,7 @@ button:disabled { cursor: default; opacity: 0.5; }
   .vol-soft { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 20px -12px rgba(0, 0, 0, 0.6); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pop, .row-in, .bar-grow, .veil, .part-on { animation: none; }
+  .pop, .row-in, .bar-grow, .veil, .part-on, .zoom-veil, .zoom-in { animation: none; }
   .press, .part, .fold, .turn { transition: none; }
   .press:active, .part-on { transform: none; }
 }

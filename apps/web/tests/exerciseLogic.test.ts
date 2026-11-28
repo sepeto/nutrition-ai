@@ -373,7 +373,7 @@ describe('lo que un ejercicio le dedica a cada músculo y a cada parte (números
   it('el texto de la fila: del músculo entero o de la parte que se mira', () => {
     expect(effortOf(inclinado, 'pecho')).toEqual({ share: 100, level: 3, text: 'Lo trabaja mucho' });
     expect(effortOf(inclinado, 'hombros')).toMatchObject({ share: 50, text: 'Lo trabaja bastante' });
-    expect(effortOf(inclinado, 'pecho', 'pecho.superior')).toEqual({ share: 75, level: 3, text: '75 % va a esta parte' });
+    expect(effortOf(inclinado, 'pecho', 'pecho.superior')).toEqual({ share: 75, level: 3, text: '75 % a esta parte' });
     expect(effortOf(inclinado, 'biceps')).toBeNull();
   });
 

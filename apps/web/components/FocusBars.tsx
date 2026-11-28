@@ -3,18 +3,25 @@
 // se dividen en partes, un desplegable con el reparto entre ellas. Los números vienen de la API (`ExerciseDTO.focus`):
 // aquí solo se pintan. Lo usan la ficha «Cómo se hace» y el detalle del músculo tocado.
 import { useState } from 'react';
-import type { ExerciseFocusDTO, MuscleId, MusclePartId } from '@nutrition/shared';
+import { muscleOfPart, type ExerciseFocusDTO, type MuscleId, type MusclePartId } from '@nutrition/shared';
 import { FOCUS_WORD } from '@/lib/exerciseLogic';
+import { PartDiagram } from './PartDiagram';
 
 const FILL = ['var(--m0)', 'var(--m1)', 'var(--m2)', 'var(--m3)'] as const;
 
 // Cada parte, un tono del mismo rojo (la mayor, el más intenso); con una parte marcada, esa a tope y las demás apagadas.
 const tone = (part: MusclePartId, i: number, mark?: MusclePartId | null) => (mark ? (part === mark ? 1 : 0.3) : 1 - i * 0.28);
 
-/** Reparto de un músculo entre sus partes: una barra partida y la leyenda debajo. `mark` destaca una parte. */
+// Color de una parte en el dibujo según lo que el ejercicio le dedica: la que más, intensa; la que casi no, suave.
+const shareLevel = (share: number) => (share >= 45 ? 3 : share >= 20 ? 2 : share > 0 ? 1 : 0);
+
+/** Reparto de un músculo entre sus partes: el dibujo del músculo coloreado, una barra partida y la leyenda. `mark` destaca una parte. */
 export function PartSplit({ parts, mark }: { parts: ExerciseFocusDTO['parts']; mark?: MusclePartId | null }) {
+  const muscle = parts[0] ? muscleOfPart(parts[0].part) : null;
+  const shareOf = (p: MusclePartId) => parts.find((x) => x.part === p)?.share ?? 0;
   return (
     <div className="pop mt-1.5 rounded-xl bg-surface2 px-2.5 py-2">
+      {muscle && <PartDiagram muscle={muscle} levelOf={(p) => shareLevel(shareOf(p))} part={mark ?? null} caption={(p) => `${shareOf(p)} %`} short className="mx-auto mb-2 max-w-[230px]" />}
       <div className="flex h-4 gap-[2px] overflow-hidden rounded-full shadow-[inset_0_1px_2px_rgba(0,0,0,0.14)]" aria-hidden="true">
         {parts.map((p, i) => (
           <i key={p.part} className="bar-grow grid h-full place-items-center text-[10px] font-bold not-italic leading-none text-white first:rounded-l-full last:rounded-r-full"
