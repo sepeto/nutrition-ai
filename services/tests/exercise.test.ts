@@ -1,7 +1,8 @@
 // Cálculo puro de ejercicio: fórmula de kcal (cardio y fuerza, valores concretos), músculos, reparto semanal,
 // objetivo del día ajustado, balance de energía y coherencia del catálogo base que se siembra.
 import { describe, expect, it } from 'vitest';
-import { MUSCLE_PART_IDS, MUSCLE_PARTS, MUSCLES, muscleOfPart } from '@nutrition/shared';
+import { MUSCLE_PART_IDS, MUSCLE_PARTS, MUSCLES, animationFor, muscleOfPart } from '@nutrition/shared';
+import { HOW_TO } from '../../database/prisma/exerciseHowTo';
 import { EXERCISES } from '../../database/prisma/exercises';
 import { exercise, profile } from '../src/index';
 
@@ -188,6 +189,23 @@ describe('partes del músculo y estiramientos', () => {
     for (const p of MUSCLE_PART_IDS) expect(EXERCISES.filter((e) => e.stretch && !e.warmup && e.parts.includes(p)).length, p).toBeGreaterThanOrEqual(1);
     for (const m of MUSCLES) expect(EXERCISES.filter((e) => e.warmup && e.primary.includes(m)).length, m).toBeGreaterThanOrEqual(1);
     for (const e of EXERCISES.filter((x) => x.warmup)) expect(e.stretch, e.name).toBe(true);
+  });
+
+  it('pecho, hombros y glúteos: cada parte tiene ejercicios en casa y fuera, y todos explican cómo se hacen (pasos o animación)', () => {
+    for (const name of Object.keys(HOW_TO)) expect(EXERCISES.some((e) => e.name === name), name).toBe(true);
+    for (const steps of Object.values(HOW_TO)) { expect(steps.length).toBe(3); for (const s of steps) expect(s.length).toBeLessThanOrEqual(140); }
+    for (const m of ['pecho', 'hombros', 'gluteos'] as const) {
+      for (const p of MUSCLE_PARTS[m]) {
+        // «suyos»: los que nombran esa parte la primera de ese músculo (es donde más trabajan).
+        const own = EXERCISES.filter((e) => !e.stretch && e.primary.includes(m) && e.parts.find((x) => muscleOfPart(x as never) === m) === p);
+        expect(own.length, p).toBeGreaterThanOrEqual(3);
+        expect(own.some((e) => e.equipment === 'NONE'), `${p} en casa`).toBe(true);
+        expect(own.some((e) => e.equipment !== 'NONE'), `${p} con material`).toBe(true);
+      }
+      for (const e of EXERCISES.filter((x) => !x.stretch && x.kind === 'STRENGTH' && x.primary.includes(m) && x.parts.some((p) => muscleOfPart(p as never) === m))) {
+        expect(Boolean(e.howTo?.length) || animationFor(e.name) !== null, e.name).toBe(true);
+      }
+    }
   });
 
   it('todos los músculos tienen con qué estirarse y cada estiramiento explica cómo se hace en dos a cuatro pasos', () => {

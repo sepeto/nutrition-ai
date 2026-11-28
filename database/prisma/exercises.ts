@@ -9,6 +9,7 @@
 // Calentamientos (`wu`): movilidad suave para antes de entrenar; se guardan como estiramientos (no suman carga) con
 // `warmup`. Hay al menos un calentamiento por músculo y un estiramiento por músculo y por cada una de sus partes.
 // Hay al menos uno por músculo y cada uno lleva su «cómo se hace» (`howTo`): postura, qué mover y dónde se nota o qué evitar.
+import { HOW_TO } from './exerciseHowTo';
 
 export type SeedExercise = {
   name: string;
@@ -38,7 +39,7 @@ const st = (name: string, primary: string[], parts: string[], howTo: string[]): 
 /** Calentamiento: movilidad suave, series × segundos, sin material; no suma carga. */
 const wu = (name: string, primary: string[], parts: string[], howTo: string[]): SeedExercise => ({ ...st(name, primary, parts, howTo), warmup: true });
 
-export const EXERCISES: SeedExercise[] = [
+const BASE: SeedExercise[] = [
   // ── Peso corporal ──
   s('Flexiones', 8.0, 'NONE', ['pecho', 'triceps'], ['hombros', 'abdominales'], undefined, ['pecho.medio', 'hombros.anterior']),
   s('Sentadillas', 5.0, 'NONE', ['cuadriceps', 'gluteos'], ['isquios', 'lumbares'], undefined, ['gluteos.mayor']),
@@ -81,12 +82,17 @@ export const EXERCISES: SeedExercise[] = [
   s('Press inclinado con mancuernas', 5.0, 'DUMBBELLS', ['pecho'], ['hombros', 'triceps'], undefined, ['pecho.superior', 'hombros.anterior']),
   s('Flexiones con pies elevados', 8.0, 'NONE', ['pecho', 'triceps'], ['hombros', 'abdominales'], undefined, ['pecho.superior', 'hombros.anterior']),
   s('Aperturas con mancuernas', 3.5, 'DUMBBELLS', ['pecho'], ['hombros'], undefined, ['pecho.medio', 'hombros.anterior']),
+  s('Aperturas inclinadas con mancuernas', 3.5, 'DUMBBELLS', ['pecho'], ['hombros'], undefined, ['pecho.superior', 'hombros.anterior']),
+  s('Cruce de poleas de abajo arriba', 3.5, 'GYM', ['pecho'], ['hombros'], undefined, ['pecho.superior', 'hombros.anterior']),
   s('Cruce de poleas', 3.5, 'GYM', ['pecho'], ['hombros'], undefined, ['pecho.medio', 'hombros.anterior']),
   s('Flexiones con manos elevadas', 3.8, 'NONE', ['pecho', 'triceps'], ['hombros'], undefined, ['pecho.inferior', 'hombros.anterior']),
   s('Elevaciones frontales', 3.5, 'DUMBBELLS', ['hombros'], [], undefined, ['hombros.anterior']),
   s('Press Arnold', 5.0, 'DUMBBELLS', ['hombros'], ['triceps', 'trapecio'], undefined, ['hombros.anterior', 'hombros.lateral']),
   s('Pájaros con mancuernas', 3.5, 'DUMBBELLS', ['hombros'], ['trapecio', 'dorsales'], undefined, ['hombros.posterior']),
   s('Face pull (tirón a la cara)', 3.5, 'GYM', ['hombros'], ['trapecio'], undefined, ['hombros.posterior']),
+  s('Elevaciones laterales con botellas de agua', 3.5, 'NONE', ['hombros'], ['trapecio'], undefined, ['hombros.lateral']),
+  s('Pájaros en máquina', 3.5, 'GYM', ['hombros'], ['trapecio'], undefined, ['hombros.posterior']),
+  s('Separar la banda con los brazos estirados', 3.5, 'OTHER', ['hombros'], ['trapecio'], undefined, ['hombros.posterior']),
   s('Hip thrust', 6.0, 'GYM', ['gluteos'], ['isquios', 'cuadriceps'], undefined, ['gluteos.mayor']),
   s('Patada de glúteo', 3.5, 'NONE', ['gluteos'], ['isquios', 'lumbares'], undefined, ['gluteos.mayor']),
   s('Abducción de cadera tumbado', 3.5, 'NONE', ['gluteos'], [], undefined, ['gluteos.medio', 'gluteos.menor']),
@@ -106,6 +112,8 @@ export const EXERCISES: SeedExercise[] = [
   s('Elevaciones laterales con banda', 3.5, 'OTHER', ['hombros'], ['trapecio'], undefined, ['hombros.lateral']),
   s('Pájaros tumbado boca abajo', 3.5, 'NONE', ['hombros'], ['trapecio', 'dorsales'], undefined, ['hombros.posterior']),
   s('Máquina de abductores', 3.5, 'GYM', ['gluteos'], [], undefined, ['gluteos.medio', 'gluteos.menor']),
+  s('Abducción de cadera de pie en polea', 3.5, 'GYM', ['gluteos'], [], undefined, ['gluteos.medio', 'gluteos.menor']),
+  s('Almeja invertida', 3.5, 'NONE', ['gluteos'], [], undefined, ['gluteos.menor']),
   s('Puente de glúteo a una pierna', 3.8, 'NONE', ['gluteos'], ['isquios', 'lumbares'], undefined, ['gluteos.mayor', 'gluteos.medio']),
   // ── Estiramientos (para después de entrenar; no suman carga) ──
   // Pecho y hombros
@@ -310,3 +318,6 @@ export const EXERCISES: SeedExercise[] = [
   c('Pádel', 6.0, 'OTHER', ['cuadriceps', 'gemelos'], ['hombros', 'antebrazos', 'gluteos']),
   c('Fútbol', 7.0, 'OTHER', ['cuadriceps', 'gemelos'], ['isquios', 'gluteos']),
 ];
+
+/** El catálogo base, con el «cómo se hace» de los ejercicios de fuerza que lo tienen escrito (`exerciseHowTo.ts`). */
+export const EXERCISES: SeedExercise[] = BASE.map((e) => (e.howTo || !HOW_TO[e.name] ? e : { ...e, howTo: HOW_TO[e.name] }));

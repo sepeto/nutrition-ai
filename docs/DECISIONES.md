@@ -694,3 +694,13 @@ cerrada de músculos, así que no hay estiramiento propio de la cara interna del
 - **Calentamientos.** Uno o más por músculo, con sus pasos. Se guardan como `stretch` + `warmup`: «no suma carga» ya
   estaba resuelto en una docena de sitios para los estiramientos y un calentamiento se comporta igual; `warmup` solo
   los distingue al enseñarlos. Se apuntan con 1 × 30 s. En el buscador salen dentro del filtro «Estirar».
+
+## Ejercicios por parte, completos (2026-11-29)
+
+Pecho, deltoides y glúteo: cada una de sus nueve partes tiene al menos tres ejercicios en los que es la que más trabaja,
+alguno sin material y alguno con (lo exige un test; faltaba, por ejemplo, algo en casa para el lado del hombro). Cada
+uno explica cómo se hace: los que tienen animación, con ella; el resto, con tres pasos escritos a mano en
+`database/prisma/exerciseHowTo.ts` (aparte del catálogo para no alargar cada línea). No se han añadido animaciones: la
+figura de perfil no distingue un press inclinado de uno plano ni unas elevaciones laterales, y una animación que no
+enseña la diferencia confunde más que el texto. La ficha dice dónde trabaja con una frase y abre el dibujo del músculo
+con la parte marcada.

@@ -4,7 +4,7 @@
 // ejercicios sin animación no dejan hueco: simplemente no hay bloque de animación. Se abre desde cualquier lista.
 import type { ReactNode } from 'react';
 import { EQUIPMENT_LABEL, type ExerciseDTO } from '@nutrition/shared';
-import { STRETCH_NOTE, WARMUP_NOTE, amountMode, aroundExercise, exerciseLevels, muscleNames, shortName } from '@/lib/exerciseLogic';
+import { STRETCH_NOTE, WARMUP_NOTE, amountMode, aroundExercise, exerciseLevels, mainWork, muscleNames, shortName } from '@/lib/exerciseLogic';
 import { useCatalog } from '@/lib/useCatalog';
 import { moveFor } from '@/lib/moveFrames';
 import { MoveAnimation } from './MoveAnimation';
@@ -47,6 +47,7 @@ export function musclesLine(e: Pick<ExerciseDTO, 'primaryMuscles' | 'secondaryMu
 
 export function ExerciseInfoSheet({ exercise, onClose, footer, onOpen }: { exercise: ExerciseDTO; onClose: () => void; footer?: ReactNode; /** Abrir la ficha de otro ejercicio (su calentamiento o su estiramiento). */ onOpen?: (e: ExerciseDTO) => void }) {
   const { catalog } = useCatalog();
+  const main = exercise.stretch ? null : mainWork(exercise);
   const around = catalog && onOpen ? aroundExercise(catalog, exercise) : { warmup: null, stretch: null };
   const link = (label: string, e: ExerciseDTO) => (
     <button key={e.id} type="button" className="press flex min-h-11 w-full items-center gap-2 border-t border-grid text-left first:border-t-0" onClick={() => onOpen?.(e)}>
@@ -59,7 +60,7 @@ export function ExerciseInfoSheet({ exercise, onClose, footer, onOpen }: { exerc
     <Sheet title={exercise.name} subtitle={hasMove(exercise) || hasSteps(exercise) ? 'Cómo se hace' : 'Qué trabaja'} onClose={onClose} footer={footer}>
       <div className="flex flex-col gap-4">
         {exercise.animation && hasMove(exercise) && <MoveAnimation id={exercise.animation} primary={exercise.primaryMuscles} secondary={exercise.secondaryMuscles} />}
-        {hasSteps(exercise) && (
+        {hasSteps(exercise) && !hasMove(exercise) && (
           <div className="card vol-soft">
             <div className="card-title">Cómo se hace</div>
             <ol className="mt-1 flex flex-col gap-2.5">
@@ -74,11 +75,12 @@ export function ExerciseInfoSheet({ exercise, onClose, footer, onOpen }: { exerc
           </div>
         )}
         <div className="card vol-soft">
-          <div className="card-title">{exercise.warmup ? 'Qué calienta' : exercise.stretch ? 'Qué estira' : 'Qué trabaja y cuánto'}</div>
-          {!exercise.stretch && <div className="card-sub !mb-1">Comparado con el músculo que más trabaja en este ejercicio. {exercise.focus?.some((f) => f.parts.length) ? 'Toca un músculo con partes para ver su reparto.' : ''}</div>}
+          <div className="card-title">{exercise.warmup ? 'Qué calienta' : exercise.stretch ? 'Qué estira' : 'Dónde trabaja'}</div>
+          {main && <p className="text-[14px] font-semibold leading-snug">{main.text}</p>}
+          {!exercise.stretch && <div className="card-sub !mb-1">Cada barra, comparada con el músculo que más trabaja. {exercise.focus?.some((f) => f.parts.length) ? 'Toca un músculo para ver cómo se reparte entre sus partes.' : ''}</div>}
           <div className="mt-2 flex items-start gap-3">
             <div className="w-[128px] flex-none"><MuscleMap levels={exerciseLevels(exercise)} size={128} /></div>
-            <div className="min-w-0 flex-1"><FocusBars focus={exercise.focus ?? []} /></div>
+            <div className="min-w-0 flex-1"><FocusBars focus={exercise.focus ?? []} highlight={main?.muscle ?? null} mark={main?.part ?? null} /></div>
           </div>
           <p className="mt-2 text-[12.5px] text-ink2"><span className="font-semibold text-muted">Material:</span> {EQUIPMENT_LABEL[exercise.equipment]}</p>
           <p className="mt-2 border-t border-grid pt-2 text-[12.5px] text-ink2">

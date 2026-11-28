@@ -5,7 +5,7 @@ import { CatalogEntryInputSchema, RoutineInputSchema, type ExerciseDTO, type Rou
 import {
   AMOUNT_PRESETS, amountMode, amountText, defaultAmount, exerciseLevels, filterExercises, groupByWeekday, loadText, muscleNames, newRoutineRow, nudge, parseAmount,
   routineToRows, rowAmount, rowsToRoutineInput, toEntryInput, weekBarScale, weekdayName, withAmount, workoutTitle,
-  correctedAmount, stretchesForDay, STRETCH_AMOUNT, aroundExercise, WARMUP_AMOUNT, dayPhrase, lastWorkedText, placeLabel, suggestionsIn, REASON_LABEL, PERIOD_WHEN, setsDelta, effectiveToday, entryPatch, kcalText, lateNightNote, LEVEL_LABEL, levelHelp, sessionKind, starterExercises, workedText, shortName, suggestionWhy, suggestionsOfPart, stretchesOfPart, previewLead, stretchLead, isNeckHold, effortOf,
+  correctedAmount, stretchesForDay, STRETCH_AMOUNT, aroundExercise, WARMUP_AMOUNT, mainWork, dayPhrase, lastWorkedText, placeLabel, suggestionsIn, REASON_LABEL, PERIOD_WHEN, setsDelta, effectiveToday, entryPatch, kcalText, lateNightNote, LEVEL_LABEL, levelHelp, sessionKind, starterExercises, workedText, shortName, suggestionWhy, suggestionsOfPart, stretchesOfPart, previewLead, stretchLead, isNeckHold, effortOf,
 } from '../lib/exerciseLogic';
 
 const ex = (over: Partial<ExerciseDTO> & { id: string; name: string }): ExerciseDTO => ({
@@ -418,5 +418,14 @@ describe('calentamientos y «antes y después»', () => {
     expect(placeLabel(catalog[0]!)).toBe('Calentamiento');
     expect(shortName(catalog[0]!)).toBe('W-pecho');
     expect(defaultAmount(catalog[0]!, null)).toEqual(WARMUP_AMOUNT);
+  });
+});
+
+describe('dónde trabaja un ejercicio', () => {
+  const focus = (parts: { part: 'pecho.superior' | 'pecho.medio'; share: number }[]) => [{ muscle: 'pecho' as const, label: 'Pecho', share: 100, level: 3 as const, parts: parts.map((p) => ({ ...p, label: p.part })) }];
+  it('dice el músculo principal y la parte que más se lleva; si ninguna destaca, solo el músculo', () => {
+    expect(mainWork({ focus: focus([{ part: 'pecho.superior', share: 65 }, { part: 'pecho.medio', share: 23 }]) })).toEqual({ muscle: 'pecho', part: 'pecho.superior', text: 'Pecho, sobre todo la parte superior (65 %)' });
+    expect(mainWork({ focus: focus([{ part: 'pecho.medio', share: 40 }, { part: 'pecho.superior', share: 35 }]) })).toMatchObject({ part: null, text: 'Pecho' });
+    expect(mainWork({ focus: [] })).toBeNull();
   });
 });

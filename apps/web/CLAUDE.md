@@ -130,6 +130,8 @@ Móvil primero. Una sola página con cuatro pestañas (Chat · Hoy · Ejercicio 
   y su estiramiento, que abren su propia ficha.
 - Partes sobre el 3D: `PART_BANDS` (`lib/body3d/logic.ts`) ya no son franjas rectas sino abanicos que siguen las fibras
   (`partT`: la misma cuenta en el sombreador y en el toque). El glúteo tiene tres partes: mayor, medio y menor.
+- Ficha de un ejercicio (`ExerciseInfoSheet`): animación si la hay o, si no, sus pasos (`howTo`); «Dónde trabaja» con una
+  frase (`mainWork`: músculo y parte que más se lleva) y el reparto de ese músculo ya abierto; y «Antes / Después».
 - El cuello tiene trazado en `muscleShapes.ts` (frente y nuca) y dos relieves en `body3d/anatomy.ts`.
 - `ExercisePicker` — quinto filtro «Estirar» (un estiramiento solo sale ahí, no en «En casa») y los 14 músculos más
   «Todos» en rejilla de cinco.

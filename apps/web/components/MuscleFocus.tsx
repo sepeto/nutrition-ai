@@ -44,6 +44,7 @@ function Rows({ list, muscle, actions, part = null }: { list: MuscleSuggestionDT
     <ul>
       {list.map((s, i) => {
         const animated = hasMove(s.exercise);
+
         const effort = effortOf(s.exercise, muscle, part);
         // Bajo el nombre, una sola cosa: que ya es de los tuyos o, si no, dónde se hace.
         const why = s.reason === 'usual' ? suggestionWhy(s, muscle) : '';

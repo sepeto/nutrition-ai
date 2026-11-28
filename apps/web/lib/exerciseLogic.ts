@@ -484,3 +484,15 @@ export function aroundExercise(catalog: readonly ExerciseDTO[], e: Pick<Exercise
   const of = (warm: boolean) => catalog.filter((x) => x.stretch && Boolean(x.warmup) === warm && x.primaryMuscles.includes(muscle));
   return { warmup: pick(of(true)), stretch: pick(of(false)) };
 }
+
+/**
+ * Dónde trabaja sobre todo un ejercicio, en una frase: su músculo principal y, si ese músculo tiene partes, la que
+ * más se lleva («Pecho, sobre todo la parte superior (65 %)»). Sale de `focus`, que calcula el servidor.
+ */
+export function mainWork(e: Pick<ExerciseDTO, 'focus'>): { muscle: MuscleId; part: MusclePartId | null; text: string } | null {
+  const f = e.focus?.[0];
+  if (!f) return null;
+  const p = f.parts[0] ?? null;
+  const strong = p && p.share >= 45 ? p : null;
+  return { muscle: f.muscle, part: strong?.part ?? null, text: strong ? `${f.label}, sobre todo la parte ${MUSCLE_PART_LABEL[strong.part].toLowerCase()} (${strong.share} %)` : f.label };
+}
