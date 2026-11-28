@@ -98,13 +98,19 @@ async function judgeOne(run: RecordedRun, agent: JudgedAgent, ctx: JudgeContext)
   if (traceId) score(traceId, `meta-judge:${agent}`, m.agrees ? 1 : 0, m.rationale);
 }
 
+/**
+ * ¿Se juzga este turno? Los que tienen algún fallo, siempre (son pocos y los que más enseñan); el resto, según el
+ * muestreo configurado, CON o sin foto: desde el 28-11-2026 las fotos ya no se juzgan todas (eran un tercio de los
+ * turnos y la evaluación costaba más que el trabajo).
+ */
+export const shouldJudge = (failed: boolean, sampleRate: number, random = Math.random()): boolean => failed || random < sampleRate;
+
 /** Evalúa las ejecuciones de un turno según la configuración (activado, muestreo, modelos). No lanza errores. */
 export async function judgeRuns(recorded: RecordedRun[], ctx: JudgeContext): Promise<void> {
   if (!ctx.config.judges.enabled) return;
-  // Se decide por TURNO, no por agente: o se juzga el turno entero o nada. Los turnos con foto o con algún
-  // fallo se juzgan siempre (son los que más enseñan); el resto, según el muestreo configurado.
+  // Se decide por TURNO, no por agente: o se juzga el turno entero o nada.
   const failed = recorded.some((r) => r.stats.status !== 'OK' || r.stats.toolCalls.some((t) => !t.ok));
-  if (!ctx.photos.length && !failed && Math.random() >= ctx.config.judges.sampleRate) return;
+  if (!shouldJudge(failed, ctx.config.judges.sampleRate)) return;
   for (const run of recorded) {
     const agent = JUDGED_AGENTS.find((a) => a === run.stats.agent);
     if (!agent || run.stats.status !== 'OK') continue;
