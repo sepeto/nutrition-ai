@@ -666,3 +666,15 @@ una sola tarjeta que se lee de arriba abajo: qué músculo (y parte) es y cuánt
 Estirar» y la lista. Elegir una parte, en el cuerpo o en la fila, solo cambia el título, una frase y la lista. Se quitan
 `MuscleTip` y el panel plegable; las series por parte se leen en las etiquetas del cuerpo y la ficha completa sigue
 detrás de «Más detalle». Cada fila dice una cosa: con parte, cuánto le dedica; sin ella, dónde se hace.
+
+## Cómo estirar cada músculo (2026-11-28)
+
+Solo había 8 estiramientos (pecho, hombros, glúteos y cuello) y ninguno decía cómo se hace. Ahora hay 25, al menos uno
+por cada uno de los 14 músculos y varios para los que más se piden (lumbares, glúteos, isquios, cuádriceps, pecho). Cada
+uno lleva `howTo`: dos o tres pasos cortos (postura, qué mover, dónde se nota o qué evitar), escritos a mano en el
+catálogo base y guardados en la base de datos (columna nueva `ExerciseCatalog.howTo`), no en la web: así llegan igual a
+cualquier pantalla y al chat. No hay animación: una figura de palo estirando no era creíble; el texto sí.
+Se integran en tres sitios: la pestaña «Estirar» de la tarjeta del músculo (primer paso en la fila), la ficha del
+ejercicio (pasos numerados) y «Estira lo de hoy», que tras una sesión propone un estiramiento por músculo principal
+trabajado y lo apunta de un toque (2 × 30 s). Siguen sin contar como series ni carga. No hay «aductores» en la lista
+cerrada de músculos, así que no hay estiramiento propio de la cara interna del muslo; añadirlo es añadir un músculo.

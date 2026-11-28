@@ -120,6 +120,10 @@ Móvil primero. Una sola página con cuatro pestañas (Chat · Hoy · Ejercicio 
   de cada parte están en las etiquetas del cuerpo 3D), pestañas «Fortalecer / Estirar» y la lista filtrada por la parte
   (`suggestionsOfPart`). Cada fila: nombre y una sola línea (con parte, «N % a esta parte»; sin ella, dónde se hace).
   No añadir aquí paneles desplegables ni repetir datos que ya salen en el cuerpo: se quitaron por liosos.
+- Estiramientos: hay al menos uno por músculo y cada uno trae `ExerciseDTO.howTo` (pasos de «cómo se hace», del catálogo).
+  La pestaña «Estirar» de la tarjeta enseña el primer paso en cada fila; `ExerciseInfoSheet` los lista numerados.
+  `components/StretchToday.tsx` («Estira lo de hoy», bajo las sesiones): un estiramiento por músculo principal trabajado
+  ese día (`stretchesForDay`), que se apunta de un toque con 2 × 30 s; el músculo ya estirado sale de la lista.
 - El cuello tiene trazado en `muscleShapes.ts` (frente y nuca) y dos relieves en `body3d/anatomy.ts`.
 - `ExercisePicker` — quinto filtro «Estirar» (un estiramiento solo sale ahí, no en «En casa») y los 14 músculos más
   «Todos» en rejilla de cinco.

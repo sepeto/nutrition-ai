@@ -20,6 +20,7 @@ import { ExerciseInfoSheet, InfoIcon, hasMove } from './ExerciseInfo';
 import { BodyFigure } from './BodyFigure';
 import { MuscleFocusCard, MuscleHint, MuscleSheet, MuscleZoom, useFocus, type MuscleFocusActions } from './MuscleFocus';
 import { hasPartDiagram } from './PartDiagram';
+import { StretchToday } from './StretchToday';
 import { LevelDot } from './MuscleMap';
 import { RoutineEditor } from './RoutineEditor';
 import { Sheet } from './Sheet';
@@ -385,6 +386,7 @@ export function ExerciseView() {
                 <>
                   <h2 className="section">{isToday ? 'Sesiones de hoy' : 'Sesiones del día'}</h2>
                   {day.workouts.map((w) => <WorkoutCard key={w.id} workout={w} />)}
+                  <StretchToday muscles={day.primaryMuscles} done={new Set(day.workouts.flatMap((w) => w.entries.map((e) => e.exercise.id)))} onQuick={focusActions.onQuick} onInfo={setInfo} />
                 </>
               )}
 

@@ -265,7 +265,7 @@ export function defaultAmount(exercise: ExerciseDTO, last?: ExerciseAmount | nul
   const mode = amountMode(exercise);
   if (mode === 'minutes') return { minutes: last?.minutes ?? 30, sets: null, reps: null, weightKg: null };
   if (last?.sets != null && last.reps != null) return { minutes: null, sets: last.sets, reps: last.reps, weightKg: last.weightKg ?? null };
-  if (exercise.stretch) return { minutes: null, sets: 2, reps: 30, weightKg: null };
+  if (exercise.stretch) return { ...STRETCH_AMOUNT };
   if (isNeckHold(exercise)) return { minutes: null, sets: 3, reps: 10, weightKg: null };
   return { minutes: null, sets: 3, reps: mode === 'hold' ? 30 : 12, weightKg: null };
 }
@@ -435,4 +435,31 @@ export function starterExercises(catalog: readonly ExerciseDTO[]): ExerciseDTO[]
   const key = (s: string) => normalize(s);
   return STARTER_NAMES.flatMap((n) => { const hit = catalog.find((e) => key(e.name) === key(n)) ?? catalog.find((e) => key(e.name).startsWith(key(n))); return hit ? [hit] : []; })
     .filter((e, i, all) => all.indexOf(e) === i);
+}
+
+/** Con qué se apunta un estiramiento de un toque: 2 × 30 s. */
+export const STRETCH_AMOUNT: ExerciseAmount = { minutes: null, sets: 2, reps: 30, weightKg: null };
+export const STRETCH_NOTE = 'Aguanta 20-30 s sin rebotes: debe tirar, no doler. Si duele, afloja o déjalo. No cuentan como series.';
+
+/**
+ * «Estira lo de hoy»: un estiramiento del catálogo por cada músculo principal trabajado ese día, en ese orden. Se
+ * prefiere el que es sobre todo de ese músculo y lo estira entero. Un músculo que ya se ha estirado ese día (`done`: los
+ * ejercicios apuntados) sale de la lista.
+ * Es solo una selección del catálogo: no calcula nada.
+ */
+export function stretchesForDay(catalog: readonly ExerciseDTO[], muscles: readonly MuscleId[], done: ReadonlySet<string> = new Set(), max = 5): { muscle: MuscleId; exercise: ExerciseDTO }[] {
+  const out: { muscle: MuscleId; exercise: ExerciseDTO }[] = [];
+  const used = new Set(done);
+  const stretched = new Set(catalog.filter((e) => e.stretch && done.has(e.id)).flatMap((e) => e.primaryMuscles));
+  for (const muscle of muscles) {
+    if (out.length >= max) break;
+    if (stretched.has(muscle)) continue;
+    const mine = catalog.filter((e) => e.stretch && !used.has(e.id) && e.primaryMuscles.includes(muscle));
+    const score = (e: ExerciseDTO) => (e.primaryMuscles[0] === muscle ? 0 : 2) + (e.parts.some((p) => muscleOfPart(p) === muscle) ? 1 : 0);
+    const best = [...mine].sort((a, b) => score(a) - score(b))[0];
+    if (!best) continue;
+    used.add(best.id);
+    out.push({ muscle, exercise: best });
+  }
+  return out;
 }

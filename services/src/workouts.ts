@@ -20,7 +20,7 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 export const toExerciseDTO = (e: ExerciseCatalog): ExerciseDTO => ({
   id: e.id, name: e.name, kind: e.kind, met: e.met, secondsPerRep: e.secondsPerRep,
   primaryMuscles: cleanMuscles(e.primaryMuscles), secondaryMuscles: cleanMuscles(e.secondaryMuscles),
-  parts: cleanParts(e.parts), stretch: e.stretch, focus: exerciseFocus(e.primaryMuscles, e.secondaryMuscles, e.parts),
+  parts: cleanParts(e.parts), stretch: e.stretch, howTo: e.howTo, focus: exerciseFocus(e.primaryMuscles, e.secondaryMuscles, e.parts),
   equipment: e.equipment, videoUrl: e.videoUrl, animation: animationFor(e.name), source: e.source,
 });
 

@@ -6,6 +6,7 @@
 // no para medir un gasto real. Los músculos son ids de la lista cerrada de `shared` (MUSCLES) y las partes, de MUSCLE_PARTS.
 // EL ORDEN IMPORTA: en cada lista va primero el músculo (o la parte) que más trabaja; de ahí sale el reparto que se pinta.
 // Estiramientos: «stretching, mild» del Compendium (2,3 MET); se apuntan en series × segundos y no suman carga.
+// Hay al menos uno por músculo y cada uno lleva su «cómo se hace» (`howTo`): postura, qué mover y dónde se nota o qué evitar.
 
 export type SeedExercise = {
   name: string;
@@ -19,6 +20,8 @@ export type SeedExercise = {
   /** Partes concretas dentro de sus músculos; sin ellas trabaja el músculo entero. */
   parts: string[];
   stretch: boolean;
+  /** «Cómo se hace», en dos o tres pasos cortos. */
+  howTo?: string[];
 };
 
 const s = (name: string, met: number, equipment: SeedExercise['equipment'], primary: string[], secondary: string[] = [], secondsPerRep?: number, parts: string[] = []): SeedExercise =>
@@ -26,8 +29,8 @@ const s = (name: string, met: number, equipment: SeedExercise['equipment'], prim
 const c = (name: string, met: number, equipment: SeedExercise['equipment'], primary: string[], secondary: string[] = []): SeedExercise =>
   ({ name, kind: 'CARDIO', met, equipment, primary, secondary, parts: [], stretch: false });
 /** Estiramiento: series × segundos a 2,3 MET, sin material. */
-const st = (name: string, primary: string[], parts: string[] = []): SeedExercise =>
-  ({ name, kind: 'STRENGTH', met: 2.3, equipment: 'NONE', primary, secondary: [], secondsPerRep: 1, parts, stretch: true });
+const st = (name: string, primary: string[], parts: string[], howTo: string[]): SeedExercise =>
+  ({ name, kind: 'STRENGTH', met: 2.3, equipment: 'NONE', primary, secondary: [], secondsPerRep: 1, parts, stretch: true, howTo });
 
 export const EXERCISES: SeedExercise[] = [
   // ── Peso corporal ──
@@ -97,14 +100,111 @@ export const EXERCISES: SeedExercise[] = [
   s('Máquina de abductores', 3.5, 'GYM', ['gluteos'], [], undefined, ['gluteos.medio']),
   s('Puente de glúteo a una pierna', 3.8, 'NONE', ['gluteos'], ['isquios', 'lumbares'], undefined, ['gluteos.mayor', 'gluteos.medio']),
   // ── Estiramientos (para después de entrenar; no suman carga) ──
-  st('Estiramiento de pecho en la puerta', ['pecho']),
-  st('Estiramiento de pecho y hombro con manos atrás', ['pecho', 'hombros'], ['hombros.anterior']),
-  st('Estiramiento de hombro cruzado', ['hombros'], ['hombros.posterior']),
-  st('Estiramiento de glúteo: tobillo sobre la rodilla', ['gluteos']),
-  st('Estiramiento de glúteo: postura de la paloma', ['gluteos']),
-  st('Estiramiento de cuello: oreja al hombro', ['cuello', 'trapecio'], ['cuello.lados']),
-  st('Estiramiento de cuello: barbilla al pecho', ['cuello'], ['cuello.detras']),
-  st('Estiramiento de cuello: giro a cada lado', ['cuello'], ['cuello.lados']),
+  // Pecho y hombros
+  st('Estiramiento de pecho en la puerta', ['pecho'], [], [
+    'Apoya el antebrazo en el marco de una puerta, con el codo a la altura del hombro.',
+    'Da un paso adelante y gira el tronco hacia el lado contrario hasta notar que tira el pecho.',
+    'Con el codo más alto estiras la parte de abajo del pecho; más bajo, la de arriba. Cambia de lado.']),
+  st('Estiramiento de pecho y hombro con manos atrás', ['pecho', 'hombros'], ['hombros.anterior'], [
+    'De pie, entrelaza las manos detrás de la espalda.',
+    'Estira los brazos y sepáralos del cuerpo, sacando pecho y juntando los omóplatos.',
+    'No arquees la zona lumbar ni adelantes la cabeza.']),
+  st('Estiramiento de hombro cruzado', ['hombros'], ['hombros.posterior'], [
+    'Cruza un brazo estirado por delante del pecho.',
+    'Con la otra mano, acércalo a ti empujando por encima del codo.',
+    'El hombro, bajo y lejos de la oreja: se nota en su parte de atrás.']),
+  // Brazos
+  st('Estiramiento de bíceps en la pared', ['biceps'], [], [
+    'De pie junto a una pared, apoya la palma detrás de ti a la altura del hombro, con el brazo estirado.',
+    'Gira el cuerpo despacio hacia el lado contrario.',
+    'Se nota en la cara de delante del brazo y en el hombro. Cambia de lado.']),
+  st('Estiramiento de tríceps tras la cabeza', ['triceps'], [], [
+    'Sube un brazo y dobla el codo: la mano cae entre los omóplatos.',
+    'Con la otra mano, empuja el codo suave hacia atrás y hacia dentro.',
+    'Costillas abajo, sin arquear la espalda. Cambia de lado.']),
+  st('Estiramiento de antebrazos: dedos hacia ti', ['antebrazos'], [], [
+    'Estira un brazo al frente con la palma hacia arriba.',
+    'Con la otra mano, lleva los dedos hacia abajo y hacia ti.',
+    'Repite con la palma hacia abajo para estirar la otra cara del antebrazo.']),
+  // Espalda
+  st('Estiramiento lumbar: rodillas al pecho', ['lumbares'], [], [
+    'Tumbado boca arriba, lleva las dos rodillas al pecho y abrázalas.',
+    'Deja que la zona lumbar se redondee y se apoye en el suelo.',
+    'Respira lento; puedes mecerte suave a los lados.']),
+  st('Estiramiento lumbar: postura del niño', ['lumbares', 'dorsales'], [], [
+    'De rodillas, siéntate sobre los talones y lleva el tronco adelante.',
+    'Brazos estirados al frente y la frente hacia el suelo.',
+    'Suelta el aire y deja caer el peso atrás: se alarga toda la espalda.']),
+  st('Estiramiento lumbar: giro tumbado', ['lumbares', 'gluteos'], [], [
+    'Tumbado boca arriba con los brazos en cruz, dobla una rodilla y crúzala al otro lado.',
+    'Los dos hombros siguen pegados al suelo; mira hacia el lado contrario.',
+    'Sin empujar la rodilla: deja que caiga por su peso. Cambia de lado.']),
+  st('Estiramiento lumbar: gato y vaca', ['lumbares', 'abdominales'], [], [
+    'A cuatro apoyos, redondea la espalda hacia el techo metiendo la barbilla.',
+    'Después deja bajar el vientre y mira al frente, sin forzar.',
+    'Alterna despacio, con la respiración: aquí no se aguanta, se mueve.']),
+  st('Estiramiento de dorsales agarrado a un marco', ['dorsales'], [], [
+    'Agárrate con las dos manos a un marco de puerta o a una barra, a la altura de la cintura.',
+    'Echa la cadera atrás y deja colgar el pecho entre los brazos.',
+    'Se nota en los costados. Lleva la cadera a un lado para cargar más ese costado.']),
+  st('Estiramiento de dorsales: inclinación lateral', ['dorsales'], [], [
+    'De pie, sube un brazo y agarra esa muñeca con la otra mano.',
+    'Inclínate hacia el lado contrario tirando suave de la muñeca.',
+    'Sin girar el tronco ni sacar la cadera. Cambia de lado.']),
+  st('Estiramiento de trapecio: mirada a la axila', ['trapecio', 'cuello'], ['cuello.detras'], [
+    'Sentado, gira la cabeza a medio camino hacia un lado y baja la barbilla, como mirando a la axila.',
+    'La mano de ese lado acompaña la cabeza, sin tirar.',
+    'El otro hombro, abajo: puedes agarrarte al asiento. Cambia de lado.']),
+  st('Estiramiento de abdominales: cobra', ['abdominales'], [], [
+    'Tumbado boca abajo, con las manos bajo los hombros.',
+    'Empuja y levanta el pecho dejando la cadera en el suelo.',
+    'Sube solo hasta donde la zona lumbar no moleste; hombros lejos de las orejas.']),
+  // Glúteos y piernas
+  st('Estiramiento de glúteo: tobillo sobre la rodilla', ['gluteos'], [], [
+    'Tumbado boca arriba, cruza un tobillo sobre la rodilla contraria.',
+    'Agarra el muslo de la pierna de abajo y tráelo hacia el pecho.',
+    'Se nota en el glúteo de la pierna cruzada. Cabeza y hombros, apoyados. Cambia de lado.']),
+  st('Estiramiento de glúteo: postura de la paloma', ['gluteos'], [], [
+    'Desde cuatro apoyos, lleva una rodilla adelante, hacia la mano de su lado, y estira la otra pierna atrás.',
+    'Con la cadera mirando al frente, baja el tronco sobre la pierna doblada hasta donde llegues.',
+    'Si molesta la rodilla, cámbialo por el de tobillo sobre la rodilla.']),
+  st('Estiramiento de glúteo sentado: rodilla al pecho', ['gluteos'], ['gluteos.medio'], [
+    'Sentado en el suelo con una pierna estirada, cruza el otro pie por encima y apóyalo junto a la rodilla.',
+    'Abraza la rodilla doblada y llévala hacia el hombro contrario, con la espalda recta.',
+    'Se nota en el lateral de la cadera. Cambia de lado.']),
+  st('Estiramiento de isquios tumbado', ['isquios'], [], [
+    'Tumbado boca arriba, sube una pierna y agárrala por detrás del muslo (o pasa una toalla por el pie).',
+    'Estira la rodilla poco a poco hasta notar la parte de atrás del muslo.',
+    'La otra pierna y la cadera no se despegan del suelo. Cambia de lado.']),
+  st('Estiramiento de isquios de pie', ['isquios'], [], [
+    'De pie, adelanta un pie y apoya el talón con esa pierna estirada.',
+    'Lleva la cadera atrás y baja el pecho con la espalda recta.',
+    'No redondees la espalda para llegar más lejos. Cambia de lado.']),
+  st('Estiramiento de cuádriceps de pie', ['cuadriceps'], [], [
+    'De pie, apoyado en una pared, dobla una rodilla y coge ese tobillo por detrás.',
+    'Lleva el talón hacia el glúteo con las rodillas juntas.',
+    'Empuja la cadera un poco adelante sin arquear la espalda. Cambia de lado.']),
+  st('Estiramiento de cadera en zancada', ['cuadriceps'], [], [
+    'Apoya una rodilla en el suelo y adelanta el otro pie, como en una zancada.',
+    'Aprieta el glúteo de la pierna de atrás y lleva la cadera adelante, con el tronco erguido.',
+    'Se nota en la ingle y en la cara de delante del muslo de atrás. Cambia de lado.']),
+  st('Estiramiento de gemelos en la pared', ['gemelos'], [], [
+    'Manos en la pared y una pierna atrás, estirada, con el talón en el suelo.',
+    'Dobla la rodilla de delante y acerca la cadera a la pared.',
+    'Si doblas un poco la rodilla de atrás, el estiramiento baja hacia el tendón de Aquiles. Cambia de lado.']),
+  // Cuello
+  st('Estiramiento de cuello: oreja al hombro', ['cuello', 'trapecio'], ['cuello.lados'], [
+    'Sentado o de pie, deja caer la oreja hacia el hombro sin subir ese hombro.',
+    'El otro brazo cuelga y tira suave hacia el suelo.',
+    'Sin tirar de la cabeza con la mano: basta su peso. Cambia de lado.']),
+  st('Estiramiento de cuello: barbilla al pecho', ['cuello'], ['cuello.detras'], [
+    'Con la espalda recta, baja la barbilla hacia el pecho.',
+    'Se nota en la nuca y en la parte alta de la espalda.',
+    'Sin rebotes ni empujar con las manos.']),
+  st('Estiramiento de cuello: giro a cada lado', ['cuello'], ['cuello.lados'], [
+    'Gira la cabeza despacio hacia un hombro, hasta donde llegue sin forzar.',
+    'Aguanta, vuelve al centro y gira al otro lado.',
+    'La barbilla se mantiene a la misma altura.']),
   // ── Cardio ──
   c('Boxeo con saco', 5.5, 'OTHER', ['hombros', 'abdominales'], ['triceps', 'pecho', 'dorsales']),
   c('Boxeo sparring', 7.8, 'OTHER', ['hombros', 'abdominales'], ['triceps', 'gemelos', 'dorsales']),

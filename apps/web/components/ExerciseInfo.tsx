@@ -4,7 +4,7 @@
 // ejercicios sin animación no dejan hueco: simplemente no hay bloque de animación. Se abre desde cualquier lista.
 import type { ReactNode } from 'react';
 import { EQUIPMENT_LABEL, type ExerciseDTO } from '@nutrition/shared';
-import { amountMode, exerciseLevels, muscleNames } from '@/lib/exerciseLogic';
+import { STRETCH_NOTE, amountMode, exerciseLevels, muscleNames } from '@/lib/exerciseLogic';
 import { moveFor } from '@/lib/moveFrames';
 import { MoveAnimation } from './MoveAnimation';
 import { FocusBars } from './FocusBars';
@@ -12,6 +12,9 @@ import { MuscleMap } from './MuscleMap';
 import { Sheet } from './Sheet';
 
 const MEASURED = { minutes: 'Se apunta en minutos.', hold: 'Se apunta en series de segundos aguantando la postura.', reps: 'Se apunta en series × repeticiones.' } as const;
+
+/** ¿Trae sus pasos de «cómo se hace»? (Hoy, los estiramientos del catálogo.) */
+export const hasSteps = (e: Pick<ExerciseDTO, 'howTo'>) => (e.howTo?.length ?? 0) > 0;
 
 /** ¿Tiene este ejercicio animación propia que la web sepa pintar? (La clave la da la API; las retiradas no cuentan.) */
 export const hasMove = (e: Pick<ExerciseDTO, 'animation'>) => moveFor(e.animation) !== null;
@@ -43,12 +46,26 @@ export function musclesLine(e: Pick<ExerciseDTO, 'primaryMuscles' | 'secondaryMu
 
 export function ExerciseInfoSheet({ exercise, onClose, footer }: { exercise: ExerciseDTO; onClose: () => void; footer?: ReactNode }) {
   return (
-    <Sheet title={exercise.name} subtitle={hasMove(exercise) ? 'Cómo se hace' : 'Qué trabaja'} onClose={onClose} footer={footer}>
+    <Sheet title={exercise.name} subtitle={hasMove(exercise) || hasSteps(exercise) ? 'Cómo se hace' : 'Qué trabaja'} onClose={onClose} footer={footer}>
       <div className="flex flex-col gap-4">
         {exercise.animation && hasMove(exercise) && <MoveAnimation id={exercise.animation} primary={exercise.primaryMuscles} secondary={exercise.secondaryMuscles} />}
+        {hasSteps(exercise) && (
+          <div className="card vol-soft">
+            <div className="card-title">Cómo se hace</div>
+            <ol className="mt-1 flex flex-col gap-2.5">
+              {exercise.howTo.map((step, i) => (
+                <li key={step} className="flex gap-2.5 text-[14px] leading-snug">
+                  <span aria-hidden className="grid h-6 w-6 flex-none place-items-center rounded-full bg-surface2 text-[12px] font-bold tabular-nums text-ink2">{i + 1}</span>
+                  <span className="min-w-0 flex-1">{step}</span>
+                </li>
+              ))}
+            </ol>
+            {exercise.stretch && <p className="mt-3 border-t border-grid pt-2 text-[12.5px] text-ink2">{STRETCH_NOTE}</p>}
+          </div>
+        )}
         <div className="card vol-soft">
-          <div className="card-title">Qué trabaja y cuánto</div>
-          <div className="card-sub !mb-1">Comparado con el músculo que más trabaja en este ejercicio. {exercise.focus?.some((f) => f.parts.length) ? 'Toca un músculo con partes para ver su reparto.' : ''}</div>
+          <div className="card-title">{exercise.stretch ? 'Qué estira' : 'Qué trabaja y cuánto'}</div>
+          {!exercise.stretch && <div className="card-sub !mb-1">Comparado con el músculo que más trabaja en este ejercicio. {exercise.focus?.some((f) => f.parts.length) ? 'Toca un músculo con partes para ver su reparto.' : ''}</div>}
           <div className="mt-2 flex items-start gap-3">
             <div className="w-[128px] flex-none"><MuscleMap levels={exerciseLevels(exercise)} size={128} /></div>
             <div className="min-w-0 flex-1"><FocusBars focus={exercise.focus ?? []} /></div>

@@ -115,6 +115,8 @@ export interface ExerciseDTO {
   parts: MusclePartId[];
   /** Es un estiramiento: se apunta en series × segundos, suma sus pocas kcal y NO suma carga (series, color ni «última vez»). */
   stretch: boolean;
+  /** «Cómo se hace», en pasos cortos (hoy, los estiramientos del catálogo). Vacío si no hay. */
+  howTo: string[];
   /** Qué músculos trabaja y cuánto cada uno, del que más al que menos, con el reparto entre sus partes. Lo calcula `services`. */
   focus: ExerciseFocusDTO[];
   /** Clave de la animación propia del movimiento («Cómo se hace»), o null si no tiene. */

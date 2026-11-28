@@ -5,11 +5,11 @@ import { CatalogEntryInputSchema, RoutineInputSchema, type ExerciseDTO, type Rou
 import {
   AMOUNT_PRESETS, amountMode, amountText, defaultAmount, exerciseLevels, filterExercises, groupByWeekday, loadText, muscleNames, newRoutineRow, nudge, parseAmount,
   routineToRows, rowAmount, rowsToRoutineInput, toEntryInput, weekBarScale, weekdayName, withAmount, workoutTitle,
-  correctedAmount, dayPhrase, lastWorkedText, placeLabel, suggestionsIn, REASON_LABEL, PERIOD_WHEN, setsDelta, effectiveToday, entryPatch, kcalText, lateNightNote, LEVEL_LABEL, levelHelp, sessionKind, starterExercises, workedText, shortName, suggestionWhy, suggestionsOfPart, stretchesOfPart, previewLead, stretchLead, isNeckHold, effortOf,
+  correctedAmount, stretchesForDay, STRETCH_AMOUNT, dayPhrase, lastWorkedText, placeLabel, suggestionsIn, REASON_LABEL, PERIOD_WHEN, setsDelta, effectiveToday, entryPatch, kcalText, lateNightNote, LEVEL_LABEL, levelHelp, sessionKind, starterExercises, workedText, shortName, suggestionWhy, suggestionsOfPart, stretchesOfPart, previewLead, stretchLead, isNeckHold, effortOf,
 } from '../lib/exerciseLogic';
 
 const ex = (over: Partial<ExerciseDTO> & { id: string; name: string }): ExerciseDTO => ({
-  kind: 'STRENGTH', met: 5, secondsPerRep: 3, primaryMuscles: [], secondaryMuscles: [], equipment: 'NONE', videoUrl: null, animation: null, source: 'CATALOG', parts: [], stretch: false, focus: [], ...over,
+  kind: 'STRENGTH', met: 5, secondsPerRep: 3, primaryMuscles: [], secondaryMuscles: [], equipment: 'NONE', videoUrl: null, animation: null, source: 'CATALOG', parts: [], stretch: false, howTo: [], focus: [], ...over,
 });
 const flexiones = ex({ id: 'f', name: 'Flexiones', primaryMuscles: ['pecho', 'triceps'], secondaryMuscles: ['hombros'] });
 const press = ex({ id: 'p', name: 'Press de hombros', primaryMuscles: ['hombros'], secondaryMuscles: ['triceps'], equipment: 'DUMBBELLS' });
@@ -384,4 +384,20 @@ describe('lo que un ejercicio le dedica a cada músculo y a cada parte (números
     expect(suggestionsOfPart(list, 'pecho.superior', 'pecho', ['i', 'b', 'no-esta']).map((s) => s.exercise.id)).toEqual(['i', 'b']);
     expect(suggestionsOfPart(list, 'pecho.superior', 'pecho').map((s) => s.exercise.id)).toEqual(['b', 'i']);
   });
+});
+
+describe('estira lo de hoy', () => {
+  const st = (id: string, primaryMuscles: ExerciseDTO['primaryMuscles'], parts: ExerciseDTO['parts'] = []) => ex({ id, name: `Estiramiento ${id}`, primaryMuscles, parts, stretch: true, secondsPerRep: 1 });
+  const catalog = [ex({ id: 'fuerza', name: 'Press', primaryMuscles: ['pecho'] }), st('p-parte', ['pecho'], ['pecho.superior']), st('p', ['pecho']), st('lumbar', ['lumbares', 'gluteos']), st('g', ['gluteos'])];
+
+  it('un estiramiento por músculo trabajado, en su orden: el del músculo entero antes que el de una parte, y nunca uno de fuerza', () => {
+    expect(stretchesForDay(catalog, ['gluteos', 'pecho']).map((x) => [x.muscle, x.exercise.id])).toEqual([['gluteos', 'g'], ['pecho', 'p']]);
+  });
+  it('sin estiramiento para ese músculo no inventa nada; un músculo ya estirado ese día sale de la lista; como mucho cinco', () => {
+    expect(stretchesForDay(catalog, ['biceps'])).toEqual([]);
+    expect(stretchesForDay(catalog, ['pecho', 'gluteos'], new Set(['p'])).map((x) => x.exercise.id)).toEqual(['g']);
+    const many = (['pecho', 'gluteos', 'isquios', 'gemelos', 'biceps', 'triceps'] as const).map((m) => st(m, [m]));
+    expect(stretchesForDay(many, ['pecho', 'gluteos', 'isquios', 'gemelos', 'biceps', 'triceps'])).toHaveLength(5);
+  });
+  it('se apunta con 2 × 30 s', () => { expect(STRETCH_AMOUNT).toEqual({ minutes: null, sets: 2, reps: 30, weightKg: null }); });
 });

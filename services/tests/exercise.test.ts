@@ -183,6 +183,16 @@ describe('partes del músculo y estiramientos', () => {
     }
     for (const m of Object.keys(MUSCLE_PARTS)) expect(EXERCISES.filter((e) => e.stretch && e.primary.includes(m)).length, m).toBeGreaterThanOrEqual(2);
   });
+
+  it('todos los músculos tienen con qué estirarse y cada estiramiento explica cómo se hace en dos a cuatro pasos', () => {
+    for (const m of MUSCLES) expect(EXERCISES.filter((e) => e.stretch && e.primary.includes(m)).length, m).toBeGreaterThanOrEqual(1);
+    for (const m of ['lumbares', 'gluteos', 'isquios', 'cuadriceps', 'pecho']) expect(EXERCISES.filter((e) => e.stretch && e.primary[0] === m).length, m).toBeGreaterThanOrEqual(2);
+    for (const e of EXERCISES.filter((x) => x.stretch)) {
+      expect(e.howTo?.length ?? 0, e.name).toBeGreaterThanOrEqual(2);
+      expect(e.howTo!.length, e.name).toBeLessThanOrEqual(4);
+      for (const step of e.howTo!) expect(step.length, e.name).toBeLessThanOrEqual(130);
+    }
+  });
 });
 
 describe('el cuello no se señala como carencia', () => {
