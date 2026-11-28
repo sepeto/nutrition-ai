@@ -169,4 +169,82 @@ export const HOW_TO: Record<string, string[]> = {
     'Tumbado de lado, rodillas dobladas y juntas.',
     'Sin separar las rodillas, sube el pie de arriba hacia el techo y bájalo despacio.',
     'La cadera gira hacia dentro: se nota en el lateral, más adelante que en la almeja normal.'],
+  // ── Abdominales: parte superior (del esternón al ombligo) ──
+  Abdominales: [
+    'Tumbado boca arriba, rodillas dobladas y manos en las sienes o cruzadas en el pecho.',
+    'Despega los omóplatos enrollando el tronco, llevando las costillas hacia la cadera, y baja despacio.',
+    'Recorrido corto y sin tirar del cuello: la zona lumbar sigue en el suelo.'],
+  'Abdominales con peso en el pecho': [
+    'Como los abdominales normales, sujetando una mancuerna o un disco contra el pecho.',
+    'Enrolla el tronco hasta despegar los omóplatos y baja en dos o tres segundos.',
+    'Sube el peso solo si puedes hacerlo sin tirones.'],
+  'Crunch en polea': [
+    'De rodillas frente a una polea alta, con la cuerda sujeta a los lados de la cabeza.',
+    'Enrolla el tronco llevando los codos hacia las rodillas; la cadera no se mueve.',
+    'No es sentarse sobre los talones: lo que se dobla es la columna.'],
+  // ── Abdominales: parte inferior (del ombligo al pubis) ──
+  'Elevaciones de piernas': [
+    'Tumbado boca arriba, manos a los lados o bajo los glúteos y piernas estiradas.',
+    'Sube las piernas hasta la vertical y bájalas despacio sin tocar el suelo.',
+    'La zona lumbar no se despega: si se arquea, dobla las rodillas o baja menos.'],
+  'Crunch inverso': [
+    'Tumbado boca arriba, rodillas dobladas a 90° sobre la cadera.',
+    'Lleva las rodillas hacia el pecho despegando la pelvis del suelo y baja despacio.',
+    'Es la pelvis la que sube hacia las costillas: sin impulso de piernas.'],
+  'Elevación de piernas colgado': [
+    'Colgado de una barra, hombros activos y cuerpo quieto.',
+    'Sube las rodillas hacia el pecho enrollando la pelvis al final, y baja controlando.',
+    'Sin balanceo. Con las piernas estiradas es mucho más difícil.'],
+  // ── Abdominales: oblicuos (los costados, con fibras en diagonal) ──
+  'Giros rusos': [
+    'Sentado con el tronco inclinado atrás, rodillas dobladas y talones apoyados (o en el aire).',
+    'Gira el tronco a un lado y al otro llevando las manos junto a la cadera.',
+    'Giran los hombros, no solo los brazos; la espalda, larga.'],
+  'Abdominales en bicicleta': [
+    'Tumbado boca arriba, manos en las sienes y piernas en el aire.',
+    'Lleva un codo hacia la rodilla contraria mientras estiras la otra pierna, y alterna.',
+    'Despacio: lo que cuenta es el giro del tronco, no la velocidad.'],
+  'Leñador en polea': [
+    'De lado a una polea alta, asa cogida con las dos manos y brazos casi estirados.',
+    'Tira en diagonal hacia la cadera contraria girando el tronco, y vuelve despacio.',
+    'Los pies pivotan; los brazos solo acompañan al giro.'],
+  // ── Trapecio: parte superior (del cuello a la clavícula y la punta del hombro) ──
+  'Encogimientos de hombros con mancuernas': [
+    'De pie, una mancuerna en cada mano y brazos estirados.',
+    'Sube los hombros hacia las orejas, aguanta un segundo y baja despacio.',
+    'Recto arriba y abajo, sin girar los hombros ni doblar los codos.'],
+  'Encogimientos de hombros con barra': [
+    'De pie, barra delante de los muslos con agarre al ancho de los hombros.',
+    'Sube los hombros hacia las orejas, aguanta un segundo y baja despacio.',
+    'La cabeza no se adelanta y los codos siguen estirados.'],
+  'Encogimientos de hombros con una mochila cargada': [
+    'De pie, una mochila con peso en cada mano (o una sola, cambiando de lado).',
+    'Sube los hombros hacia las orejas, aguanta dos segundos y baja despacio.',
+    'Con poco peso, alarga la pausa arriba.'],
+  // ── Trapecio: parte media (fibras horizontales, de la columna al hombro) ──
+  'Elevación en T tumbado boca abajo': [
+    'Tumbado boca abajo, brazos en cruz y pulgares hacia el techo.',
+    'Levanta los brazos juntando los omóplatos y aguanta un segundo.',
+    'Con los pulgares arriba trabaja el trapecio medio; con las palmas abajo, más el hombro.'],
+  'Remo en polea': [
+    'Sentado frente a la polea baja, pies apoyados, espalda recta y brazos estirados.',
+    'Tira del agarre hacia el ombligo llevando los codos atrás y juntando los omóplatos.',
+    'El tronco casi no se mueve; vuelve despacio dejando que los omóplatos se separen.'],
+  'Remo con banda con los codos abiertos': [
+    'Banda sujeta a la altura del pecho, un extremo en cada mano y brazos estirados.',
+    'Tira llevando los codos hacia atrás y abiertos, a la altura de los hombros.',
+    'Junta los omóplatos al final y vuelve despacio.'],
+  // ── Trapecio: parte inferior (fibras que suben desde media espalda al omóplato) ──
+  'Elevación en Y tumbado boca abajo': [
+    'Tumbado boca abajo, brazos estirados hacia delante y abiertos en Y, pulgares arriba.',
+    'Levanta los brazos unos centímetros llevando los omóplatos abajo y atrás.',
+    'Es el gesto que más activa el trapecio inferior. Sin peso basta; no subas los hombros a las orejas.'],
+  'Deslizamiento de brazos en la pared': [
+    'De espaldas a una pared, con la cabeza, la espalda y los brazos en W apoyados en ella.',
+    'Desliza los brazos hacia arriba hasta formar una Y sin que se despeguen, y baja.',
+    'Costillas abajo: la zona lumbar no se arquea.'],
+  'Elevación en Y en polea': [
+    'De frente a dos poleas bajas, cada asa en la mano contraria (cables cruzados).',
+    'Sube los brazos estirados en Y hasta por encima de la cabeza.',
+    'Omóplatos abajo durante todo el gesto; vuelve despacio.'],
 };

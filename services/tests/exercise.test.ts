@@ -191,10 +191,10 @@ describe('partes del músculo y estiramientos', () => {
     for (const e of EXERCISES.filter((x) => x.warmup)) expect(e.stretch, e.name).toBe(true);
   });
 
-  it('pecho, hombros y glúteos: cada parte tiene ejercicios en casa y fuera, y todos explican cómo se hacen (pasos o animación)', () => {
+  it('pecho, hombros, glúteos, abdominales y trapecio: cada parte tiene ejercicios en casa y fuera, y todos explican cómo se hacen (pasos o animación)', () => {
     for (const name of Object.keys(HOW_TO)) expect(EXERCISES.some((e) => e.name === name), name).toBe(true);
     for (const steps of Object.values(HOW_TO)) { expect(steps.length).toBe(3); for (const s of steps) expect(s.length).toBeLessThanOrEqual(140); }
-    for (const m of ['pecho', 'hombros', 'gluteos'] as const) {
+    for (const m of ['pecho', 'hombros', 'gluteos', 'abdominales', 'trapecio'] as const) {
       for (const p of MUSCLE_PARTS[m]) {
         // «suyos»: los que nombran esa parte la primera de ese músculo (es donde más trabajan).
         const own = EXERCISES.filter((e) => !e.stretch && e.primary.includes(m) && e.parts.find((x) => muscleOfPart(x as never) === m) === p);

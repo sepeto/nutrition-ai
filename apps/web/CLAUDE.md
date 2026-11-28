@@ -132,6 +132,8 @@ Móvil primero. Una sola página con cuatro pestañas (Chat · Hoy · Ejercicio 
   (`partT`: la misma cuenta en el sombreador y en el toque). El glúteo tiene tres partes: mayor, medio y menor.
 - Ficha de un ejercicio (`ExerciseInfoSheet`): animación si la hay o, si no, sus pasos (`howTo`); «Dónde trabaja» con una
   frase (`mainWork`: músculo y parte que más se lleva) y el reparto de ese músculo ya abierto; y «Antes / Después».
+- Abdominales (superior, inferior, oblicuos) y trapecio (superior, medio, inferior) también tienen partes. En `PART_BANDS`,
+  `outer` marca una parte que no sale del abanico sino de estar más allá de un borde (los oblicuos); usar siempre `partIndex`.
 - El cuello tiene trazado en `muscleShapes.ts` (frente y nuca) y dos relieves en `body3d/anatomy.ts`.
 - `ExercisePicker` — quinto filtro «Estirar» (un estiramiento solo sale ahí, no en «En casa») y los 14 músculos más
   «Todos» en rejilla de cinco.

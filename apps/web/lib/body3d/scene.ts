@@ -7,7 +7,7 @@ import {
 } from 'three';
 import { MUSCLES, type MuscleId, type MusclePartId } from '@nutrition/shared';
 import {
-  bandOf, partT, clampOrbit as clampOrbitRaw, easeInOut, focusView, PART_BANDS, stackLabels, FOV_DEG, fullLevels, hexToRgb, homeView as homeViewRaw, isTap, lerpOrbit,
+  partIndex, clampOrbit as clampOrbitRaw, easeInOut, focusView, PART_BANDS, stackLabels, FOV_DEG, fullLevels, hexToRgb, homeView as homeViewRaw, isTap, lerpOrbit,
   LEVEL_RAMP, levelColor, levelContour, levelGlow, levelSwell, ONE_SIDED, shortestAngle, SKIN_RGB, START_AZIMUTH,
   type MuscleLevel, type MuscleLevels, type OrbitState, type RGB,
 } from './logic';
@@ -203,6 +203,7 @@ export function createBodyScene(canvas: HTMLCanvasElement, opts: BodySceneOption
         uPartNum: { value: new Vector4(0, 1, 0, -0.5) },
         uPartDen: { value: new Vector4(0, 0, 0, 1) },
         uPartGain: { value: 1 },
+        uPartOuter: { value: new Vector2(9, 0) },
         uPartCuts: { value: new Vector2(2, 2) },
         uPartColors: { value: [new Color(), new Color(), new Color()] },
         uPartOn: { value: 0 },
@@ -255,6 +256,7 @@ export function createBodyScene(canvas: HTMLCanvasElement, opts: BodySceneOption
     (u.uPartDen!.value as Vector4).set(...bands.den);
     u.uPartGain!.value = bands.gain;
     (u.uPartCuts!.value as Vector2).set(bands.cuts[0] ?? 2, bands.cuts[1] ?? 2);
+    (u.uPartOuter!.value as Vector2).set(bands.outer?.m ?? 9, bands.outer?.index ?? 0);
   }
   /** Un punto del modelo, medido dentro de la caja de su músculo: q = (m, y, z) de 0 a 1 (lo mismo que el sombreador). */
   const partQ = (m: MuscleId, p: Vector3): [number, number, number] => {
@@ -725,8 +727,7 @@ export function createBodyScene(canvas: HTMLCanvasElement, opts: BodySceneOption
         const bands = activeBands();
         if (hit && bands && hit.muscle === selected) {
           // Tocar el músculo ya ampliado elige la parte que queda bajo el dedo (no lo suelta).
-          const t = partT(bands, partQ(hit.muscle, hit.point));
-          opts.onPart?.(bands.parts[Math.min(bands.parts.length - 1, bandOf(t, bands.cuts))]!);
+          opts.onPart?.(bands.parts[partIndex(bands, partQ(hit.muscle, hit.point))]!);
         } else {
           select(hit?.muscle ?? null, hit?.side ?? null, true, false);
           opts.onSelect?.(hit?.muscle ?? null);

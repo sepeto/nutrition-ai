@@ -232,6 +232,8 @@ export const DEFAULT_PART_SHARE: Record<MusclePartId, number> = {
   'hombros.anterior': 0.5, 'hombros.lateral': 0.3, 'hombros.posterior': 0.2,
   'gluteos.mayor': 0.7, 'gluteos.medio': 0.2, 'gluteos.menor': 0.1,
   'cuello.delante': 0.34, 'cuello.lados': 0.33, 'cuello.detras': 0.33,
+  'abdominales.superior': 0.4, 'abdominales.inferior': 0.35, 'abdominales.oblicuos': 0.25,
+  'trapecio.superior': 0.4, 'trapecio.medio': 0.35, 'trapecio.inferior': 0.25,
 };
 /** Lo que se llevan las partes que el ejercicio NOMBRA (por orden); el resto se reparte entre las demás como en el reparto normal. */
 const NAMED_SHARE: Record<number, number[]> = { 1: [0.65], 2: [0.5, 0.35], 3: [0.45, 0.3, 0.25] };

@@ -308,7 +308,11 @@ export function ariaSummary(levels: MuscleLevels | null | undefined): string {
  * `view`: desde dónde se ven todas a la vez (`side` = la cámara se va al costado).
  */
 export type PartLine = [m: number, y: number, z: number, k: number];
-export interface PartBands { num: PartLine; den: PartLine; gain: number; cuts: number[]; parts: MusclePartId[]; anchors: [number, number, number][]; view: 'front' | 'side' }
+export interface PartBands {
+  num: PartLine; den: PartLine; gain: number; cuts: number[]; parts: MusclePartId[]; anchors: [number, number, number][]; view: 'front' | 'side';
+  /** Parte que no sale del abanico sino de estar más allá de `m` hacia fuera (los oblicuos, a los lados del recto). */
+  outer?: { m: number; index: number };
+}
 export const PART_BANDS: Partial<Record<MuscleId, PartBands>> = {
   // Pectoral: del esternón y la clavícula hacia la axila. Arriba, las fibras bajan desde la clavícula; abajo, suben desde las costillas.
   pecho: { num: [0, 1, 0, -0.55], den: [-1, 0, 0, 1.1], gain: 1, cuts: [0.36, 0.64], view: 'front',
@@ -320,6 +324,13 @@ export const PART_BANDS: Partial<Record<MuscleId, PartBands>> = {
   // abanico que baja de la cresta de la cadera al saliente del fémur; el menor va debajo del medio, lo más hacia fuera.
   gluteos: { num: [0, 1, 0, -0.45], den: [-1, 0, 0, 1.05], gain: 0.4, cuts: [0.66, 0.8], view: 'front',
     parts: ['gluteos.mayor', 'gluteos.medio', 'gluteos.menor'], anchors: [[0.4, 0.3, 0.5], [0.5, 0.76, 0.5], [0.6, 0.88, 0.5]] },
+  // Abdominales: el recto (columna central) se parte por el ombligo; a los lados, más allá de su borde, los oblicuos.
+  abdominales: { num: [0, 1, 0, -0.5], den: [0, 0, 0, 1], gain: 1, cuts: [0.42], view: 'front', outer: { m: 0.5, index: 2 },
+    parts: ['abdominales.inferior', 'abdominales.superior', 'abdominales.oblicuos'], anchors: [[0.2, 0.2, 0.5], [0.2, 0.7, 0.5], [0.8, 0.5, 0.5]] },
+  // Trapecio (Johnson y cols., 1994): tres haces que van de la columna al hombro; los de arriba bajan hacia la clavícula,
+  // los del medio van horizontales al acromion y los de abajo suben desde media espalda a la espina del omóplato.
+  trapecio: { num: [0, 1, 0, -0.8], den: [-1, 0, 0, 1.1], gain: 1, cuts: [0.23, 0.5], view: 'front',
+    parts: ['trapecio.inferior', 'trapecio.medio', 'trapecio.superior'], anchors: [[0.15, 0.2, 0.5], [0.3, 0.68, 0.5], [0.5, 0.93, 0.5]] },
   // Cuello: franjas rectas de la nuca a la garganta.
   cuello: { num: [0, 0, 1, -0.5], den: [0, 0, 0, 1], gain: 1, cuts: [0.36, 0.64], view: 'side',
     parts: ['cuello.detras', 'cuello.lados', 'cuello.delante'], anchors: [[0.6, 0.5, 0.15], [0.6, 0.5, 0.5], [0.6, 0.5, 0.85]] },
@@ -329,6 +340,12 @@ export const PART_BANDS: Partial<Record<MuscleId, PartBands>> = {
 export function partT(b: Pick<PartBands, 'num' | 'den' | 'gain'>, q: readonly [number, number, number]): number {
   const line = (l: PartLine) => l[0] * q[0] + l[1] * q[1] + l[2] * q[2] + l[3];
   return Math.min(1, Math.max(0, 0.5 + (b.gain * line(b.num)) / Math.max(line(b.den), 0.05)));
+}
+
+/** Índice de la parte (en `parts`) en la que cae un punto q = (m, y, z) del músculo. */
+export function partIndex(b: PartBands, q: readonly [number, number, number]): number {
+  if (b.outer && q[0] > b.outer.m) return b.outer.index;
+  return Math.min(b.parts.length - 1 - (b.outer ? 1 : 0), bandOf(partT(b, q), b.cuts));
 }
 
 /** En qué franja cae un punto (t = 0-1 a lo largo del eje). */

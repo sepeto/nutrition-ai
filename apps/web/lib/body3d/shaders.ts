@@ -83,6 +83,7 @@ uniform float uPartSel;
 uniform vec4 uPartNum;
 uniform vec4 uPartDen;
 uniform float uPartGain;
+uniform vec2 uPartOuter;
 uniform vec2 uPartCuts;
 uniform vec3 uPartColors[3];
 varying vec3 vQ;
@@ -105,6 +106,9 @@ void main() {
   // Partes del músculo (solo en el seleccionado): un abanico que sigue sus fibras (partT en logic.ts), cada parte con el color de su carga.
   float pt = clamp(0.5 + uPartGain * (dot(uPartNum.xyz, vQ) + uPartNum.w) / max(dot(uPartDen.xyz, vQ) + uPartDen.w, 0.05), 0.0, 1.0);
   float pIdx = step(uPartCuts.x, pt) + step(uPartCuts.y, pt);
+  // Parte de fuera (los oblicuos): más allá de un borde vertical, sea cual sea su altura.
+  float pOut = step(uPartOuter.x, vQ.x);
+  pIdx = mix(pIdx, uPartOuter.y, pOut);
   vec3 pCol = pIdx < 0.5 ? uPartColors[0] : (pIdx < 1.5 ? uPartColors[1] : uPartColors[2]);
   vec3 cMus = mix(uColor, pCol, uPartOn);
   float pChosen = uPartSel < -0.5 ? 0.0 : 1.0 - step(0.5, abs(pIdx - uPartSel));
@@ -167,7 +171,8 @@ void main() {
   col *= 1.0 + uPartOn * (0.4 * pChosen - 0.58 * pOther);
   col += (cMus * 0.22 + vec3(0.1, 0.16, 0.2) * (0.4 + fr)) * uPartOn * pChosen;
   float pEdge = min(abs(pt - uPartCuts.x), abs(pt - uPartCuts.y));
-  float pLine = 1.0 - smoothstep(0.6, 2.2, pEdge / max(fwidth(pt), 1e-5));
+  float pLine = (1.0 - smoothstep(0.6, 2.2, pEdge / max(fwidth(pt), 1e-5))) * (1.0 - pOut);
+  pLine = max(pLine, 1.0 - smoothstep(0.6, 2.2, abs(vQ.x - uPartOuter.x) / max(fwidth(vQ.x), 1e-5)));
   col = mix(col, vec3(0.86, 0.96, 1.0), pLine * 0.8 * uPartOn);
   col *= 1.0 - 0.45 * uDim;
   gl_FragColor = vec4(col, 1.0);

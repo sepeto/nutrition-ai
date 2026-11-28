@@ -704,3 +704,14 @@ uno explica cómo se hace: los que tienen animación, con ella; el resto, con tr
 figura de perfil no distingue un press inclinado de uno plano ni unas elevaciones laterales, y una animación que no
 enseña la diferencia confunde más que el texto. La ficha dice dónde trabaja con una frase y abre el dibujo del músculo
 con la parte marcada.
+
+## Partes de abdominales y trapecio (2026-11-29)
+
+Abdominales: superior, inferior y oblicuos. Trapecio: superior, medio e inferior. Criterio para dar partes a un músculo:
+que haya haces con dirección de fibra distinta y ejercicios que los carguen de forma distinta. El trapecio lo cumple
+de sobra (Johnson y cols., Clin Biomech 1994, describen sus fascículos; Ekstrom y cols., JOSPT 2003, miden que encoger
+carga arriba, la T en medio y la Y abajo). El recto del abdomen, no tanto: los estudios de EMG (Sarti 1996, Lehman y
+McGill 2001, Clark 2003) ven que se contrae casi entero y la diferencia arriba/abajo es pequeña. Se separa porque es
+útil para elegir ejercicio (enrollar el tronco o subir la pelvis), y el texto de cada parte dice que no se aísla.
+Bíceps, tríceps, cuádriceps, isquios y dorsal se quedan sin partes: sus cabezas existen, pero la malla 3D no las
+distingue y habría que rehacerla.

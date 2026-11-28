@@ -1,4 +1,4 @@
-// Dibujo ampliado de los músculos que se dividen en partes (pecho, hombros, glúteos y cuello): un esquema por músculo,
+// Dibujo ampliado de los músculos que se dividen en partes (pecho, hombros, glúteos, cuello, abdominales y trapecio): un esquema por músculo,
 // en un lienzo de 220 × 112, con un trazado por parte (o dos, si la parte está a los dos lados). Dibujo propio y
 // esquemático, pero cada parte sigue el recorrido de sus fibras: el pecho se junta hacia la axila, el hombro baja hacia
 // el brazo y los glúteos medio y menor bajan en abanico al lateral de la cadera. Sin React, para poder probarlo.
@@ -27,6 +27,12 @@ export const PART_INFO: Record<MusclePartId, string> = {
   'gluteos.mayor': 'La nalga. Sus fibras cruzan en diagonal, del sacro al lateral del muslo: estira la cadera. Trabaja en sentadillas, peso muerto, puentes y empuje de cadera.',
   'gluteos.medio': 'Un abanico que baja de la cresta de la cadera al saliente del fémur. Sujeta la pelvis al apoyarte en una pierna y separa la pierna: abducciones, almeja, pasos laterales.',
   'gluteos.menor': 'El más pequeño y profundo, debajo del medio y algo más adelante. Ayuda a separar la pierna y la gira hacia dentro: abducciones con la punta del pie hacia dentro.',
+  'abdominales.superior': 'El recto del abdomen, del esternón al ombligo. El recto se contrae casi entero en cualquier abdominal (así lo miden los estudios); esta mitad trabaja algo más al enrollar el tronco: abdominales y crunch en polea.',
+  'abdominales.inferior': 'El recto del abdomen, del ombligo al pubis. No se aísla, pero trabaja algo más cuando es la pelvis la que sube hacia las costillas: crunch inverso y elevaciones de piernas.',
+  'abdominales.oblicuos': 'Los costados. Sus fibras van en diagonal, de las costillas a la cadera: giran e inclinan el tronco y lo sujetan de lado. Giros rusos, leñador y plancha lateral.',
+  'trapecio.superior': 'Del cuello a la clavícula y la punta del hombro. Sube y sujeta el hombro: encogimientos y cargar peso con los brazos colgando. Es la parte que más se carga con el estrés.',
+  'trapecio.medio': 'Fibras horizontales, de la columna al hombro. Junta los omóplatos: remos con los codos abiertos, tirón a la cara y elevaciones en T.',
+  'trapecio.inferior': 'Las fibras que suben desde media espalda hasta el omóplato. Lo baja y lo gira al levantar el brazo; suele ser la más débil. Elevaciones en Y y deslizamientos en la pared.',
   'cuello.delante': 'Los músculos que meten la barbilla y sujetan la cabeza por delante. Los más castigados con el móvil y la pantalla.',
   'cuello.lados': 'Los que inclinan y giran la cabeza. Se cargan al dormir mal o llevar peso en un hombro.',
   'cuello.detras': 'La nuca: sujeta la cabeza erguida. Suele doler tras muchas horas mirando hacia abajo.',
@@ -61,6 +67,26 @@ export const PART_SHAPES: Partial<Record<MuscleId, { note: string; shapes: PartS
       { part: 'gluteos.mayor', d: 'M104,34 Q70,36 32,60 Q28,84 60,98 Q90,104 106,92 Z', label: [74, 76] },
       { part: 'gluteos.medio', d: 'M102,18 Q82,10 66,13 L35,54 Q70,30 103,31 Z', label: [77, 24] },
       { part: 'gluteos.menor', d: 'M62,14 Q22,22 28,57 L32,55 Z', label: [39, 34] },
+    ],
+  },
+  abdominales: {
+    note: 'Visto de frente',
+    shapes: [
+      { part: 'abdominales.superior', d: 'M86,10 Q110,5 134,10 L136,57 L84,57 Z', label: [110, 36] },
+      { part: 'abdominales.inferior', d: 'M84,60 L136,60 Q134,88 118,104 L102,104 Q86,88 84,60 Z', label: [110, 80] },
+      { part: 'abdominales.oblicuos', d: 'M140,12 Q174,14 190,30 Q192,62 176,86 Q160,92 140,66 Z', label: [165, 50] },
+      { part: 'abdominales.oblicuos', d: 'M80,12 Q46,14 30,30 Q28,62 44,86 Q60,92 80,66 Z', label: [55, 50] },
+    ],
+  },
+  trapecio: {
+    note: 'Visto de espaldas',
+    shapes: [
+      { part: 'trapecio.superior', d: 'M112,4 Q124,24 200,30 L198,46 L112,44 Z', label: [150, 38] },
+      { part: 'trapecio.medio', d: 'M112,47 L198,49 Q190,62 168,64 L112,62 Z', label: [146, 57] },
+      { part: 'trapecio.inferior', d: 'M112,65 L166,67 Q140,84 112,108 Z', label: [130, 77] },
+      { part: 'trapecio.superior', d: 'M108,4 Q96,24 20,30 L22,46 L108,44 Z', label: [70, 38] },
+      { part: 'trapecio.medio', d: 'M108,47 L22,49 Q30,62 52,64 L108,62 Z', label: [74, 57] },
+      { part: 'trapecio.inferior', d: 'M108,65 L54,67 Q80,84 108,108 Z', label: [90, 77] },
     ],
   },
   cuello: {

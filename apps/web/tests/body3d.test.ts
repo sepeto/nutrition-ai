@@ -292,12 +292,12 @@ describe('anatomía generada', () => {
 
 describe('partes de un músculo sobre el modelo', () => {
   it('cada músculo con partes las reparte todas, y el punto de enganche de cada una cae en su parte', async () => {
-    const { PART_BANDS, bandOf, partT } = await import('../lib/body3d/logic');
+    const { PART_BANDS, bandOf, partT, partIndex } = await import('../lib/body3d/logic');
     const { partsOf } = await import('@nutrition/shared');
     for (const [muscle, bands] of Object.entries(PART_BANDS)) {
       expect([...bands!.parts].sort(), muscle).toEqual([...partsOf(muscle as never)].sort());
-      expect(bands!.cuts.length, muscle).toBe(bands!.parts.length - 1);
-      expect(bands!.anchors.map((a) => bandOf(partT(bands!, a), bands!.cuts)), muscle).toEqual(bands!.parts.map((_, i) => i));
+      expect(bands!.cuts.length, muscle).toBe(bands!.parts.length - 1 - (bands!.outer ? 1 : 0));
+      expect(bands!.anchors.map((a) => partIndex(bands!, a)), muscle).toEqual(bands!.parts.map((_, i) => i));
     }
     expect(PART_BANDS.pecho!.parts.at(-1)).toBe('pecho.superior'); // arriba del todo
     expect(PART_BANDS.hombros!.parts.at(-1)).toBe('hombros.anterior'); // delante del todo
@@ -308,6 +308,12 @@ describe('partes de un músculo sobre el modelo', () => {
     // Glúteo: la nalga es el mayor; por encima, el medio; y pegado al borde de arriba, el menor.
     const glute = (m: number, y: number) => PART_BANDS.gluteos!.parts[bandOf(partT(PART_BANDS.gluteos!, [m, y, 0.5]), PART_BANDS.gluteos!.cuts)];
     expect([glute(0.3, 0.3), glute(0.9, 0.2), glute(0.3, 0.9), glute(0.6, 0.95)]).toEqual(['gluteos.mayor', 'gluteos.mayor', 'gluteos.medio', 'gluteos.menor']);
+    // Abdominales: el recto se parte por el ombligo y, a los lados, los oblicuos a cualquier altura.
+    const abs = (m: number, y: number) => PART_BANDS.abdominales!.parts[partIndex(PART_BANDS.abdominales!, [m, y, 0.5])];
+    expect([abs(0.1, 0.1), abs(0.1, 0.9), abs(0.8, 0.1), abs(0.8, 0.9)]).toEqual(['abdominales.inferior', 'abdominales.superior', 'abdominales.oblicuos', 'abdominales.oblicuos']);
+    // Trapecio: junto a la columna va de abajo arriba; lo de abajo sube hacia el hombro.
+    const trap = (m: number, y: number) => PART_BANDS.trapecio!.parts[partIndex(PART_BANDS.trapecio!, [m, y, 0.5])];
+    expect([trap(0, 0.1), trap(0, 0.65), trap(0, 0.95), trap(0.8, 0.6)]).toEqual(['trapecio.inferior', 'trapecio.medio', 'trapecio.superior', 'trapecio.inferior']);
     expect(bandOf(-0.2, [0.3, 0.6])).toBe(0);
     expect(bandOf(1.4, [0.3, 0.6])).toBe(2);
   });

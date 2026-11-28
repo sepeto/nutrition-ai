@@ -45,12 +45,29 @@ const BASE: SeedExercise[] = [
   s('Sentadillas', 5.0, 'NONE', ['cuadriceps', 'gluteos'], ['isquios', 'lumbares'], undefined, ['gluteos.mayor']),
   s('Zancadas', 5.0, 'NONE', ['cuadriceps', 'gluteos'], ['isquios', 'gemelos'], undefined, ['gluteos.mayor']),
   s('Plancha', 3.8, 'NONE', ['abdominales'], ['hombros', 'lumbares'], 1),
-  s('Plancha lateral', 3.8, 'NONE', ['abdominales'], ['gluteos', 'hombros'], 1, ['gluteos.medio']),
+  s('Plancha lateral', 3.8, 'NONE', ['abdominales'], ['gluteos', 'hombros'], 1, ['abdominales.oblicuos', 'gluteos.medio']),
   s('Dominadas', 8.0, 'NONE', ['dorsales', 'biceps'], ['antebrazos', 'trapecio']),
   s('Fondos', 8.0, 'NONE', ['triceps', 'pecho'], ['hombros'], undefined, ['pecho.inferior', 'hombros.anterior']),
   s('Burpees', 8.0, 'NONE', ['cuadriceps', 'gluteos'], ['pecho', 'hombros', 'abdominales', 'triceps']),
-  s('Abdominales', 3.8, 'NONE', ['abdominales']),
-  s('Elevaciones de piernas', 3.8, 'NONE', ['abdominales']),
+  s('Abdominales', 3.8, 'NONE', ['abdominales'], [], undefined, ['abdominales.superior']),
+  s('Elevaciones de piernas', 3.8, 'NONE', ['abdominales'], [], undefined, ['abdominales.inferior']),
+  // Abdominales por partes: el recto se contrae casi entero; arriba trabaja algo más al subir el tronco y abajo, al subir la pelvis.
+  s('Abdominales con peso en el pecho', 3.8, 'DUMBBELLS', ['abdominales'], [], undefined, ['abdominales.superior']),
+  s('Crunch en polea', 3.8, 'GYM', ['abdominales'], [], undefined, ['abdominales.superior']),
+  s('Crunch inverso', 3.8, 'NONE', ['abdominales'], [], undefined, ['abdominales.inferior']),
+  s('Elevación de piernas colgado', 3.8, 'GYM', ['abdominales'], ['antebrazos'], undefined, ['abdominales.inferior']),
+  s('Giros rusos', 3.8, 'NONE', ['abdominales'], [], undefined, ['abdominales.oblicuos']),
+  s('Abdominales en bicicleta', 3.8, 'NONE', ['abdominales'], [], undefined, ['abdominales.oblicuos', 'abdominales.superior']),
+  s('Leñador en polea', 3.8, 'GYM', ['abdominales'], ['hombros'], undefined, ['abdominales.oblicuos']),
+  // Trapecio por partes (Ekstrom 2003): arriba, encoger; en medio, juntar omóplatos con los brazos en T; abajo, brazos en Y.
+  s('Encogimientos de hombros con mancuernas', 3.5, 'DUMBBELLS', ['trapecio'], ['antebrazos'], undefined, ['trapecio.superior']),
+  s('Encogimientos de hombros con barra', 3.5, 'GYM', ['trapecio'], ['antebrazos'], undefined, ['trapecio.superior']),
+  s('Encogimientos de hombros con una mochila cargada', 3.5, 'NONE', ['trapecio'], ['antebrazos'], undefined, ['trapecio.superior']),
+  s('Elevación en T tumbado boca abajo', 3.5, 'NONE', ['trapecio'], ['hombros'], undefined, ['trapecio.medio', 'hombros.posterior']),
+  s('Remo con banda con los codos abiertos', 3.5, 'OTHER', ['trapecio'], ['hombros', 'biceps'], undefined, ['trapecio.medio', 'hombros.posterior']),
+  s('Elevación en Y tumbado boca abajo', 3.5, 'NONE', ['trapecio'], ['hombros'], undefined, ['trapecio.inferior']),
+  s('Deslizamiento de brazos en la pared', 3.5, 'NONE', ['trapecio'], ['hombros'], undefined, ['trapecio.inferior']),
+  s('Elevación en Y en polea', 3.5, 'GYM', ['trapecio'], ['hombros'], undefined, ['trapecio.inferior']),
   s('Puente de glúteo', 3.5, 'NONE', ['gluteos'], ['isquios', 'lumbares'], undefined, ['gluteos.mayor']),
   s('Elevaciones de gemelos', 3.5, 'NONE', ['gemelos']),
   s('Superman', 3.5, 'NONE', ['lumbares'], ['gluteos'], undefined, ['gluteos.mayor']),
@@ -72,7 +89,7 @@ const BASE: SeedExercise[] = [
   s('Press de banca', 6.0, 'GYM', ['pecho'], ['triceps', 'hombros'], undefined, ['pecho.medio', 'hombros.anterior']),
   s('Prensa de piernas', 6.0, 'GYM', ['cuadriceps', 'gluteos'], ['isquios'], undefined, ['gluteos.mayor']),
   s('Jalón al pecho', 5.0, 'GYM', ['dorsales'], ['biceps', 'antebrazos']),
-  s('Remo en polea', 5.0, 'GYM', ['dorsales', 'trapecio'], ['biceps', 'hombros', 'antebrazos'], undefined, ['hombros.posterior']),
+  s('Remo en polea', 5.0, 'GYM', ['dorsales', 'trapecio'], ['biceps', 'hombros', 'antebrazos'], undefined, ['trapecio.medio', 'hombros.posterior']),
   s('Curl femoral', 3.5, 'GYM', ['isquios'], ['gemelos']),
   s('Extensión de cuádriceps', 3.5, 'GYM', ['cuadriceps']),
   s('Sentadilla con barra', 6.0, 'GYM', ['cuadriceps', 'gluteos'], ['lumbares', 'isquios', 'abdominales'], undefined, ['gluteos.mayor']),
@@ -89,7 +106,7 @@ const BASE: SeedExercise[] = [
   s('Elevaciones frontales', 3.5, 'DUMBBELLS', ['hombros'], [], undefined, ['hombros.anterior']),
   s('Press Arnold', 5.0, 'DUMBBELLS', ['hombros'], ['triceps', 'trapecio'], undefined, ['hombros.anterior', 'hombros.lateral']),
   s('Pájaros con mancuernas', 3.5, 'DUMBBELLS', ['hombros'], ['trapecio', 'dorsales'], undefined, ['hombros.posterior']),
-  s('Face pull (tirón a la cara)', 3.5, 'GYM', ['hombros'], ['trapecio'], undefined, ['hombros.posterior']),
+  s('Face pull (tirón a la cara)', 3.5, 'GYM', ['hombros'], ['trapecio'], undefined, ['hombros.posterior', 'trapecio.medio']),
   s('Elevaciones laterales con botellas de agua', 3.5, 'NONE', ['hombros'], ['trapecio'], undefined, ['hombros.lateral']),
   s('Pájaros en máquina', 3.5, 'GYM', ['hombros'], ['trapecio'], undefined, ['hombros.posterior']),
   s('Separar la banda con los brazos estirados', 3.5, 'OTHER', ['hombros'], ['trapecio'], undefined, ['hombros.posterior']),
@@ -179,11 +196,23 @@ const BASE: SeedExercise[] = [
     'De pie, sube un brazo y agarra esa muñeca con la otra mano.',
     'Inclínate hacia el lado contrario tirando suave de la muñeca.',
     'Sin girar el tronco ni sacar la cadera. Cambia de lado.']),
-  st('Estiramiento de trapecio: mirada a la axila', ['trapecio', 'cuello'], ['cuello.detras'], [
+  st('Estiramiento de trapecio: mirada a la axila', ['trapecio', 'cuello'], ['trapecio.superior', 'cuello.detras'], [
     'Sentado, gira la cabeza a medio camino hacia un lado y baja la barbilla, como mirando a la axila.',
     'La mano de ese lado acompaña la cabeza, sin tirar.',
     'El otro hombro, abajo: puedes agarrarte al asiento. Cambia de lado.']),
-  st('Estiramiento de abdominales: cobra', ['abdominales'], [], [
+  st('Estiramiento de trapecio medio: abrazo redondeando la espalda', ['trapecio'], ['trapecio.medio'], [
+    'De pie o sentado, abrázate cogiendo cada hombro con la mano contraria (o entrelaza las manos al frente).',
+    'Redondea la parte alta de la espalda y separa los omóplatos, como si empujaras algo con ella.',
+    'Barbilla al pecho y respira hacia la espalda: se nota entre los omóplatos.']),
+  st('Estiramiento de trapecio inferior: enhebrar la aguja', ['trapecio'], ['trapecio.inferior', 'trapecio.medio'], [
+    'A cuatro apoyos, pasa un brazo por debajo del otro, con la palma hacia arriba.',
+    'Apoya ese hombro y la sien en el suelo y deja que el tronco gire.',
+    'Se nota en media espalda, junto al omóplato. Cambia de lado.']),
+  st('Estiramiento de oblicuos: inclinación lateral con el brazo arriba', ['abdominales'], ['abdominales.oblicuos'], [
+    'De pie, pies al ancho de la cadera; sube un brazo pegado a la oreja.',
+    'Inclínate hacia el lado contrario sin girar el tronco ni adelantar la cadera.',
+    'Se nota en el costado, de las costillas a la cadera. Cambia de lado.']),
+  st('Estiramiento de abdominales: cobra', ['abdominales'], ['abdominales.superior', 'abdominales.inferior'], [
     'Tumbado boca abajo, con las manos bajo los hombros.',
     'Empuja y levanta el pecho dejando la cadera en el suelo.',
     'Sube solo hasta donde la zona lumbar no moleste; hombros lejos de las orejas.']),
@@ -225,7 +254,7 @@ const BASE: SeedExercise[] = [
     'Dobla la rodilla de delante y acerca la cadera a la pared.',
     'Si doblas un poco la rodilla de atrás, el estiramiento baja hacia el tendón de Aquiles. Cambia de lado.']),
   // Cuello
-  st('Estiramiento de cuello: oreja al hombro', ['cuello', 'trapecio'], ['cuello.lados'], [
+  st('Estiramiento de cuello: oreja al hombro', ['cuello', 'trapecio'], ['cuello.lados', 'trapecio.superior'], [
     'Sentado o de pie, deja caer la oreja hacia el hombro sin subir ese hombro.',
     'El otro brazo cuelga y tira suave hacia el suelo.',
     'Sin tirar de la cabeza con la mano: basta su peso. Cambia de lado.']),
