@@ -609,7 +609,7 @@ el pecho se trabajan más que el hombro y los abdominales», y que cada ejercici
 - **De dónde sale: del orden en el catálogo, no de un modelo.** Los músculos de cada ejercicio están guardados por orden
   de importancia. Principales: 100 · 85 · 70 %; de apoyo: 50 · 40 · 30 · 25 %. Sin columna nueva ni migración; un
   ejercicio estimado por el chat usa el orden que dio el agente. Es orientativo, como los MET.
-- **Partes:** lo que el ejercicio nombra se lleva la mayor parte (una parte 75 %; dos, 50 y 35 %) y el resto se reparte
+- **Partes:** lo que el ejercicio nombra se lleva la mayor parte (una parte 65 %; dos, 50 y 35 %) y el resto se reparte
   como en un gesto normal de ese músculo (`DEFAULT_PART_SHARE`: pecho 25 / 50 / 25, hombro 50 / 30 / 20, glúteo 75 / 25).
   Siempre suman 100.
 - **No se tocó la carga por series** aunque el reparto invitaba a ponderarla: la zona orientativa (10-20 series por
@@ -619,3 +619,17 @@ el pecho se trabajan más que el hombro y los abdominales», y que cada ejercici
 - **Detalles que se abren y se cierran**, nunca empujan lo de debajo: el del músculo sale por encima (`MuscleTip`) y el
   de la parte dentro de la tarjeta. Efectos (`.vol`, `.pop`, `.bar-grow`, `.part-on`) en `globals.css`, todos anulados
   con `prefers-reduced-motion`.
+
+**Repaso tras la vuelta de jueces (entrenador y diseño):**
+
+- **El orden del catálogo es un dato, y ahora está protegido.** 17 ejercicios reordenados con criterio de entrenador (burpees: piernas
+  antes que pecho; remos con trapecio y deltoides posterior; peso muerto con glúteo y lumbares delante; correr con gemelos primero…).
+  Un test fija casos ancla y que todo el catálogo dé un reparto válido. Cambiar el orden mueve también la carga por series.
+- **Una parte nombrada se lleva el 65 %, no el 75 %:** en un compuesto (press inclinado) el resto del músculo sigue trabajando.
+- **Los ejercicios que estima el chat conservan el orden que da el agente** (`orderedMuscles`), antes se reordenaban y perdían la
+  importancia. Los ya guardados no se recuperan. La descripción de la herramienta aún no pide ese orden: tocarla exige pasar el eval.
+- **Un estiramiento nunca pinta «mucho»** en la vista previa, y sin músculo principal (yoga) el que más trabaja llena la barra.
+- **La parte elegida se resalta con luz, no con borde negro:** se eleva, brilla y conserva su color real (0 series = gris); las demás
+  se apagan sin perder su dato. La elección vive en `ExerciseView` y la comparten la tarjeta y el detalle desplegable del músculo,
+  cuyas filas de partes ya se pueden tocar. El detalle abierto lleva un velo que lo cierra al tocar fuera.
+- **El reparto llega a las listas:** cada fila del buscador enseña sus tres músculos con barrita, y con una parte filtrada, cuánto le dedica.

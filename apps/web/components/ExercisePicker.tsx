@@ -8,8 +8,9 @@
 // está en el catálogo se manda al chat, que es quien tiene criterio para estimar intensidad y músculos.
 import { useState, type ReactNode } from 'react';
 import { EQUIPMENT_LABEL, MUSCLE_LABEL, MUSCLE_PART_LABEL, MUSCLES, partsOf, type ExerciseAmount, type ExerciseDTO, type MuscleId, type MusclePartId, type RecentExerciseDTO } from '@nutrition/shared';
-import { amountText, exerciseLevels, filterExercises, PLACE_FILTERS, starterExercises, type PlaceFilter, shortName } from '@/lib/exerciseLogic';
+import { amountText, effortOf, exerciseLevels, filterExercises, PLACE_FILTERS, starterExercises, type PlaceFilter, shortName } from '@/lib/exerciseLogic';
 import { useCatalog, useRecents } from '@/lib/useCatalog';
+import { FocusMini } from './FocusBars';
 import { InfoIcon, hasMove, musclesLine } from './ExerciseInfo';
 import { MuscleMini } from './MuscleMap';
 
@@ -34,8 +35,8 @@ function askChat(query: string) {
   } catch { /* almacenamiento bloqueado: se abre el chat sin texto */ }
 }
 
-function Row({ exercise, hint, quick, onPick, onQuick, onInfo }: {
-  exercise: ExerciseDTO; hint?: string; quick?: ExerciseAmount | null; onPick: () => void; onQuick?: (a: ExerciseAmount) => void; onInfo: () => void;
+function Row({ exercise, hint, part, quick, onPick, onQuick, onInfo }: {
+  exercise: ExerciseDTO; hint?: string; part?: { muscle: MuscleId; part: MusclePartId } | null; quick?: ExerciseAmount | null; onPick: () => void; onQuick?: (a: ExerciseAmount) => void; onInfo: () => void;
 }) {
   const animated = hasMove(exercise);
   return (
@@ -44,7 +45,9 @@ function Row({ exercise, hint, quick, onPick, onQuick, onInfo }: {
         <MuscleMini levels={exerciseLevels(exercise)} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[14.5px] font-semibold">{shortName(exercise)}</span>
-          <span className="block truncate text-[12.5px] text-muted first-letter:uppercase">{hint ?? musclesLine(exercise)}</span>
+          {hint ? <span className="block truncate text-[12.5px] text-muted first-letter:uppercase">{hint}</span>
+            : exercise.focus?.length ? <FocusMini focus={exercise.focus} /> : <span className="block truncate text-[12.5px] text-muted first-letter:uppercase">{musclesLine(exercise)}</span>}
+          {part && effortOf(exercise, part.muscle, part.part) && <span className="block truncate text-[12px] font-semibold text-ink">{effortOf(exercise, part.muscle, part.part)!.text}</span>}
           {!hint && <span className="block truncate text-[12px] text-muted">{exercise.stretch ? 'Estiramiento · se cuenta en segundos' : exercise.kind === 'CARDIO' ? 'Cardio · minutos' : EQUIPMENT_LABEL[exercise.equipment]}</span>}
         </span>
       </button>
@@ -189,7 +192,7 @@ export function ExercisePicker({ initialMuscle = null, initialPart = null, onPic
           </div>
           {list.length > 0 && (
             <ul className="card !py-1">
-              {list.map((e) => <Row key={e.id} exercise={e} {...quickProps(e, recentOf(e))} onPick={() => onPick(e, recentOf(e))} onInfo={() => onInfo(e)} />)}
+              {list.map((e) => <Row key={e.id} exercise={e} part={muscle && part ? { muscle, part } : null} {...quickProps(e, recentOf(e))} onPick={() => onPick(e, recentOf(e))} onInfo={() => onInfo(e)} />)}
             </ul>
           )}
           <div className="card mt-2 text-[13.5px] text-ink2">

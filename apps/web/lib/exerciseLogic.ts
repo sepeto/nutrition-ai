@@ -232,8 +232,8 @@ const normalize = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLo
 export function filterExercises(catalog: readonly ExerciseDTO[], f: { query?: string; place?: PlaceFilter | null; muscle?: MuscleId | null; part?: MusclePartId | null }): ExerciseDTO[] {
   const words = normalize(f.query ?? '').split(/\s+/).filter(Boolean);
   const rank = (e: ExerciseDTO) => (f.muscle && e.primaryMuscles.includes(f.muscle) ? 0 : 1);
-  // Con una parte elegida, primero lo que más esfuerzo le dedica (números de la API).
-  const toPart = (e: ExerciseDTO) => { const m = f.muscle && f.part ? e.focus?.find((x) => x.muscle === f.muscle) : null; return m ? m.share * (m.parts.find((p) => p.part === f.part)?.share ?? 0) : 0; };
+  // Con un músculo elegido, primero lo que más esfuerzo le dedica (y, con una parte, a esa parte). Números de la API.
+  const toPart = (e: ExerciseDTO) => { const m = f.muscle ? e.focus?.find((x) => x.muscle === f.muscle) : null; return !m ? 0 : f.part ? m.share * (m.parts.find((p) => p.part === f.part)?.share ?? 0) : m.share; };
   return catalog
     .filter((e) => {
       const name = normalize(e.name);
@@ -347,7 +347,7 @@ export function levelHelp(scope: 'day' | 'week', period?: { weeks: number; when:
 export const FOCUS_WORD: Record<1 | 2 | 3, string> = { 3: 'Mucho', 2: 'Bastante', 1: 'Algo' };
 
 /**
- * Lo que un ejercicio le dedica a un músculo y, si se mira una parte, a esa parte: «Pecho: mucho» o «75 % va a esta
+ * Lo que un ejercicio le dedica a un músculo y, si se mira una parte, a esa parte: «Pecho: mucho» o «65 % va a esta
  * parte». Vacío si el ejercicio no trabaja ese músculo. Los números son los de la API.
  */
 export function effortOf(e: Pick<ExerciseDTO, 'focus'>, muscle: MuscleId, part: MusclePartId | null = null): { share: number; level: 1 | 2 | 3; text: string } | null {

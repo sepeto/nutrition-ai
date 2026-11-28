@@ -230,6 +230,8 @@ export function ExerciseView() {
   };
   const [muscle, setMuscle] = useState<MuscleId | null>(null);
   const [adding, setAdding] = useState<Adding | null>(null);
+  // Parte del músculo que se está mirando: la comparten la tarjeta y el detalle desplegable. Si es de otro músculo, se ignora.
+  const [part, setPart] = useState<MusclePartId | null>(null);
   const [muscleSheet, setMuscleSheet] = useState(false);
   const [editingRoutine, setEditingRoutine] = useState(false);
   const [info, setInfo] = useState<ExerciseDTO | null>(null);
@@ -353,8 +355,8 @@ export function ExerciseView() {
                 size={Math.min(300, viewer)} viewer={viewer} scope={showWeek ? 'week' : 'day'} period={showWeek ? { weeks: Math.max(1, week.days / 7), when } : undefined} />
 
               {/* Etiqueta del músculo tocado y su detalle desplegable. El detalle sale por encima: no mueve lo de debajo. */}
-              <MuscleTip load={selected ?? null} loadLine={selected ? loadText(selected, showWeek ? 'week' : 'day', when) : ''} actions={focusActions} />
-              {selected && <MuscleFocusCard key={selected.muscle} load={selected} actions={focusActions} onMore={() => setMuscleSheet(true)} />}
+              <MuscleTip load={selected ?? null} loadLine={selected ? loadText(selected, showWeek ? 'week' : 'day', when) : ''} actions={focusActions} onPart={setPart} />
+              {selected && <MuscleFocusCard key={selected.muscle} load={selected} actions={focusActions} onMore={() => setMuscleSheet(true)} part={part} onPart={setPart} />}
               {/* Todos los músculos como botones para teclado y lector de pantalla (la figura es decorativa). */}
               <ul className="sr-only" aria-label="Músculos">
                 {MUSCLES.map((m) => {

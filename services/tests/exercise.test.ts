@@ -226,7 +226,9 @@ describe('cuánto trabaja cada músculo en un ejercicio', () => {
   it('las partes de un músculo suman 100: lo nombrado se lleva la mayor parte y el resto se reparte', () => {
     const shares = (m: 'pecho' | 'hombros' | 'gluteos' | 'biceps', parts: string[]) => exercise.partSplit(m, parts).map((p) => [p.part, p.share]);
     expect(shares('pecho', [])).toEqual([['pecho.medio', 50], ['pecho.superior', 25], ['pecho.inferior', 25]]);
-    expect(shares('pecho', ['pecho.superior'])).toEqual([['pecho.superior', 75], ['pecho.medio', 17], ['pecho.inferior', 8]]);
+    expect(shares('pecho', ['pecho.superior'])).toEqual([['pecho.superior', 65], ['pecho.medio', 23], ['pecho.inferior', 12]]);
+    expect(shares('pecho', ['pecho.medio'])).toEqual([['pecho.medio', 65], ['pecho.superior', 18], ['pecho.inferior', 17]]); // 17,5 y 17,5: el punto que sobra, a una sola
+    expect(shares('pecho', ['pecho.medio', 'pecho.medio', 'pecho.medio', 'pecho.medio'])).toEqual(shares('pecho', ['pecho.medio'])); // repetidas no rompen
     expect(shares('hombros', ['hombros.lateral', 'hombros.posterior'])).toEqual([['hombros.lateral', 50], ['hombros.posterior', 35], ['hombros.anterior', 15]]);
     expect(shares('gluteos', ['gluteos.medio', 'gluteos.mayor'])).toEqual([['gluteos.medio', 60], ['gluteos.mayor', 40]]);
     expect(shares('biceps', [])).toEqual([]);
@@ -244,7 +246,35 @@ describe('cuánto trabaja cada músculo en un ejercicio', () => {
   it('dentro de una parte: lo que ya haces delante y después lo que más esfuerzo le dedica', () => {
     const e = (id: string, primary: string[], secondary: string[], parts: string[]) => ({ id, parts, focus: exercise.exerciseFocus(primary, secondary, parts) });
     const list = [e('banca', ['pecho'], [], ['pecho.medio']), e('inclinado', ['pecho'], [], ['pecho.superior']), e('pica', ['hombros'], ['pecho'], ['pecho.superior']), e('mixto', ['pecho'], [], ['pecho.medio', 'pecho.superior'])];
-    expect(exercise.orderForPart(list, 'pecho.superior', new Set())).toEqual(['inclinado', 'pica', 'mixto']); // la pica le dedica más a esa parte que el mixto
+    expect(exercise.orderForPart(list, 'pecho.superior', new Set())).toEqual(['inclinado', 'mixto', 'pica']); // el mixto (pecho principal) le dedica más que la pica (pecho de apoyo)
     expect(exercise.orderForPart(list, 'pecho.superior', new Set(['pica']))).toEqual(['pica', 'inclinado', 'mixto']);
+  });
+});
+
+describe('el orden del catálogo es la importancia de cada músculo', () => {
+  const focusOf = (name: string) => { const e = EXERCISES.find((x) => x.name === name)!; return exercise.exerciseFocus(e.primary, e.secondary, e.parts); };
+  const top = (name: string) => focusOf(name)[0]!.muscle;
+
+  it('casos ancla: el primero es el que más trabaja', () => {
+    expect([top('Flexiones'), top('Fondos'), top('Dominadas'), top('Sentadillas'), top('Peso muerto con barra'), top('Correr suave'), top('Burpees'), top('Hip thrust')])
+      .toEqual(['pecho', 'triceps', 'dorsales', 'cuadriceps', 'gluteos', 'gemelos', 'cuadriceps', 'gluteos']);
+    const flex = Object.fromEntries(focusOf('Flexiones').map((f) => [f.muscle, f.level]));
+    expect(flex).toEqual({ pecho: 3, triceps: 3, hombros: 2, abdominales: 1 }); // lo que pidió el usuario: no todos iguales
+    expect(focusOf('Burpees').find((f) => f.muscle === 'pecho')!.level).toBe(2); // una flexión rápida no es «mucho» pecho
+  });
+
+  it('todos los ejercicios del catálogo tienen reparto, con el primero al 100 % y partes que suman 100', () => {
+    for (const e of EXERCISES) {
+      const f = exercise.exerciseFocus(e.primary, e.secondary, e.parts);
+      expect(f.length, e.name).toBe(new Set([...e.primary, ...e.secondary]).size);
+      if (f.length) expect(f[0]!.share, e.name).toBe(100);
+      for (const m of f) if (m.parts.length) expect(m.parts.reduce((s, p) => s + p.share, 0), e.name).toBe(100);
+    }
+  });
+
+  it('sin músculos principales, el que más trabaja llena la barra pero sigue siendo suave; un estiramiento se pinta suave; el orden estimado se conserva', () => {
+    expect(exercise.exerciseFocus([], ['abdominales', 'lumbares'], []).map((f) => [f.share, f.level])).toEqual([[100, 2], [80, 1]]);
+    expect(exercise.focusLevels([{ stretch: true, focus: exercise.exerciseFocus(['pecho'], [], []) }])).toEqual({ pecho: 1 });
+    expect(exercise.orderedMuscles(['triceps', 'pecho', 'triceps', 'espalda'])).toEqual(['triceps', 'pecho']);
   });
 });

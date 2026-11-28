@@ -320,7 +320,7 @@ describe('ejercicio', () => {
 
     // El día: ejercicio, objetivo ajustado al 50 % y balance (ficha incompleta → dice qué falta).
     const day = (await call('/api/day')).json() as DayDTO;
-    expect(day.exercise).toMatchObject({ kcal: 335.7, primaryMuscles: ['pecho', 'hombros', 'triceps'] });
+    expect(day.exercise).toMatchObject({ kcal: 335.7, primaryMuscles: ['pecho', 'hombros', 'triceps', 'abdominales'] });
     expect(day.goalAdjusted).toEqual({ ...day.goal, kcal: day.goal.kcal + 168 });
     expect(day.energy).toMatchObject({ exerciseKcal: 336, bmrKcal: null, balanceKcal: null });
     expect(day.energy.missing).toContain('peso');
@@ -372,7 +372,7 @@ describe('ejercicio', () => {
     const preview = await call({ method: 'POST', url: '/api/exercise/preview', payload: { entries: [{ exerciseId: pushups.id, sets: 3, reps: 15 }, { exerciseId: boxing.id, minutes: 60 }] } });
     expect(preview.statusCode).toBe(200);
     const p = preview.json() as ExercisePreviewDTO;
-    expect(p).toMatchObject({ kcal: 335.7, weightAssumed: true, bodyWeightKg: 70, primaryMuscles: ['pecho', 'hombros', 'triceps'] });
+    expect(p).toMatchObject({ kcal: 335.7, weightAssumed: true, bodyWeightKg: 70, primaryMuscles: ['pecho', 'hombros', 'triceps', 'abdominales'] });
     expect(p.entries.map((e) => e.kcal)).toEqual([20.7, 315]);
     expect(p.muscles.find((m) => m.muscle === 'pecho')).toMatchObject({ sets: 3, cardioMinutes: 30, level: 3 });
     expect((await call({ method: 'POST', url: '/api/exercise/preview', payload: { entries: [{ exerciseId: 'no-existe', minutes: 5 }] } })).statusCode).toBe(404);

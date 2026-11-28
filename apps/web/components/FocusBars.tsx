@@ -8,26 +8,47 @@ import { FOCUS_WORD } from '@/lib/exerciseLogic';
 
 const FILL = ['var(--m0)', 'var(--m1)', 'var(--m2)', 'var(--m3)'] as const;
 
+// Cada parte, un tono del mismo rojo (la mayor, el más intenso); con una parte marcada, esa a tope y las demás apagadas.
+const tone = (part: MusclePartId, i: number, mark?: MusclePartId | null) => (mark ? (part === mark ? 1 : 0.3) : 1 - i * 0.28);
+
 /** Reparto de un músculo entre sus partes: una barra partida y la leyenda debajo. `mark` destaca una parte. */
 export function PartSplit({ parts, mark }: { parts: ExerciseFocusDTO['parts']; mark?: MusclePartId | null }) {
   return (
     <div className="pop mt-1.5 rounded-xl bg-surface2 px-2.5 py-2">
-      <div className="flex h-3 gap-[2px] overflow-hidden rounded-full" aria-hidden="true">
+      <div className="flex h-4 gap-[2px] overflow-hidden rounded-full shadow-[inset_0_1px_2px_rgba(0,0,0,0.14)]" aria-hidden="true">
         {parts.map((p, i) => (
-          <i key={p.part} className="bar-grow block h-full first:rounded-l-full last:rounded-r-full"
-            style={{ width: `${p.share}%`, background: 'var(--m3)', opacity: mark ? (p.part === mark ? 1 : 0.28) : 1 - i * 0.28, ['--i' as string]: i }} />
+          <i key={p.part} className="bar-grow grid h-full place-items-center text-[10px] font-bold not-italic leading-none text-white first:rounded-l-full last:rounded-r-full"
+            style={{ width: `${p.share}%`, background: 'linear-gradient(180deg, color-mix(in srgb, var(--m3) 78%, white), var(--m3))', opacity: tone(p.part, i, mark), ['--i' as string]: i }}>
+            {p.share >= 20 ? `${p.share} %` : ''}
+          </i>
         ))}
       </div>
       <ul className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[12px] text-ink2">
-        {parts.map((p) => (
-          <li key={p.part} className={mark === p.part ? 'font-bold text-ink' : ''}>{p.label} <b className="tabular-nums text-ink">{p.share} %</b></li>
+        {parts.map((p, i) => (
+          <li key={p.part} className={`flex items-center gap-1 ${mark === p.part ? 'font-bold text-ink' : ''}`}>
+            <i aria-hidden className="block h-2 w-2 flex-none rounded-full bg-[var(--m3)]" style={{ opacity: tone(p.part, i, mark) }} />{p.label} <b className="tabular-nums text-ink">{p.share} %</b>
+          </li>
         ))}
       </ul>
     </div>
   );
 }
 
-export function FocusBars({ focus, highlight, openAll = false }: { focus: ExerciseFocusDTO[]; highlight?: MuscleId | null; openAll?: boolean }) {
+/** Reparto en pequeño para una fila de lista: los tres músculos que más trabaja el ejercicio, cada uno con su barrita. */
+export function FocusMini({ focus }: { focus: ExerciseFocusDTO[] }) {
+  return (
+    <span className="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5 text-[11px] text-ink2">
+      {focus.slice(0, 3).map((f) => (
+        <span key={f.muscle} className="flex items-center gap-1 whitespace-nowrap">
+          <span className="block h-1.5 w-7 flex-none overflow-hidden rounded-full bg-surface2" aria-hidden="true"><i className="block h-full rounded-full" style={{ width: `${f.share}%`, background: FILL[f.level] }} /></span>
+          <span>{f.label}</span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+export function FocusBars({ focus, highlight, mark, openAll = false }: { focus: ExerciseFocusDTO[]; highlight?: MuscleId | null; mark?: MusclePartId | null; openAll?: boolean }) {
   const [open, setOpen] = useState<MuscleId | null>(highlight && focus.some((f) => f.muscle === highlight && f.parts.length) ? highlight : null);
   if (!focus.length) return <p className="text-[13px] text-ink2">Mueve todo el cuerpo, suave.</p>;
   return (
@@ -41,10 +62,13 @@ export function FocusBars({ focus, highlight, openAll = false }: { focus: Exerci
               <b className={`min-w-0 flex-1 truncate ${highlight === f.muscle ? 'text-ink' : ''}`}>{f.label}</b>
               <span className="flex-none text-[12px] text-ink2">{FOCUS_WORD[f.level]}</span>
               <span className="w-11 flex-none text-right text-[12.5px] font-semibold tabular-nums">{f.share} %</span>
-              {expandable && !openAll && <span aria-hidden className={`flex-none text-[11px] text-muted transition-transform duration-200 ${shown ? 'rotate-180' : ''}`}>▾</span>}
             </span>
-            <span className="mt-1 block h-2.5 overflow-hidden rounded-full bg-surface2 shadow-[inset_0_1px_2px_rgba(0,0,0,0.12)]" aria-hidden="true">
-              <i className="bar-grow block h-full rounded-full" style={{ width: `${f.share}%`, background: `linear-gradient(180deg, color-mix(in srgb, ${FILL[f.level]} 78%, white), ${FILL[f.level]})`, ['--i' as string]: i }} />
+            {/* La flecha va junto a la barra (hueco reservado en todas: las barras miden lo mismo y se comparan bien). */}
+            <span className="mt-1 flex items-center gap-1.5" aria-hidden="true">
+              <span className="block h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-surface2 shadow-[inset_0_1px_2px_rgba(0,0,0,0.12)]">
+                <i className="bar-grow block h-full rounded-full" style={{ width: `${f.share}%`, background: `linear-gradient(180deg, color-mix(in srgb, ${FILL[f.level]} 78%, white), ${FILL[f.level]})`, ['--i' as string]: i }} />
+              </span>
+              {!openAll && <span className={`turn grid h-5 w-5 flex-none place-items-center rounded-full text-[11px] ${expandable ? 'bg-surface2 text-accent shadow-[0_0_0_1px_var(--line)]' : 'invisible'} ${shown ? 'rotate-180' : ''}`}>▾</span>}
             </span>
           </>
         );
@@ -54,7 +78,7 @@ export function FocusBars({ focus, highlight, openAll = false }: { focus: Exerci
               ? <button type="button" className="press block min-h-11 w-full text-left" aria-expanded={shown} onClick={() => setOpen(shown ? null : f.muscle)}
                   aria-label={`${f.label}: ${FOCUS_WORD[f.level].toLowerCase()}, ${f.share} %. ${shown ? 'Ocultar' : 'Ver'} el reparto entre sus partes`}>{bar}</button>
               : <div>{bar}</div>}
-            {shown && <PartSplit parts={f.parts} />}
+            {shown && <PartSplit parts={f.parts} mark={mark && f.parts.some((p) => p.part === mark) ? mark : null} />}
           </li>
         );
       })}

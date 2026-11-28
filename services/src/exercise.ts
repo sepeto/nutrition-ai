@@ -234,7 +234,7 @@ export const DEFAULT_PART_SHARE: Record<MusclePartId, number> = {
   'cuello.delante': 0.34, 'cuello.lados': 0.33, 'cuello.detras': 0.33,
 };
 /** Lo que se llevan las partes que el ejercicio NOMBRA (por orden); el resto se reparte entre las demás como en el reparto normal. */
-const NAMED_SHARE: Record<number, number[]> = { 1: [0.75], 2: [0.5, 0.35], 3: [0.45, 0.3, 0.25] };
+const NAMED_SHARE: Record<number, number[]> = { 1: [0.65], 2: [0.5, 0.35], 3: [0.45, 0.3, 0.25] };
 
 export const focusLevel = (share: number): 1 | 2 | 3 => (share >= 0.8 ? 3 : share >= 0.45 ? 2 : 1);
 
@@ -242,7 +242,7 @@ export const focusLevel = (share: number): 1 | 2 | 3 => (share >= 0.8 ? 3 : shar
 export function partSplit(muscle: MuscleId, parts: readonly string[]): PartShareDTO[] {
   const all = partsOf(muscle);
   if (!all.length) return [];
-  const named = parts.filter((p): p is MusclePartId => (all as readonly string[]).includes(p));
+  const named = [...new Set(parts)].filter((p): p is MusclePartId => (all as readonly string[]).includes(p));
   const raw = new Map<MusclePartId, number>();
   if (!named.length) for (const p of all) raw.set(p, DEFAULT_PART_SHARE[p]);
   else {
@@ -253,9 +253,11 @@ export function partSplit(muscle: MuscleId, parts: readonly string[]): PartShare
     const base = rest.reduce((s, p) => s + DEFAULT_PART_SHARE[p], 0);
     for (const p of rest) raw.set(p, (left * DEFAULT_PART_SHARE[p]) / base);
   }
-  const out = all.map((p) => ({ part: p, label: MUSCLE_PART_LABEL[p], share: Math.round(raw.get(p)! * 100) })).sort((a, b) => b.share - a.share);
-  out[0]!.share += 100 - out.reduce((s, p) => s + p.share, 0); // el redondeo, al mayor
-  return out;
+  // Enteros que suman 100: cada parte se queda con su parte entera y los puntos que sobran van a las de mayor resto.
+  const exact = all.map((p) => ({ part: p, value: raw.get(p)! * 100 })).sort((a, b) => b.value - a.value);
+  let left = 100 - exact.reduce((s, x) => s + Math.floor(x.value + 1e-9), 0);
+  const bonus = new Set([...exact].sort((a, b) => (b.value % 1) - (a.value % 1)).slice(0, left).map((x) => x.part));
+  return exact.map((x) => ({ part: x.part, label: MUSCLE_PART_LABEL[x.part], share: Math.floor(x.value + 1e-9) + (bonus.has(x.part) ? 1 : 0) }));
 }
 
 /**
@@ -268,16 +270,25 @@ export function exerciseFocus(primary: readonly string[], secondary: readonly st
   const support = valid(secondary).filter((m) => !main.includes(m));
   const item = (muscle: MuscleId, share: number): ExerciseFocusDTO =>
     ({ muscle, label: MUSCLE_LABEL[muscle], share: Math.round(share * 100), level: focusLevel(share), parts: partSplit(muscle, parts) });
-  return [
+  const list = [
     ...main.map((m, i) => item(m, PRIMARY_SHARE[Math.min(i, PRIMARY_SHARE.length - 1)]!)),
     ...support.map((m, i) => item(m, SECONDARY_SHARE[Math.min(i, SECONDARY_SHARE.length - 1)]!)),
   ];
+  // Sin ningún principal (yoga, pilates) el que más trabaja también es el 100 % de la barra; el nivel sigue diciendo que es suave.
+  const top = list[0]?.share ?? 100;
+  return top === 100 ? list : list.map((f) => ({ ...f, share: Math.round((f.share / top) * 100) }));
+}
+
+/** Músculos válidos y sin repetir, CONSERVANDO el orden en que llegan (es su importancia). Para guardar un ejercicio estimado. */
+export function orderedMuscles(list: readonly string[]): MuscleId[] {
+  return [...new Set(list)].filter((m): m is MuscleId => (MUSCLES as readonly string[]).includes(m));
 }
 
 /** Nivel por músculo de lo que trabajan varios ejercicios juntos (el mayor de cada uno): para pintar «qué trabaja esto». */
-export function focusLevels(exercises: readonly { focus: readonly ExerciseFocusDTO[] }[]): MuscleLevels {
+export function focusLevels(exercises: readonly { focus: readonly ExerciseFocusDTO[]; stretch?: boolean }[]): MuscleLevels {
   const out: MuscleLevels = {};
-  for (const e of exercises) for (const f of e.focus) out[f.muscle] = Math.max(out[f.muscle] ?? 0, f.level) as MuscleLevel;
+  // Un estiramiento se pinta suave en lo que estira: no «trabaja mucho» nada.
+  for (const e of exercises) for (const f of e.focus) out[f.muscle] = Math.max(out[f.muscle] ?? 0, e.stretch ? 1 : f.level) as MuscleLevel;
   return out;
 }
 

@@ -9,7 +9,7 @@ import {
 } from '@nutrition/shared';
 import { normalizeFoodName, searchWords } from './catalog';
 import { emitChange } from './events';
-import { DEFAULT_BODY_WEIGHT_KG, DEFAULT_SECONDS_PER_REP, assertEntryDuration, assertSessionDuration, clampMet, cleanMuscles, cleanParts, daysBetween, partLoads, entryKcal, entrySeconds, levelsOf, muscleLoads, musclesWorked, periodRange, rankForMuscle, strengthFirst, coverParts, exerciseFocus, focusLevels, orderForPart, weeklySummary, type EntryForSummary } from './exercise';
+import { DEFAULT_BODY_WEIGHT_KG, DEFAULT_SECONDS_PER_REP, assertEntryDuration, assertSessionDuration, clampMet, cleanMuscles, cleanParts, daysBetween, partLoads, entryKcal, entrySeconds, levelsOf, muscleLoads, musclesWorked, periodRange, rankForMuscle, strengthFirst, coverParts, orderedMuscles, exerciseFocus, focusLevels, orderForPart, weeklySummary, type EntryForSummary } from './exercise';
 import { ConflictError, NotFoundError, isUniqueViolation } from './meals';
 import { addDays, nutritionDay, today } from './time';
 
@@ -52,12 +52,12 @@ export async function getOrCreateEstimatedExercise(tx: Tx, name: string, raw: Ex
   const existing = await tx.exerciseCatalog.findUnique({ where: { normalizedName } });
   if (existing) return existing;
   const e = ExerciseEstimateSchema.parse(raw);
-  const primary = cleanMuscles(e.primaryMuscles);
+  const primary = orderedMuscles(e.primaryMuscles);
   return tx.exerciseCatalog.create({
     data: {
       name: name.trim(), normalizedName, source: 'ESTIMATED', kind: e.kind, met: clampMet(e.met),
       secondsPerRep: e.stretch ? 1 : e.secondsPerRep ?? DEFAULT_SECONDS_PER_REP, equipment: e.equipment ?? 'NONE', stretch: e.stretch ?? false,
-      primaryMuscles: primary, secondaryMuscles: cleanMuscles(e.secondaryMuscles).filter((m) => !primary.includes(m)),
+      primaryMuscles: primary, secondaryMuscles: orderedMuscles(e.secondaryMuscles).filter((m) => !primary.includes(m)),
     },
   });
 }
