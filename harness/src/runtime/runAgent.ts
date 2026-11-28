@@ -69,7 +69,7 @@ export interface RunResult {
   error?: string;
 }
 
-const TOOL_STATUS: Record<string, string> = {
+export const TOOL_STATUS: Record<string, string> = {
   Read: 'mirando la foto',
   WebSearch: 'buscando el alimento en internet',
   WebFetch: 'leyendo una tabla nutricional',
