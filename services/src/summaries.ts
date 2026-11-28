@@ -2,7 +2,7 @@
 import { prisma, type Tx } from '@nutrition/database';
 import type { DayDTO, DaySummaryDTO, Macros } from '@nutrition/shared';
 import { listMeals } from './meals';
-import { buildTimeline, sumMacros } from './nutrition';
+import { buildTimeline, extraReferences, extrasFor, sumMacros } from './nutrition';
 import { addDays } from './time';
 import { getGoal } from './users';
 
@@ -20,7 +20,8 @@ export async function recomputeDailySummary(tx: Tx, userId: string, localDate: s
 
 export async function getDay(userId: string, date: string): Promise<DayDTO> {
   const [meals, goal] = await Promise.all([listMeals(userId, date), getGoal(userId)]);
-  return { date, goal, totals: sumMacros(meals.map((m) => m.totals)), meals, timeline: buildTimeline(meals) };
+  const items = meals.flatMap((m) => m.items.map((i) => ({ grams: i.grams, kcal: i.kcal, extra100: i.food.extra100 })));
+  return { date, goal, totals: sumMacros(meals.map((m) => m.totals)), extras: extrasFor(items), extraRefs: extraReferences(goal), meals, timeline: buildTimeline(meals) };
 }
 
 /** Resúmenes de `days` días terminando en `endDate` (incluido). Los días sin comidas salen a cero. */

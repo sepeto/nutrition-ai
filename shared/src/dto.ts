@@ -8,6 +8,34 @@ export interface Macros {
 }
 export const ZERO: Macros = { kcal: 0, proteinG: 0, carbsG: 0, fatG: 0 };
 
+/** Lo que se sabe de un alimento además de los macros, por 100 g. `null` = no se sabe (no es lo mismo que 0). */
+export interface Extras {
+  fiberG: number | null;
+  sugarsG: number | null;
+  satFatG: number | null;
+  saltG: number | null;
+}
+export const EXTRA_KEYS = ['fiberG', 'sugarsG', 'satFatG', 'saltG'] as const;
+export type ExtraKey = (typeof EXTRA_KEYS)[number];
+export const NO_EXTRAS: Extras = { fiberG: null, sugarsG: null, satFatG: null, saltG: null };
+
+/**
+ * Suma de un extra en una comida o un día. `coverage` (0-1) es la parte de las kcal que viene de alimentos con
+ * ese dato: con 1 la suma es completa; por debajo, `g` es un mínimo (faltan los alimentos sin dato).
+ */
+export interface ExtraTotal {
+  g: number;
+  coverage: number;
+}
+export type ExtrasTotals = Record<ExtraKey, ExtraTotal>;
+
+/** Los azúcares no llevan referencia: el dato es de azúcares totales (incluye fruta y leche) y el límite de la OMS es de azúcares libres. */
+export interface ExtraRefs {
+  fiberMinG: number;
+  satFatMaxG: number;
+  saltMaxG: number;
+}
+
 export type FoodSource = 'CATALOG' | 'OPEN_FOOD_FACTS' | 'ESTIMATED' | 'USER' | 'RESEARCHED';
 
 /** El día nutricional empieza a las 7:00: lo comido de madrugada cuenta para el día anterior. */
@@ -26,6 +54,13 @@ export interface FoodDTO {
   brand: string | null;
   source: FoodSource;
   per100: Macros;
+  /** Fibra, azúcares, saturadas y sal por 100 g (cada uno puede faltar). */
+  extra100: Extras;
+  /** Solo envasados: ingredientes de la etiqueta, alérgenos, trazas («puede contener») y grado NOVA (1-4). */
+  ingredients: string | null;
+  allergens: string[];
+  traces: string[];
+  novaGroup: number | null;
   /** Solo en RESEARCHED: las fuentes web cuya media dio los valores. */
   sources?: FoodSourceRef[];
 }
@@ -52,6 +87,7 @@ export interface MealDTO {
   confidence: number | null;
   corrected: boolean;
   totals: Macros;
+  extras: ExtrasTotals;
   items: MealItemDTO[];
 }
 
@@ -67,6 +103,9 @@ export interface DayDTO {
   date: string;
   goal: Macros;
   totals: Macros;
+  extras: ExtrasTotals;
+  /** Referencias diarias para leer los extras: mínimo de fibra y máximos de saturadas y sal. */
+  extraRefs: ExtraRefs;
   meals: MealDTO[];
   timeline: TimelinePoint[];
 }

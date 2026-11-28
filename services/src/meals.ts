@@ -4,7 +4,7 @@ import { prisma, type Tx, type Prisma } from '@nutrition/database';
 import { LogMealInputSchema, type LogMealInput, type MealDTO, type MealItemInput } from '@nutrition/shared';
 import { getOrCreateEstimatedFood, normalizeFoodName, toFoodDTO } from './catalog';
 import { emitChange } from './events';
-import { macrosFor, sumMacros } from './nutrition';
+import { extrasFor, macrosFor, sumMacros } from './nutrition';
 import { recomputeDailySummary } from './summaries';
 import { mealTypeAt, nutritionDay } from './time';
 
@@ -26,7 +26,7 @@ export function toMealDTO(m: MealRow): MealDTO {
     localDate: m.localDate, localMinutes: m.localMinutes,
     photoUrl: m.photoPath ? `/api/uploads/${m.photoPath}` : null,
     confidence: m.confidence, corrected: m._count.corrections > 0,
-    totals: sumMacros(items), items,
+    totals: sumMacros(items), extras: extrasFor(items.map((i) => ({ grams: i.grams, kcal: i.kcal, extra100: i.food.extra100 }))), items,
   };
 }
 

@@ -10,7 +10,7 @@ describe('plan del turno', () => {
     expect(planTurn('desayuno café con leche, tostada con aceite, zumo de naranja, luego un plátano y después yogur', 0)).toMatchObject({ kind: 'multi' });
   });
   it('lo sencillo va en bajo y con menos vueltas', () => {
-    expect(planTurn('1 plátano', 0)).toEqual({ kind: 'simple', effort: 'low', maxTurns: 12 });
+    expect(planTurn('1 plátano', 0)).toEqual({ kind: 'simple', effort: 'low', maxTurns: 10 });
   });
 });
 

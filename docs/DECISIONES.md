@@ -246,3 +246,48 @@ Plan completo y evidencias en `docs/plan-mejoras-2026-11-26.html` (192 mensajes,
 - **Menores**: `log_meal` no duplica una comida del mismo nombre en 3 h sin confirmación; deduce el tipo por la hora;
   ids mal copiados por el modelo se reparan si hay un único candidato a ≤2 letras; la tarjeta de una comida borrada ya
   no se pide en bucle (125 veces con 404).
+
+## 2026-11-27 · Micrófono fiable y catálogo con fibra, sal y etiqueta
+
+- **Notas vacías o inventadas.** Dos notas de 18 y 23 s volvieron vacías: llegaron en calidad de llamada (nada por
+  encima de 4 kHz, casi seguro un Bluetooth) y Parakeet, por trozos, devolvía inglés inventado. Ahora: (1) la web abre
+  a propósito el micro del teléfono si ve un Bluetooth (`lib/micStream.ts`); (2) el servidor no pasa al modelo un audio
+  casi mudo, descarta muletillas e inglés (`isUnreliableText`: Parakeet v3 no deja fijar el idioma) y mide la caída
+  entre bandas (`bandDropDb`) para decirle al usuario por qué salió vacía. Cada nota deja `bandDropDb` y el nombre
+  del micro en el log: con eso se comprueba si el (1) funciona en su Samsung, que aquí no se ha podido probar.
+- **Botón.** Un toque graba sin dedo y otro termina (mantener pulsado sigue valiendo): antes, soltar antes de que el
+  micro arrancara (0,3-1 s) no hacía nada, y pasó 6 veces en 4 días. El micro se queda abierto 20 s tras una nota, se
+  graban 250 ms de cola al soltar, `pointercancel` fija la grabación en vez de cortarla, y nada cambia de tamaño ni de
+  sitio: ➤ va a la izquierda del micro para que este no salte al empezar a grabar con una foto adjunta.
+- **Parakeet se queda en el servidor**: 10 s de audio en 0,85 s y 1-1,5 s de ida y vuelta por 4G. Un Whisper de
+  reserva con español forzado queda como siguiente paso si siguen llegando notas ininteligibles.
+- **Extras del catálogo** (fibra, azúcares, saturadas, sal): columnas opcionales en `FoodCatalog`; `null` = no se
+  sabe. No se copian a `MealItem` ni a `DailySummary`: se suman al leer (`extrasFor`) con su **cobertura** (parte de
+  las kcal con dato); por debajo del 85 % la cifra se enseña como mínimo («≥»). Referencias del día en
+  `extraReferences` (fibra ≥ 25 g, saturadas < 10 % de las kcal, sal < 5 g); los azúcares no llevan (son totales).
+- **Etiqueta de envasados** (ingredientes, alérgenos, trazas, NOVA) desde Open Food Facts. `log_meal` devuelve
+  `label_allergens` y el orquestador avisa solo si chocan con las restricciones de la ficha. Los ya importados se
+  rellenan con `npm run catalogo:off`. Vitaminas y minerales: pendiente de decidir (fase 3).
+
+## 2026-11-28 · Bebidas con alcohol, tope de gasto por persona, vueltas máximas y copias completas
+
+Sale de la auditoría del 28-11 (`docs/auditoria-2026-11-28.html`).
+
+- **El alcohol cuenta en el filtro de coherencia** (`isCoherent`, `services/research.ts`): 7 kcal por gramo, y los
+  gramos salen de la graduación (% vol × 0,789). Antes el filtro solo sumaba 4P+4C+9G y descartaba cerveza, vino y
+  licores de Open Food Facts y de las fuentes web, que acababan entrando como estimación sin comprobar. El modelo
+  aporta la graduación (`alcoholVol`); el cálculo lo hace el código. En Open Food Facts, si el producto está en la
+  categoría de bebidas alcohólicas y no trae graduación, se deduce de las kcal que los macros no explican (máx. 80 %).
+  La graduación no se guarda en el catálogo: solo sirve para validar. Las kcal guardadas ya la incluyen.
+- **Tope de 1 $ por persona y día** (`DAILY_BUDGET_USD`, `usage.budgetStatus`; se probó primero con 0,5 $, pero un día
+  normal ya ronda 0,55 $ antes de jueces): cuenta agentes, jueces y
+  aprendizaje del día nutricional (7:00 a 7:00). Al llegar, `POST /api/chat` responde 429 con un mensaje claro y no
+  guarda nada; el panel y las correcciones manuales siguen funcionando. Pasada la mitad se dejan de lanzar jueces
+  para esa persona. Para poder contarlo, `AgentRun` guarda `userId` (sin clave ajena: el registro de gasto sobrevive
+  al usuario). Descartado: contar por el mensaje de chat del turno, porque un turno que falla no deja mensaje y
+  justo ese es el caso que hay que frenar.
+- **Vueltas máximas con datos, no a ojo**: en 92 turnos medidos el orquestador usó como mucho 9 herramientas
+  (mediana 2) y Food Vision 12 (mediana 8); ninguno se cortó por límite. Orquestador: sencillo 10, coach 12, foto y
+  corrección 14, varias comidas 16 (antes 12/16/20/20). Aprendizaje 8 (antes 12). Food Vision (16) y jueces (6) se
+  quedan: ya estaban ajustados a lo medido. Los subagentes no tenían tope propio: ahora `maxTurns` en su frontmatter
+  (`food-research` 30, `nutrition-coach` 12).

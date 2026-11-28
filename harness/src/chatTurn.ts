@@ -36,7 +36,7 @@ export interface ChatTurnInput {
   recentPhotos?: (TurnPhoto & { minutesAgo: number })[];
   onStatus?: (agent: string, text: string) => void;
   onArtifact?: (a: Artifact) => void;
-  /** Solo para evals: cambia modelo o razonamiento de algún agente y permite saltarse los jueces. */
+  /** Cambia modelo o razonamiento de algún agente (solo evals) y permite saltarse los jueces (evals, o usuario cerca de su tope diario). */
   overrides?: { models?: Record<string, string>; effort?: Record<string, Effort>; judges?: boolean };
 }
 
@@ -58,15 +58,19 @@ export interface TurnPlan {
 const CORRECTION_RE = /\b(eran?|no era|quita|qu[ií]tale|cambia|corrige|borra|elimina|en vez de|sobra|faltaba|a[ñn]ade|a[ñn]ádele|la mitad|el doble|me equivoqu[eé])\b/i;
 const COACH_RE = /\?|\b(c[oó]mo voy|qu[eé] (como|ceno|desayuno|me falta)|balance|semana|resumen|consejo|recomi[eé]nd|prop[oó]n|objetivo|deber[ií]a)/i;
 
-/** Clasifica el turno para fijar razonamiento y vueltas. Las fotos, las correcciones y el coach piensan más. */
+/**
+ * Clasifica el turno para fijar razonamiento y vueltas. Las fotos, las correcciones y el coach piensan más.
+ * Vueltas ajustadas el 28-11-2026 con lo medido (92 turnos: el orquestador usó como mucho 9 herramientas, mediana 2):
+ * dejan margen sobre el máximo visto y cortan antes un bucle. Los subagentes tienen su propio tope en el frontmatter.
+ */
 export function planTurn(text: string, photoCount: number): TurnPlan {
   const t = text.trim();
-  if (photoCount > 0) return { kind: 'photo', effort: 'medium', maxTurns: 20 };
-  if (CORRECTION_RE.test(t)) return { kind: 'correction', effort: 'medium', maxTurns: 20 };
-  if (COACH_RE.test(t)) return { kind: 'coach', effort: 'medium', maxTurns: 16 };
+  if (photoCount > 0) return { kind: 'photo', effort: 'medium', maxTurns: 14 };
+  if (CORRECTION_RE.test(t)) return { kind: 'correction', effort: 'medium', maxTurns: 14 };
+  if (COACH_RE.test(t)) return { kind: 'coach', effort: 'medium', maxTurns: 12 };
   // Varias comidas o un plato largo en un mensaje.
-  if (t.length > 140 || (t.match(/,| y | luego | despu[eé]s /gi)?.length ?? 0) >= 3) return { kind: 'multi', effort: 'medium', maxTurns: 20 };
-  return { kind: 'simple', effort: 'low', maxTurns: 12 };
+  if (t.length > 140 || (t.match(/,| y | luego | despu[eé]s /gi)?.length ?? 0) >= 3) return { kind: 'multi', effort: 'medium', maxTurns: 16 };
+  return { kind: 'simple', effort: 'low', maxTurns: 10 };
 }
 
 /** Tope de gasto por ejecución. La media real de un turno es ~0,03 $: solo es una red de seguridad. */
@@ -175,7 +179,7 @@ export async function runChatTurn(input: ChatTurnInput): Promise<ChatTurnResult>
     const text = usable && result.text.trim() ? result.text : 'No he podido completar la respuesta. Inténtalo de nuevo en un momento.';
     const allStats = [...result.stats, ...(vision?.stats ?? [])];
     trace.end({ output: text, metadata: { turnId, plan, costUsd: result.totalCostUsd + (vision?.totalCostUsd ?? 0), error: result.error } });
-    const recorded = await recordRuns(turnId, allStats, trace.traceId);
+    const recorded = await recordRuns(turnId, allStats, trace.traceId, input.userId);
     if (!result.ok) hlog.error({ turnId, userId: input.userId, plan: plan.kind, error: result.error, agents: result.stats.map((s) => `${s.agent}:${s.status}`) }, 'turno sin respuesta válida del orquestador');
     for (const s of allStats) {
       const failed = s.toolCalls.filter((t) => !t.ok).map((t) => t.name.replace('mcp__nutrition__', ''));
@@ -184,7 +188,7 @@ export async function runChatTurn(input: ChatTurnInput): Promise<ChatTurnResult>
 
     // Trabajo posterior: no bloquea la respuesta al usuario.
     void (async () => {
-      if (input.overrides?.judges !== false) await judgeRuns(recorded, { turnId, trace, config, photos: input.photos.map((p) => p.absPath), photoDirs });
+      if (input.overrides?.judges !== false) await judgeRuns(recorded, { turnId, userId: input.userId, trace, config, photos: input.photos.map((p) => p.absPath), photoDirs });
       await maybeRunLearningPass(input.userId);
       await flushTraces();
     })().catch((e) => hlog.error({ turnId, err: errMsg(e) }, 'fallo en el trabajo posterior al turno (jueces, aprendizaje o trazas)'));

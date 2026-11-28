@@ -6,10 +6,10 @@ dashboard pasan por la misma función.
 
 | Fichero | Responsabilidad |
 |---|---|
-| `nutrition.ts` | Cálculo puro: macros por gramos, sumas, reparto de kcal por macro, línea temporal |
+| `nutrition.ts` | Cálculo puro: macros por gramos, sumas, reparto de kcal por macro, línea temporal, y extras (fibra, azúcares, saturadas, sal) con su cobertura |
 | `meals.ts` | Registrar y corregir comidas. Cada escritura es una transacción que guarda la corrección y recalcula el día |
 | `summaries.ts` | Día completo, rangos y medias (`DailySummary` es una caché recalculable) |
-| `catalog.ts` | Búsqueda de alimentos: catálogo propio → Open Food Facts → estimación |
+| `catalog.ts` | Búsqueda de alimentos: catálogo propio → Open Food Facts → estimación. De OFF guarda también extras, ingredientes, alérgenos y NOVA (`offLabel`); `npm run catalogo:off` rellena los ya importados |
 | `foods.ts` | Mantenimiento del catálogo por el usuario: alta, corrección (recalcula el histórico) y fusión de duplicados |
 | `steps.ts` | Mapa del turno: guarda pasos (`TraceStep`), los arma con notas de jueces y un paso «resto» que cuadra con el coste real; reconstruye turnos antiguos desde `AgentRun` |
 | `usage.ts` | Gasto en la API: tokens y dinero por día/hora, modelo, agente y turno (sale de `AgentRun`) |
@@ -20,7 +20,7 @@ dashboard pasan por la misma función.
 | `settings.ts` | Configuración de modelos |
 | `chat.ts` / `runs.ts` | Historial del chat · ejecuciones de agentes, veredictos y eficacia |
 | `storage.ts` | `ImageStorage`: interfaz de almacenamiento de fotos (hoy disco local) |
-| `speech.ts` | `SpeechToText`: notas de voz → texto (Parakeet v3 con sherpa-onnx en CPU, ffmpeg para el formato). `STT_DRIVER=sherpa\|mock\|off`. Prueba: `npm run stt -- nota.webm` |
+| `speech.ts` | `SpeechToText`: notas de voz → texto (Parakeet v3 con sherpa-onnx en CPU, ffmpeg para el formato). `STT_DRIVER=sherpa\|mock\|off`. Antes del modelo: audio casi mudo → vacío; después: muletillas o inglés → vacío (`reason`). Mide si llegó en calidad de llamada (`narrowband`). Prueba: `npm run stt -- nota.webm` |
 | `events.ts` | Bus en memoria: cada escritura emite un cambio que la API reenvía a la web |
 | `time.ts` | Fechas en la zona horaria del usuario |
 | `portions.ts` | Frenos de cantidades: reglas fijas (verdura >350 g, grasa >40 g, ración >450 g, plato >900 g) que `log_meal` devuelve como avisos |

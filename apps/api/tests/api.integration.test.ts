@@ -121,6 +121,19 @@ describe('API', () => {
     expect(patched.items[0]).toMatchObject({ gramsEstimated: item.grams, grams: item.grams + 50 });
   });
 
+  it('al llegar al tope de gasto del día el chat responde 429 y no registra nada', async () => {
+    const user = await prisma.user.findFirstOrThrow({ where: { email: USER.email } });
+    const before = await prisma.chatMessage.count({ where: { userId: user.id } });
+    const run = await prisma.agentRun.create({ data: { turnId: 'test-api-tope', userId: user.id, agent: 'orchestrator', model: 'mock', costUsd: 1.2 } });
+    const res = await call({ method: 'POST', url: '/api/chat', ...multipart('[test-api] he comido una pera') }, userCookie);
+    await prisma.agentRun.delete({ where: { id: run.id } });
+    expect(res.statusCode).toBe(429);
+    expect(res.json().error).toMatch(/l.mite de uso de hoy/);
+    expect(await prisma.chatMessage.count({ where: { userId: user.id } })).toBe(before);
+    // El gasto de un usuario no bloquea a otro.
+    expect((await call({ method: 'POST', url: '/api/chat', ...multipart('[test-api] he comido una pera') })).statusCode).toBe(200);
+  });
+
   it('valida la entrada', async () => {
     expect((await call('/api/day?date=ayer')).statusCode).toBe(400);
     expect((await call({ method: 'PATCH', url: '/api/meal-items/no-existe', payload: { grams: 10 } })).statusCode).toBe(404);

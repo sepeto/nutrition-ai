@@ -4,12 +4,12 @@
 import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import useSWR from 'swr';
-import { DAY_START_MINUTES, type DayDTO, type DaySummaryDTO, type Macros, type TimelinePoint, type WeightDTO } from '@nutrition/shared';
+import { DAY_START_MINUTES, type DayDTO, type DaySummaryDTO, type ExtraKey, type Macros, type TimelinePoint, type WeightDTO } from '@nutrition/shared';
 import { fetcher, send } from '@/lib/api';
 import { addDays, dayNumber, dec, hhmm, hourLabel, int, longDate, nowMinutesIn, shortDate, weekdayLetter } from '@/lib/format';
 import { roundedStep } from '@/lib/roundedStep';
 import { useColors, type Colors } from '@/lib/theme';
-import { MacroLine, MealCard } from './MealCard';
+import { MacroLine, MealCard, extraText } from './MealCard';
 import { ProfileCard } from './ProfileCard';
 
 const MACROS = [
@@ -35,6 +35,31 @@ function Tile({ label, value, goal, unit, color }: { label: string; value: numbe
       <div className="mt-0.5 text-[22px] font-bold leading-tight tabular-nums">{int(value)}<span className="ml-1 text-[12.5px] font-medium text-muted">/ {int(goal)} {unit}</span></div>
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface2"><div className="h-full rounded-full" style={{ width: `${pct}%`, background: `var(--${color})` }} /></div>
       <div className="mt-1 text-[11.5px] text-muted">{left >= 0 ? `Faltan ${int(left)} ${unit}` : `${int(-left)} ${unit} por encima`}</div>
+    </div>
+  );
+}
+
+/** Fibra, azúcares, saturadas y sal del día frente a su referencia. Sin barra: unos son mínimos y otros máximos. */
+function ExtrasRow({ day }: { day: DayDTO }) {
+  const { extras: e, extraRefs: r } = day;
+  if (!day.meals.length) return null;
+  const cells: { key: ExtraKey; label: string; ref: string; off: boolean }[] = [
+    { key: 'fiberG', label: 'Fibra', ref: `mín. ${r.fiberMinG} g`, off: false },
+    { key: 'sugarsG', label: 'Azúcares', ref: 'totales', off: false },
+    { key: 'satFatG', label: 'Grasa saturada', ref: `máx. ${r.satFatMaxG} g`, off: e.satFatG.g > r.satFatMaxG },
+    { key: 'saltG', label: 'Sal', ref: `máx. ${r.saltMaxG} g`, off: e.saltG.g > r.saltMaxG },
+  ];
+  return (
+    <div className="card grid grid-cols-2 gap-x-3 gap-y-2 !p-3 md:grid-cols-4" title="≥ : falta el dato de algún alimento, la cifra es un mínimo">
+      {cells.map((c) => (
+        <div key={c.key} className="min-w-0">
+          <div className="truncate text-[12px] font-semibold text-muted">{c.label}</div>
+          <div className="text-[16px] font-bold leading-tight tabular-nums">
+            {extraText(c.key, e[c.key])}
+            <span className={`ml-1.5 text-[11.5px] font-medium ${c.off ? 'text-crit' : 'text-muted'}`}>{c.ref}</span>
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
@@ -386,6 +411,7 @@ export function DashboardView() {
           <Tile label="Hidratos" value={day.totals.carbsG} goal={day.goal.carbsG} unit="g" color="carb" />
           <Tile label="Grasa" value={day.totals.fatG} goal={day.goal.fatG} unit="g" color="fat" />
         </div>
+        <ExtrasRow day={day} />
 
         <DayCharts day={day} c={c} isToday={date === today} timezone={meta?.timezone} />
 

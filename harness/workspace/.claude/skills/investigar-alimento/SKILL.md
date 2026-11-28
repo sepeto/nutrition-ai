@@ -38,6 +38,9 @@ web que copia a otra que ya tienes (deben ser **webs distintas**).
 - Siempre **por 100 g**. Si la fuente da "por ración" con su peso, convierte a 100 g (regla de tres) y dilo en el
   título ("FatSecret, ración de 85 g → 100 g"). Onzas: 1 oz = 28,35 g ("2,5 oz" = 70,9 g). Tazas o piezas sin peso: no.
 - Los cuatro: kcal, proteína, hidratos, grasa. Si falta uno, esa fuente no vale.
+- **Bebidas con alcohol** (cerveza, vino, licores, destilados): añade en cada fuente `alcoholVol`, la graduación en
+  % vol de la etiqueta o de la ficha ("5,5 % vol" → 5.5). Sus kcal vienen sobre todo del alcohol, no de los macros:
+  sin la graduación el sistema descarta la fuente. Los valores van por 100 ml, que aquí cuentan como 100 g.
 - Copia los números tal cual (salvo esa conversión a 100 g); no redondees ni corrijas.
 - Un dato de una tabla oficial sin hidratos (p. ej. pescado con "—") vale con hidratos = 0.
 

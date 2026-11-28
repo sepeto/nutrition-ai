@@ -26,7 +26,16 @@ export interface ToolContext {
 const SERVER = 'nutrition';
 export const toolName = (name: string) => `mcp__${SERVER}__${name}`;
 
-const per100 = z.object({ kcal: z.number(), proteinG: z.number(), carbsG: z.number(), fatG: z.number() });
+const per100 = z.object({
+  kcal: z.number(), proteinG: z.number(), carbsG: z.number(), fatG: z.number(),
+  fiberG: z.number().optional().describe('Fibra. Opcional: solo si la fuente o la etiqueta la da (o la conoces con seguridad). No pongas 0 por defecto.'),
+  sugarsG: z.number().optional().describe('Azúcares (parte de los hidratos). Opcional.'),
+  satFatG: z.number().optional().describe('Grasa saturada (parte de la grasa). Opcional.'),
+  saltG: z.number().optional().describe('Sal en gramos (sodio × 2,5). Opcional.'),
+  alcoholVol: z.number().min(0).max(80).optional().describe('Graduación en % vol, SOLO en bebidas con alcohol (cerveza ~5, vino ~13, licor ~30, ginebra ~40). Ponla siempre que la bebida lleve alcohol: sin ella sus kcal no cuadran con los macros y la fuente se descarta.'),
+});
+/** Solo lo que se sabe: los extras sin dato no viajan al agente. */
+const known = (o: object) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null));
 const itemShape = {
   food_id: z.string().optional().describe('id del catálogo devuelto por search_food. Preferido.'),
   name: z.string().optional().describe('Solo si no hay food_id: nombre del alimento nuevo.'),
@@ -65,10 +74,13 @@ export function createNutritionServer(ctx: ToolContext) {
   const fixFood = <T extends { food_id?: string }>(i: T): T => (i.food_id ? { ...i, food_id: meals.closestId(i.food_id, [...seenFoods]) } : i);
   let idResolver: Promise<Awaited<ReturnType<typeof meals.resolveIds>>> | undefined;
   const ids = () => (idResolver ??= meals.resolveIds(ctx.userId));
+  /** Alérgenos declarados en la etiqueta de los envasados de una comida, para contrastarlos con las restricciones de la ficha. */
+  const labelAllergens = (m: MealDTO) => m.items.filter((i) => i.food.allergens.length).map((i) => ({ food: i.food.name, contains: i.food.allergens }));
   const mealChanged = async (m: MealDTO) => {
     emit({ type: 'meal', mealId: m.id });
     const day = await summaries.getDay(ctx.userId, m.localDate);
-    return { meal: compactMeal(m), day: { date: day.date, totals: day.totals, goal: day.goal } };
+    const allergens = labelAllergens(m);
+    return { meal: compactMeal(m), day: { date: day.date, totals: day.totals, goal: day.goal }, ...(allergens.length ? { label_allergens: allergens } : {}) };
   };
 
   const tools = [
@@ -77,7 +89,10 @@ export function createNutritionServer(ctx: ToolContext) {
       { query: z.string().describe('Nombre del alimento en español, con su estado: "arroz blanco cocido"'), include_packaged: z.boolean().optional() },
       safe(async (a) => (await catalog.searchFoods(a.query, { includePackaged: a.include_packaged })).map((f) => {
         seenFoods.add(f.id);
-        return { id: f.id, name: f.name, source: f.source, per100: f.per100 };
+        return {
+          id: f.id, name: f.name, source: f.source, per100: f.per100, extra100: known(f.extra100),
+          ...(f.allergens.length ? { allergens: f.allergens } : {}), ...(f.traces.length ? { may_contain: f.traces } : {}), ...(f.novaGroup ? { nova: f.novaGroup } : {}),
+        };
       }))),
 
     tool('save_food', 'Da de alta un alimento en el catálogo o corrige uno existente, con los valores que da el USUARIO (etiqueta, báscula, dato propio). Con food_id corrige ese alimento; sin food_id lo crea. Corregir valores recalcula las comidas ya registradas con él. No lo uses para estimaciones tuyas: para eso basta log_meal.',
@@ -176,6 +191,8 @@ export function createNutritionServer(ctx: ToolContext) {
         return {
           date: day.date, now: `${now.date} ${hhmm(now.minutes)}`, goal: day.goal, totals: day.totals,
           remaining: { kcal: left('kcal'), proteinG: left('proteinG'), carbsG: left('carbsG'), fatG: left('fatG') },
+          // g = suma del día; coverage = parte de las kcal con ese dato (por debajo de 0.85 la suma es un mínimo).
+          extras: day.extras, extras_reference: day.extraRefs,
           meals: day.meals.map(compactMeal),
         };
       })),

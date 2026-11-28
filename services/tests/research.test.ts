@@ -58,3 +58,27 @@ describe('ids mal copiados por el modelo', () => {
     expect(closestId('cmwrufsik000Xs0qc', ids)).toBe('cmwrufsik000Xs0qc');
   });
 });
+
+describe('bebidas con alcohol', () => {
+  it('sin graduación no cuadran; con ella sí (7 kcal por gramo de alcohol)', () => {
+    const cerveza = { kcal: 43, proteinG: 0.5, carbsG: 3.6, fatG: 0 };
+    expect(isCoherent(cerveza)).toBe(false);
+    expect(isCoherent({ ...cerveza, alcoholVol: 5 })).toBe(true);
+    expect(isCoherent({ kcal: 85, proteinG: 0.1, carbsG: 2.6, fatG: 0, alcoholVol: 13 })).toBe(true); // vino tinto
+    expect(isCoherent({ kcal: 222, proteinG: 0, carbsG: 0, fatG: 0, alcoholVol: 40 })).toBe(true); // ginebra
+    expect(isCoherent({ kcal: 265, proteinG: 0, carbsG: 25, fatG: 0, alcoholVol: 30 })).toBe(true); // licor café
+  });
+
+  it('la graduación no sirve de comodín: kcal imposibles o grados absurdos se rechazan', () => {
+    expect(isCoherent({ kcal: 300, proteinG: 0.5, carbsG: 3.6, fatG: 0, alcoholVol: 5 })).toBe(false);
+    expect(isCoherent({ kcal: 43, proteinG: 0.5, carbsG: 3.6, fatG: 0, alcoholVol: 120 })).toBe(false);
+    expect(isCoherent({ kcal: 95, proteinG: 16, carbsG: 3, fatG: 1.5, alcoholVol: 40 })).toBe(false); // pescado con 40 grados
+  });
+
+  it('una cerveza investigada con su graduación se guarda con la media de sus fuentes', () => {
+    const beer = (url: string, kcal: number, c: number) => ({ title: url, url, per100: { kcal, proteinG: 0.4, carbsG: c, fatG: 0, alcoholVol: 5.5 } });
+    const r = averageSources([beer('https://a.es', 45, 3.4), beer('https://b.es', 44, 3.2), beer('https://c.es', 46, 3.5)]);
+    expect(r.verdicts.every((v) => v.used)).toBe(true);
+    expect(r.per100).toMatchObject({ kcal: 45, fatG: 0 });
+  });
+});

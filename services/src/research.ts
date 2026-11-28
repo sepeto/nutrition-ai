@@ -2,15 +2,17 @@
 // guarda. Los números los calcula el código (regla 2): se descartan las fuentes incoherentes o muy
 // alejadas de las demás y se hace la media de las que quedan. Va al catálogo común (decisión 26-11-2026).
 import { prisma, type Prisma } from '@nutrition/database';
-import type { FoodDTO, Macros } from '@nutrition/shared';
-import { normalizeFoodName, toFoodDTO } from './catalog';
+import { EXTRA_KEYS, type Extras, type FoodDTO, type Macros } from '@nutrition/shared';
+import { extraColumns, normalizeFoodName, toFoodDTO } from './catalog';
+import { cleanExtras } from './nutrition';
 import { emitChange } from './events';
 import { recalcItemsOf } from './foods';
 
 export interface ResearchSource {
   title: string;
   url: string;
-  per100: Macros;
+  /** Además de los macros, la fuente puede dar fibra, azúcares, saturadas y sal. */
+  per100: Macros & { [K in keyof Extras]?: number | null } & { alcoholVol?: number | null };
 }
 
 export interface SourceVerdict {
@@ -24,13 +26,29 @@ export const MIN_SOURCES = 2;
 /** Una fuente se descarta si sus kcal se alejan más de esto de la mediana de todas. */
 const MAX_DEVIATION = 0.4;
 
-/** kcal declaradas frente a 4P+4C+9G. Holgura para fibra, polioles y redondeos de etiqueta. */
-export function isCoherent(p: Macros): boolean {
+/** Graduación máxima que se admite (% vol). Por encima es un dato erróneo, no una bebida. */
+export const MAX_ALCOHOL_VOL = 80;
+/** Gramos de alcohol por 100 g a partir de la graduación (% vol): el etanol pesa 0,789 g/ml. */
+export const alcoholGrams = (vol: number | null | undefined): number =>
+  typeof vol === 'number' && Number.isFinite(vol) && vol > 0 ? Math.min(vol, MAX_ALCOHOL_VOL) * 0.789 : 0;
+
+/**
+ * kcal declaradas frente a 4P+4C+9G (+7 por gramo de alcohol). Holgura para fibra, polioles y redondeos de etiqueta.
+ * Sin `alcoholVol`, cerveza, vino y licores no cuadran nunca: casi todas sus kcal vienen del alcohol.
+ */
+export function isCoherent(p: Macros & { alcoholVol?: number | null }): boolean {
   const { kcal, proteinG, carbsG, fatG } = p;
   if ([kcal, proteinG, carbsG, fatG].some((v) => !Number.isFinite(v) || v < 0)) return false;
-  if (kcal > 900 || proteinG + carbsG + fatG > 100.5) return false;
-  const fromMacros = 4 * proteinG + 4 * carbsG + 9 * fatG;
-  return Math.abs(kcal - fromMacros) <= Math.max(20, 0.2 * Math.max(kcal, fromMacros));
+  if (p.alcoholVol != null && (!Number.isFinite(p.alcoholVol) || p.alcoholVol < 0 || p.alcoholVol > MAX_ALCOHOL_VOL)) return false;
+  const alcohol = alcoholGrams(p.alcoholVol);
+  if (kcal > 900 || proteinG + carbsG + fatG + alcohol > 100.5) return false;
+  const expected = 4 * proteinG + 4 * carbsG + 9 * fatG + 7 * alcohol;
+  return Math.abs(kcal - expected) <= Math.max(20, 0.2 * Math.max(kcal, expected));
+}
+
+/** Graduación (% vol) que explicaría las kcal que los macros no cubren. Para bebidas alcohólicas sin graduación declarada. */
+export function impliedAlcoholVol(p: Macros): number {
+  return (p.kcal - (4 * p.proteinG + 4 * p.carbsG + 9 * p.fatG)) / 7 / 0.789;
 }
 
 const median = (xs: number[]) => {
@@ -41,7 +59,7 @@ const median = (xs: number[]) => {
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
 /** Filtra fuentes (coherencia, duplicadas, atípicas) y devuelve la media de las válidas. Pura: se testea sola. */
-export function averageSources(sources: ResearchSource[]): { per100: Macros | null; verdicts: SourceVerdict[] } {
+export function averageSources(sources: ResearchSource[]): { per100: Macros | null; extra100: Extras; verdicts: SourceVerdict[] } {
   const seen = new Set<string>();
   const verdicts: SourceVerdict[] = [];
   const valid: ResearchSource[] = [];
@@ -65,9 +83,17 @@ export function averageSources(sources: ResearchSource[]): { per100: Macros | nu
       }
     }
   }
-  if (valid.length < MIN_SOURCES) return { per100: null, verdicts };
+  const none: Extras = { fiberG: null, sugarsG: null, satFatG: null, saltG: null };
+  if (valid.length < MIN_SOURCES) return { per100: null, extra100: none, verdicts };
   const avg = (k: keyof Macros) => round1(valid.reduce((sum, s) => sum + s.per100[k], 0) / valid.length);
-  return { per100: { kcal: Math.round(valid.reduce((sum, s) => sum + s.per100.kcal, 0) / valid.length), proteinG: avg('proteinG'), carbsG: avg('carbsG'), fatG: avg('fatG') }, verdicts };
+  const per100: Macros = { kcal: Math.round(valid.reduce((sum, s) => sum + s.per100.kcal, 0) / valid.length), proteinG: avg('proteinG'), carbsG: avg('carbsG'), fatG: avg('fatG') };
+  // Cada extra es la media de las fuentes válidas que lo dan (no todas dan fibra o sal); si ninguna, queda sin dato.
+  const raw: Partial<Extras> = {};
+  for (const k of EXTRA_KEYS) {
+    const given = valid.map((s) => cleanExtras(s.per100, s.per100)[k]).filter((v): v is number => v !== null);
+    if (given.length) raw[k] = given.reduce((a, b) => a + b, 0) / given.length;
+  }
+  return { per100, extra100: cleanExtras(per100, raw), verdicts };
 }
 
 export type SaveResearchedResult =
@@ -80,7 +106,7 @@ export type SaveResearchedResult =
  *  - Cualquier otro origen: no se pisa (catálogo base, usuario, envasado o ya investigado) y se devuelve.
  */
 export async function saveResearchedFood(name: string, sources: ResearchSource[]): Promise<SaveResearchedResult> {
-  const { per100, verdicts } = averageSources(sources);
+  const { per100, extra100, verdicts } = averageSources(sources);
   const normalizedName = normalizeFoodName(name);
   const existing = await prisma.foodCatalog.findUnique({ where: { normalizedName } });
   if (existing && existing.source !== 'ESTIMATED') {
@@ -91,7 +117,7 @@ export async function saveResearchedFood(name: string, sources: ResearchSource[]
   }
   const used = sources.filter((s) => verdicts.find((v) => v.url === s.url)?.used);
   const data = {
-    source: 'RESEARCHED' as const, kcal100: per100.kcal, protein100: per100.proteinG, carbs100: per100.carbsG, fat100: per100.fatG,
+    source: 'RESEARCHED' as const, kcal100: per100.kcal, protein100: per100.proteinG, carbs100: per100.carbsG, fat100: per100.fatG, ...extraColumns(extra100),
     sources: used.map((s) => ({ title: s.title.slice(0, 160), url: s.url, per100: { ...s.per100 } })) as unknown as Prisma.InputJsonValue,
   };
   const result = await prisma.$transaction(async (tx) => {

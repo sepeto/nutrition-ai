@@ -2,7 +2,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { LEARNED_RULES_DIR, runChatTurn, type TurnPhoto } from '@nutrition/harness';
-import { chat, isSupportedImage, learning, type ImageStorage } from '@nutrition/services';
+import { chat, isSupportedImage, learning, usage, type ImageStorage } from '@nutrition/services';
 import type { ChatStreamEvent } from '@nutrition/shared';
 import { openSse } from '../lib/sse';
 
@@ -36,12 +36,18 @@ export async function chatRoutes(app: FastifyInstance, opts: { storage: ImageSto
         received.push({ data, mediaType: part.mimetype });
       }
     }
+    if (!text.trim() && !received.length) return reply.code(400).send({ error: 'Mensaje vacío' });
+    // Tope de gasto por persona y día: se comprueba antes de guardar nada ni de llamar a ningún modelo.
+    const budget = await usage.budgetStatus(user.id, user.timezone);
+    if (budget.blocked) {
+      req.log.warn({ spentUsd: Number(budget.spentUsd.toFixed(3)), limitUsd: budget.limitUsd }, 'mensaje rechazado: tope de gasto diario alcanzado');
+      return reply.code(429).send({ error: 'Has llegado al límite de uso de hoy. Mañana a partir de las 7:00 vuelve a estar disponible; lo que ya has registrado sigue guardado y puedes corregirlo desde el panel.' });
+    }
     for (const { data, mediaType } of received) {
       const key = await storage.save(data, mediaType);
       photos.push({ key, absPath: await storage.localPath(key) });
       attachments.push({ path: key, mediaType });
     }
-    if (!text.trim() && !photos.length) return reply.code(400).send({ error: 'Mensaje vacío' });
     req.log.info({ chars: text.length, photos: photos.length, photoKb: Math.round(photoBytes / 1024) }, 'mensaje recibido');
 
     const history = await chat.listMessages(user.id, 12);
@@ -71,6 +77,8 @@ export async function chatRoutes(app: FastifyInstance, opts: { storage: ImageSto
     try {
       const turn = await runChatTurn({
         userId: user.id, text, photos, history, recentPhotos,
+        // Pasada la mitad del tope diario no se lanzan jueces para este usuario: lo que queda es para registrar.
+        ...(budget.saving ? { overrides: { judges: false } } : {}),
         onStatus: (agent, status) => {
           lastEvent = `${agent}: ${status}`;
           send({ type: 'status', agent, text: status });

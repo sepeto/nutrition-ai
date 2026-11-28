@@ -1,5 +1,5 @@
 // Cálculo nutricional PURO (sin base de datos ni LLM). Todo número que ve el usuario sale de aquí.
-import { type Macros, type TimelinePoint, ZERO } from '@nutrition/shared';
+import { EXTRA_KEYS, type ExtraRefs, type Extras, type ExtrasTotals, type Macros, type TimelinePoint, ZERO } from '@nutrition/shared';
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
@@ -15,6 +15,51 @@ export function sumMacros(list: Macros[]): Macros {
     { ...ZERO },
   );
   return { kcal: r1(s.kcal), proteinG: r1(s.proteinG), carbsG: r1(s.carbsG), fatG: r1(s.fatG) };
+}
+
+/**
+ * Limpia los extras de un alimento: fuera lo que no es un número, lo negativo y lo imposible frente a sus macros
+ * (más azúcares que hidratos, más saturadas que grasa). Lo dudoso queda en `null`: mejor «no se sabe» que un dato falso.
+ */
+export function cleanExtras(per100: Macros, raw: Partial<Record<keyof Extras, unknown>> | null | undefined): Extras {
+  const n = (v: unknown, max: number) => {
+    if (v === null || v === undefined || v === '') return null;
+    const x = Number(v);
+    return Number.isFinite(x) && x >= 0 && x <= max + 0.5 ? r1(Math.min(x, max)) : null;
+  };
+  return {
+    fiberG: n(raw?.fiberG, 100),
+    sugarsG: n(raw?.sugarsG, per100.carbsG),
+    satFatG: n(raw?.satFatG, per100.fatG),
+    saltG: n(raw?.saltG, 100),
+  };
+}
+
+/**
+ * Referencias diarias de adulto: fibra ≥ 25 g (EFSA), grasa saturada < 10 % de las kcal del objetivo y sal < 5 g (OMS).
+ */
+export function extraReferences(goal: Macros): ExtraRefs {
+  return { fiberMinG: 25, satFatMaxG: Math.round((goal.kcal * 0.1) / 9), saltMaxG: 5 };
+}
+
+/** Fibra, azúcares, saturadas y sal de una lista de ingredientes, con la parte de las kcal que tiene cada dato. */
+export function extrasFor(items: { grams: number; kcal: number; extra100: Extras }[]): ExtrasTotals {
+  const totalKcal = items.reduce((s, i) => s + i.kcal, 0);
+  const totalGrams = items.reduce((s, i) => s + i.grams, 0);
+  const out = {} as ExtrasTotals;
+  for (const k of EXTRA_KEYS) {
+    let g = 0;
+    let known = 0;
+    for (const i of items) {
+      const v = i.extra100[k];
+      if (v === null) continue;
+      g += (v * i.grams) / 100;
+      known += totalKcal > 0 ? i.kcal : i.grams; // sin kcal (agua, café) se reparte por peso
+    }
+    const whole = totalKcal > 0 ? totalKcal : totalGrams;
+    out[k] = { g: r1(g), coverage: whole > 0 ? Math.round((known / whole) * 100) / 100 : 0 };
+  }
+  return out;
 }
 
 /**

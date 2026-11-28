@@ -7,6 +7,13 @@ const per100 = z.object({
   proteinG: z.number().min(0).max(100),
   carbsG: z.number().min(0).max(100),
   fatG: z.number().min(0).max(100),
+  // Opcionales: si no se saben, no se mandan (nunca 0 por defecto).
+  fiberG: z.number().min(0).max(100).nullish(),
+  sugarsG: z.number().min(0).max(100).nullish(),
+  satFatG: z.number().min(0).max(100).nullish(),
+  saltG: z.number().min(0).max(100).nullish(),
+  // Graduación en % vol de las bebidas con alcohol: explica las kcal que no salen de los macros.
+  alcoholVol: z.number().min(0).max(80).nullish(),
 });
 
 /** Un ingrediente: o referencia un alimento del catálogo (foodId) o trae nombre + valores estimados por 100 g. */

@@ -4,14 +4,14 @@
 // Regla: corregir el catálogo corrige también el histórico. Las comidas ya registradas con ese alimento
 // se recalculan con los valores nuevos, y con ellas los resúmenes de sus días.
 import { prisma, type Tx } from '@nutrition/database';
-import type { FoodDTO, Macros } from '@nutrition/shared';
-import { normalizeFoodName, toFoodDTO } from './catalog';
+import type { Extras, FoodDTO, Macros } from '@nutrition/shared';
+import { extraColumns, normalizeFoodName, toFoodDTO } from './catalog';
 import { emitChange } from './events';
 import { NotFoundError } from './meals';
 
 /** El usuario no tiene permiso para esta operación (el catálogo común es del administrador). */
 export class ForbiddenError extends Error {}
-import { macrosFor } from './nutrition';
+import { cleanExtras, macrosFor } from './nutrition';
 import { recomputeDailySummary } from './summaries';
 
 function check(per100: Macros): void {
@@ -38,7 +38,8 @@ export interface SaveFoodInput {
   foodId?: string;
   name?: string;
   brand?: string;
-  per100?: Macros;
+  /** Los macros son obligatorios; fibra, azúcares, saturadas y sal van si el usuario los da (etiqueta). */
+  per100?: Macros & { [K in keyof Extras]?: number | null };
 }
 
 /** Alta o corrección de un alimento con datos del usuario. Queda marcado como USER. */
@@ -60,7 +61,7 @@ export async function saveFood(input: SaveFoodInput, opts: { allowUpdate?: boole
       if (!input.name?.trim() || !input.per100) throw new RangeError('Para dar de alta un alimento hacen falta nombre y valores por 100 g');
       const p = input.per100;
       const food = await tx.foodCatalog.create({
-        data: { name: input.name.trim(), normalizedName: normalizeFoodName(input.name), brand: input.brand ?? null, source: 'USER', kcal100: p.kcal, protein100: p.proteinG, carbs100: p.carbsG, fat100: p.fatG },
+        data: { name: input.name.trim(), normalizedName: normalizeFoodName(input.name), brand: input.brand ?? null, source: 'USER', kcal100: p.kcal, protein100: p.proteinG, carbs100: p.carbsG, fat100: p.fatG, ...extraColumns(cleanExtras(p, p)) },
       });
       return { food, created: true, mealsRecalculated: 0 };
     }
@@ -78,6 +79,9 @@ export async function saveFood(input: SaveFoodInput, opts: { allowUpdate?: boole
         ...(rename ? { name: rename, normalizedName: normalizeFoodName(rename) } : {}),
         ...(input.brand !== undefined ? { brand: input.brand } : {}),
         ...(p ? { kcal100: p.kcal, protein100: p.proteinG, carbs100: p.carbsG, fat100: p.fatG } : {}),
+        // Al corregir solo se pisan los extras que vienen: los que ya había y no se mencionan se conservan
+        // (salvo que dejen de ser posibles con los macros nuevos, p. ej. más azúcares que hidratos).
+        ...(p ? extraColumns(cleanExtras(p, { ...toFoodDTO(existing).extra100, ...Object.fromEntries(Object.entries(p).filter(([, v]) => v !== undefined && v !== null)) })) : {}),
       },
     });
     const mealsRecalculated = p ? await recalcItemsOf(tx, food.id, p) : 0;

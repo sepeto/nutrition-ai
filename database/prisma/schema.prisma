@@ -146,6 +146,17 @@ model FoodCatalog {
   protein100     Float
   carbs100       Float
   fat100         Float
+  /// Fibra, azúcares, grasa saturada y sal por 100 g. null = no se sabe (no es lo mismo que 0).
+  fiber100       Float?
+  sugars100      Float?
+  satFat100      Float?
+  salt100        Float?
+  /// Solo envasados (Open Food Facts): lista de ingredientes de la etiqueta, alérgenos declarados, trazas
+  /// («puede contener») y grado de procesado NOVA (1 sin procesar … 4 ultraprocesado).
+  ingredients    String?
+  allergens      String[]   @default([])
+  traces         String[]   @default([])
+  novaGroup      Int?
   /// Solo RESEARCHED: [{ title, url, per100 }] de cada fuente usada en la media.
   sources        Json?
   createdAt      DateTime   @default(now())
@@ -340,6 +351,8 @@ enum RunStatus {
 model AgentRun {
   id               String    @id @default(cuid())
   turnId           String
+  /// Para quién se gastó (tope diario por usuario). Sin relación: el registro de gasto sobrevive al usuario.
+  userId           String?
   agent            String
   model            String
   inputTokens      Int       @default(0)
@@ -360,6 +373,7 @@ model AgentRun {
 
   @@index([turnId])
   @@index([agent, createdAt])
+  @@index([userId, createdAt])
 }
 
 /// Veredicto de un juez sobre una ejecución. El meta-juez rellena después los campos meta*.

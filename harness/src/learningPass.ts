@@ -32,10 +32,10 @@ export async function maybeRunLearningPass(userId: string, opts: { force?: boole
       agents: await loadAgentDefinitions(config.agents),
       prompt: 'Estudia las correcciones pendientes del usuario y decide si hay algún patrón que merezca proponerse como regla.',
       mcpServers: { nutrition: server }, builtinTools: ['Skill'], allowedTools: ['Skill', ...toolNames],
-      loadProject: true, maxTurns: 12, trace,
+      loadProject: true, maxTurns: 8, trace,
     });
     trace.end({ output: result.text });
-    const recorded = await recordRuns(turnId, result.stats, trace.traceId);
+    const recorded = await recordRuns(turnId, result.stats, trace.traceId, userId);
 
     // Solo se dan por estudiadas si el agente terminó bien; si falló, se reintentará en la próxima pasada.
     if (result.ok) await learning.markCorrectionsLearned(userId, ctx.studiedCorrections);

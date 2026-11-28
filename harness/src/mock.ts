@@ -26,6 +26,6 @@ export async function mockChatTurn(input: ChatTurnInput): Promise<ChatTurnResult
     input.onArtifact?.(artifact);
     text = `[simulado] Registrado: ${meal.name}, ${Math.round(meal.totals.kcal)} kcal.`;
   }
-  await runs.recordRun({ turnId, agent: 'orchestrator', model: 'mock', inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, costUsd: 0, latencyMs: 1, inputSummary: input.text, outputSummary: text });
+  await runs.recordRun({ turnId, userId: input.userId, agent: 'orchestrator', model: 'mock', inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, costUsd: 0, latencyMs: 1, inputSummary: input.text, outputSummary: text });
   return { turnId, text, artifacts, agents: [{ agent: 'orchestrator', model: 'mock' }], ok: true };
 }

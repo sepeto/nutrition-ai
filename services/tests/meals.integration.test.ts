@@ -15,7 +15,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await prisma.user.delete({ where: { id: userId } });
-  await prisma.foodCatalog.deleteMany({ where: { normalizedName: 'plato inventado de prueba' } });
+  await prisma.foodCatalog.deleteMany({ where: { normalizedName: { startsWith: 'plato inventado de prueba' } } });
   await rm(rulesDir, { recursive: true, force: true });
   await prisma.$disconnect();
 });
@@ -62,6 +62,16 @@ describe('comidas', () => {
   it('rechaza un ingrediente sin alimento ni valores estimados', async () => {
     await expect(meals.logMeal(userId, { name: 'mal', items: [{ name: 'algo', grams: 10 }] })).rejects.toThrow();
   });
+
+  it('una estimación nueva cuyas kcal no cuadran con sus macros no entra en el catálogo común', async () => {
+    const bad = { name: 'Plato inventado de prueba incoherente', grams: 100, estimatedPer100: { kcal: 120, proteinG: 10, carbsG: 10, fatG: 20 } };
+    await expect(meals.logMeal(userId, { name: 'mal', items: [bad] })).rejects.toThrow(/no cuadran/);
+    expect(await prisma.foodCatalog.findUnique({ where: { normalizedName: 'plato inventado de prueba incoherente' } })).toBeNull();
+    // Una bebida con alcohol cuadra si trae su graduación.
+    const licor = await meals.logMeal(userId, { name: 'Chupito', eatenAt: '2026-11-20T23:00:00+01:00', items: [{ name: 'Plato inventado de prueba licor', grams: 40, estimatedPer100: { kcal: 265, proteinG: 0, carbsG: 25, fatG: 0, alcoholVol: 30 } }] });
+    expect(licor.totals.kcal).toBe(106);
+    await meals.deleteMeal(userId, licor.id, 'DASHBOARD');
+  });
 });
 
 describe('aprendizajes', () => {
@@ -75,6 +85,13 @@ describe('aprendizajes', () => {
     expect(accepted.status).toBe('ACCEPTED');
     const row = await prisma.learningRecord.findUniqueOrThrow({ where: { id: p.id } });
     expect(await readFile(row.rulePath!, 'utf8')).toContain('bebida de avena');
+
+    // Tras perder los ficheros (restauración de una copia), se reescriben desde la base de datos sin pisar los que hay.
+    await rm(row.rulePath!);
+    const rebuilt = await learning.rebuildLearnedRules(rulesDir);
+    expect(rebuilt.written).toContain(path.basename(row.rulePath!));
+    expect(await readFile(row.rulePath!, 'utf8')).toContain('bebida de avena');
+    expect((await learning.rebuildLearnedRules(rulesDir)).written).toHaveLength(0);
   });
 
   it('una regla FOOD aceptada por quien no es administrador se queda como personal y no se escribe', async () => {

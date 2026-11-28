@@ -31,7 +31,10 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "eval": "npm run eval -w @nutrition/harness",
     "dia:migrar": "tsx --env-file-if-exists=.env services/scripts/dia-nutricional.ts",
-    "catalogo:investigar": "tsx --env-file-if-exists=.env harness/scripts/investigar-catalogo.ts"
+    "catalogo:investigar": "tsx --env-file-if-exists=.env harness/scripts/investigar-catalogo.ts",
+    "reglas:reconstruir": "tsx --env-file-if-exists=.env harness/scripts/reglas.ts",
+    "backup:traer": "bash infrastructure/prod/traer-copias.sh",
+    "catalogo:off": "tsx --env-file-if-exists=.env services/scripts/off-relleno.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

@@ -17,6 +17,8 @@ export interface AgentFile {
   skills: string[];
   /** Razonamiento propio del agente (frontmatter `effort`). Sin él, hereda el del agente que lo llama. */
   effort?: Effort;
+  /** Tope de vueltas del agente cuando trabaja como subagente (frontmatter `maxTurns`). */
+  maxTurns?: number;
   prompt: string;
 }
 
@@ -34,6 +36,7 @@ export async function readAgentFiles(): Promise<AgentFile[]> {
         tools: list(data.tools) ?? [],
         skills: list(data.skills) ?? [],
         effort: EFFORTS.includes(data.effort) ? (data.effort as Effort) : undefined,
+        maxTurns: Number.isInteger(data.maxTurns) && data.maxTurns > 0 ? (data.maxTurns as number) : undefined,
         prompt: content.trim(),
       };
     }),
@@ -54,6 +57,7 @@ export async function loadAgentDefinitions(models: Record<string, string>, effor
       ...(a.skills.length ? { skills: a.skills } : {}),
       ...(models[a.name] ? { model: models[a.name] } : {}),
       ...((effortOverride[a.name] ?? a.effort) ? { effort: effortOverride[a.name] ?? a.effort } : {}),
+      ...(a.maxTurns ? { maxTurns: a.maxTurns } : {}),
     };
   }
   return defs;

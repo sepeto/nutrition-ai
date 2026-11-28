@@ -48,6 +48,34 @@ export async function getLearning(userId: string, id: string): Promise<LearningD
   return toDTO(l);
 }
 
+const ruleFileName = (l: { id: string; title: string }) => `${slug(l.title)}-${l.id.slice(-6)}.md`;
+const ruleMarkdown = (l: { id: string; title: string; rule: string; evidence: string }, decidedAt: Date) =>
+  `# ${l.title}\n\n${l.rule}\n\n<!-- Regla aprendida. Validada por el usuario el ${decidedAt.toISOString().slice(0, 10)}.\n     Evidencia: ${l.evidence.replace(/-->/g, '')}\n     LearningRecord: ${l.id} -->\n`;
+
+/**
+ * Vuelve a escribir los `.md` de las reglas FOOD aceptadas a partir de la base de datos (que es la fuente de verdad).
+ * Para después de restaurar una copia o perder el volumen de reglas: sin esto, los agentes dejarían de aplicarlas.
+ * No pisa los ficheros que ya existen.
+ */
+export async function rebuildLearnedRules(learnedRulesDir: string): Promise<{ written: string[]; kept: string[] }> {
+  const rows = await prisma.learningRecord.findMany({ where: { status: 'ACCEPTED', scope: 'FOOD' }, orderBy: { decidedAt: 'asc' } });
+  await mkdir(learnedRulesDir, { recursive: true });
+  const written: string[] = [];
+  const kept: string[] = [];
+  for (const l of rows) {
+    const name = ruleFileName(l);
+    const file = path.join(learnedRulesDir, name);
+    try {
+      await writeFile(file, ruleMarkdown(l, l.decidedAt ?? l.createdAt), { encoding: 'utf8', flag: 'wx' });
+      written.push(name);
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+      kept.push(name);
+    }
+  }
+  return { written, kept };
+}
+
 /**
  * Decisión del usuario. Aceptar una regla FOOD escribe `<learnedRulesDir>/<slug>.md`; el SDK la cargará como regla
  * del proyecto en el siguiente turno. Una PERSONAL solo cambia de estado. Rechazar sirve de señal al agente.
@@ -62,9 +90,8 @@ export async function decideLearning(userId: string, id: string, accept: boolean
   let rulePath: string | null = null;
   if (accept && l.scope === 'FOOD') {
     await mkdir(learnedRulesDir, { recursive: true });
-    rulePath = path.join(learnedRulesDir, `${slug(l.title)}-${l.id.slice(-6)}.md`);
-    const md = `# ${l.title}\n\n${l.rule}\n\n<!-- Regla aprendida. Validada por el usuario el ${new Date().toISOString().slice(0, 10)}.\n     Evidencia: ${l.evidence.replace(/-->/g, '')}\n     LearningRecord: ${l.id} -->\n`;
-    await writeFile(rulePath, md, 'utf8');
+    rulePath = path.join(learnedRulesDir, ruleFileName(l));
+    await writeFile(rulePath, ruleMarkdown(l, new Date()), 'utf8');
   }
   const updated = await prisma.learningRecord.update({ where: { id }, data: { status: accept ? 'ACCEPTED' : 'REJECTED', decidedAt: new Date(), rulePath } });
   emitChange('learnings');

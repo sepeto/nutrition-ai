@@ -6,6 +6,8 @@ import { emitChange } from './events';
 
 export interface RunRecord {
   turnId: string;
+  /** Usuario para el que se hizo la ejecución: de aquí sale el tope de gasto diario. */
+  userId?: string;
   agent: string;
   model: string;
   inputTokens: number;

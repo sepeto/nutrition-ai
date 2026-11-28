@@ -54,6 +54,8 @@ const caseText = (run: RecordedRun, photos: string[]) =>
 
 export interface JudgeContext {
   turnId: string;
+  /** Usuario del turno juzgado: el gasto de los jueces cuenta en su tope diario. */
+  userId?: string;
   trace: TraceNode;
   config: ModelConfig;
   /** Rutas absolutas de las fotos del turno (el juez de visión las mira). */
@@ -69,7 +71,7 @@ async function judgeOne(run: RecordedRun, agent: JudgedAgent, ctx: JudgeContext)
   const theCase = caseText(run, withPhotos);
 
   const res = await runAgent({ ...common, label: 'judge', model: judges.models[agent], systemPrompt: await rubric(agent), prompt: theCase, outputSchema: VERDICT_SCHEMA });
-  await recordRuns(ctx.turnId, res.stats, traceId);
+  await recordRuns(ctx.turnId, res.stats, traceId, ctx.userId);
   const verdict = parseJson<{ score: number; rationale: string; improvement?: string }>(res.structured, res.text);
   if (!verdict || typeof verdict.score !== 'number') {
     hlog.warn({ turnId: ctx.turnId, agent, status: res.ok, text: res.text.slice(0, 300), error: res.error }, 'juez sin veredicto válido');
@@ -83,7 +85,7 @@ async function judgeOne(run: RecordedRun, agent: JudgedAgent, ctx: JudgeContext)
     ...common, label: 'meta-judge', model: judges.metaModel, systemPrompt: await rubric('meta-judge'), outputSchema: META_SCHEMA,
     prompt: `${theCase}\n\n## Rúbrica que debía aplicar el juez\n${await rubric(agent)}\n\n## Veredicto del juez (${judges.models[agent]})\nNota: ${verdict.score}\nJustificación: ${verdict.rationale}`,
   });
-  await recordRuns(ctx.turnId, meta.stats, traceId);
+  await recordRuns(ctx.turnId, meta.stats, traceId, ctx.userId);
   const raw = parseJson<{ agrees?: unknown; agree?: unknown; score?: unknown; rationale?: unknown }>(meta.structured, meta.text);
   // Tolerante con los descuidos de formato vistos en producción (`agree` en vez de `agrees`, nota como texto).
   const agrees = raw ? (typeof raw.agrees === 'boolean' ? raw.agrees : typeof raw.agree === 'boolean' ? raw.agree : undefined) : undefined;

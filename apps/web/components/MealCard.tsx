@@ -2,7 +2,7 @@
 // Tarjeta de comida. Es LA MISMA en el chat y en el dashboard: corregir en un sitio se ve en el otro.
 import { useState } from 'react';
 import useSWR from 'swr';
-import type { FoodDTO, Macros, MealDTO, MealItemDTO } from '@nutrition/shared';
+import type { ExtraKey, ExtrasTotals, FoodDTO, Macros, MealDTO, MealItemDTO } from '@nutrition/shared';
 import { fetcher, send } from '@/lib/api';
 import { FOOD_SOURCE, MEAL_TYPE, dec, hhmm, int } from '@/lib/format';
 
@@ -16,6 +16,49 @@ export function MacroLine({ m, digits = 0, className = '' }: { m: Macros; digits
       <span><Dot color="carb" />H {f(m.carbsG)} g</span>
       <span><Dot color="fat" />G {f(m.fatG)} g</span>
     </span>
+  );
+}
+
+const EXTRA_LABEL: [ExtraKey, string][] = [['fiberG', 'Fibra'], ['sugarsG', 'Azúcares'], ['satFatG', 'Saturadas'], ['saltG', 'Sal']];
+
+/** Cifra de un extra: «≥» cuando faltan alimentos sin ese dato (la suma es un mínimo), «—» si no hay ninguno. */
+export function extraText(key: ExtraKey, e: { g: number; coverage: number }): string {
+  if (e.coverage <= 0) return '—';
+  return `${e.coverage < 0.85 ? '≥ ' : ''}${key === 'saltG' ? dec(e.g, 1) : int(e.g)} g`;
+}
+
+/** Fibra, azúcares, saturadas y sal de una comida. No pinta nada si ningún ingrediente trae esos datos. */
+export function ExtrasLine({ extras, className = '' }: { extras: ExtrasTotals; className?: string }) {
+  if (EXTRA_LABEL.every(([k]) => extras[k].coverage <= 0)) return null;
+  return (
+    <span className={`flex flex-wrap gap-x-3 tabular-nums ${className}`} title="≥ : falta el dato de algún ingrediente, la cifra es un mínimo">
+      {EXTRA_LABEL.map(([k, label]) => <span key={k}>{label} {extraText(k, extras[k])}</span>)}
+    </span>
+  );
+}
+
+const NOVA: Record<number, string> = { 1: 'sin procesar', 2: 'ingrediente culinario', 3: 'procesado', 4: 'ultraprocesado' };
+
+/** Lo que dice la etiqueta de un envasado: grado de procesado, alérgenos y, al desplegar, la lista de ingredientes. */
+function FoodLabel({ food }: { food: FoodDTO }) {
+  const [open, setOpen] = useState(false);
+  if (!food.novaGroup && !food.allergens.length && !food.traces.length && !food.ingredients) return null;
+  return (
+    <div className="mt-1 text-[11.5px] text-muted">
+      <div className="flex flex-wrap items-center gap-1">
+        {food.novaGroup && <span className={`chip !py-0 !text-[11px] ${food.novaGroup === 4 ? '!text-crit' : ''}`} title="Clasificación NOVA de grado de procesado (1 a 4)">NOVA {food.novaGroup} · {NOVA[food.novaGroup]}</span>}
+        {food.allergens.length > 0 && <span className="chip !py-0 !text-[11px]">Contiene: {food.allergens.join(', ')}</span>}
+        {food.ingredients && (
+          <button type="button" className="chip !py-0 !text-[11px]" onClick={() => setOpen(!open)} aria-expanded={open}>Ingredientes {open ? '▲' : '▼'}</button>
+        )}
+      </div>
+      {open && (
+        <p className="mt-1 leading-snug">
+          {food.ingredients}
+          {food.traces.length > 0 && <span className="block pt-0.5">Puede contener: {food.traces.join(', ')}.</span>}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -70,6 +113,7 @@ function ItemRow({ item, editing, onGrams, onRemove }: { item: MealItemDTO; edit
         <FoodOrigin food={item.food} />
         <MacroLine m={item} digits={1} className="mt-0.5 text-[12px] text-ink2" />
         <GramsSplit m={item} />
+        <FoodLabel food={item.food} />
       </div>
       {editing && <button className={step} onClick={() => onGrams(Math.max(5, item.grams - 10))} aria-label="Menos">−</button>}
       <div className="whitespace-nowrap text-right tabular-nums">
@@ -114,6 +158,7 @@ export function MealCard({ meal, defaultOpen = false }: { meal: MealDTO; default
               onGrams={(grams) => run(send('PATCH', `/api/meal-items/${item.id}`, { grams }))}
               onRemove={() => run(send('DELETE', `/api/meal-items/${item.id}`))} />
           ))}
+          <ExtrasLine extras={meal.extras} className="border-t border-grid pt-2 text-[12px] text-ink2" />
           <div className="flex flex-wrap items-center gap-2 pt-2">
             <span className="chip !text-good">✓ Registrada</span>
             {meal.confidence !== null && <span className="chip">Confianza {Math.round(meal.confidence * 100)} %</span>}
