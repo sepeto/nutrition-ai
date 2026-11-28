@@ -3,9 +3,9 @@
 // Los agentes nunca tocan la base de datos; solo ven estas funciones (mcp__nutrition__<nombre>).
 import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
-import { catalog, foods, learning, meals, portions, profile, research, routines, summaries, time, users, usual, workouts } from '@nutrition/services';
+import { catalog, foods, learning, meals, portions, profile, quality, research, routines, summaries, time, users, usual, workouts } from '@nutrition/services';
 import { hlog } from '../log';
-import { MUSCLES, type Artifact, type ExerciseDTO, type MealDTO, type MealItemInput, type RoutineDTO, type WorkoutDTO } from '@nutrition/shared';
+import { MICRO_LABEL, MICRO_UNIT, MUSCLES, type Artifact, type ExerciseDTO, type MealDTO, type MealItemInput, type RoutineDTO, type WorkoutDTO } from '@nutrition/shared';
 
 /** Contexto de UN turno. El servidor se crea por turno, así las herramientas saben para quién trabajan. */
 export interface ToolContext {
@@ -314,10 +314,30 @@ export function createNutritionServer(ctx: ToolContext) {
           energy: day.energy,
         };
       })),
-    tool('get_history', 'Resumen diario de los últimos N días (kcal y macros) y la media de los días con datos.', { days: z.number().int().min(2).max(60) },
+    tool('get_history',
+      'Resumen diario de los últimos N días (kcal y macros) y la media de los días con datos. Incluye week_quality: calidad de la dieta de los últimos 7 días ' +
+      '(plantas distintas, fermentados, fruta y verdura al día, legumbres, pescado azul, % de kcal ultraprocesadas, unidades de alcohol y media diaria de 6 micronutrientes ' +
+      'frente a su referencia). Cada indicador lleva coverage (parte de lo comido con ese dato); con at_least: true la cifra es un mínimo, dilo así y no lo presentes como carencia.',
+      { days: z.number().int().min(2).max(60) },
       safe(async (a) => {
-        const days = await summaries.getRange(ctx.userId, time.today(ctx.timezone), a.days);
-        return { days: days.filter((d) => d.mealCount > 0), average: summaries.averageOf(days), goal: await users.getGoal(ctx.userId) };
+        const today = time.today(ctx.timezone);
+        const [days, q] = await Promise.all([summaries.getRange(ctx.userId, today, a.days), quality.getWeekQuality(ctx.userId, today)]);
+        const cov = (c: { coverage: number; atLeast: boolean }) => ({ coverage: c.coverage, ...(c.atLeast ? { at_least: true } : {}) });
+        return {
+          days: days.filter((d) => d.mealCount > 0), average: summaries.averageOf(days), goal: await users.getGoal(ctx.userId),
+          week_quality: {
+            from: q.from, to: q.to, days_with_data: q.daysWithData,
+            plants: { count: q.plants.count, target: q.plants.target, names: q.plants.names, ...cov(q.plants) },
+            fermented_servings: { value: q.fermented.servings, ...cov(q.fermented) },
+            fruit_veg_servings_per_day: { value: q.fruitVeg.servingsPerDay, reference: q.fruitVeg.reference, ...cov(q.fruitVeg) },
+            legume_meals: { value: q.legumes.times, ...cov(q.legumes) },
+            oily_fish_meals: { value: q.oilyFish.times, ...cov(q.oilyFish) },
+            ultra_processed_pct_kcal: { value: q.ultraProcessed.pctKcal, ...cov(q.ultraProcessed) },
+            alcohol_units: { value: q.alcohol.units, ...cov(q.alcohol) },
+            // Media diaria frente al valor de referencia de nutrientes de la UE (el de las etiquetas), no una pauta personal.
+            micros: q.micros.map((m) => ({ nutrient: MICRO_LABEL[m.key], daily_avg: m.dailyAvg, unit: MICRO_UNIT[m.key], reference: m.reference, pct: m.pct, ...cov(m) })),
+          },
+        };
       })),
     tool('get_profile',
       'Ficha del usuario (altura, edad, sexo, actividad, meta, restricciones/alergias, dieta, notas), objetivo diario vigente, ' +

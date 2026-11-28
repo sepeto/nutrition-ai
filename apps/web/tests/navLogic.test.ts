@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { canonicalHash, parseRoute, TABS, turnHash } from '../lib/navLogic';
 
 describe('parseRoute', () => {
-  it('pestañas: Chat · Hoy · Ajustes; «Hoy» conserva el id dashboard', () => {
-    expect(TABS.map((t) => t.label)).toEqual(['Chat', 'Hoy', 'Ajustes']);
+  it('pestañas: Chat · Hoy · Ejercicio · Ajustes; «Hoy» conserva el id dashboard', () => {
+    expect(TABS.map((t) => t.label)).toEqual(['Chat', 'Hoy', 'Ejercicio', 'Ajustes']);
+    expect(parseRoute('#exercise', false)).toEqual({ tab: 'exercise', section: null });
     expect(parseRoute('#dashboard', false)).toEqual({ tab: 'dashboard', section: null });
     expect(parseRoute('', false)).toEqual({ tab: 'chat', section: null });
     expect(parseRoute('#no-existe', true)).toEqual({ tab: 'chat', section: null });
@@ -15,6 +16,7 @@ describe('parseRoute', () => {
     expect(parseRoute('#settings/profile', false)).toEqual({ tab: 'settings', section: 'profile' });
     expect(parseRoute('settings/meals', false).section).toBe('meals');
     expect(parseRoute('#settings/portions', false).section).toBe('portions');
+    expect(parseRoute('#settings/routine', false).section).toBe('routine');
     expect(parseRoute('#settings/otra', true).section).toBeNull();
   });
 

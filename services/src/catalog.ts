@@ -1,6 +1,7 @@
 // Catálogo de alimentos: búsqueda local, importación desde Open Food Facts y altas estimadas.
 import { prisma, type Tx, type FoodCatalog } from '@nutrition/database';
-import type { Extras, FoodDTO, FoodSourceRef, Macros } from '@nutrition/shared';
+import type { Extras, FoodDTO, FoodSourceRef, Macros, Micros } from '@nutrition/shared';
+import { qualityColumns } from './foodTags';
 import { cleanExtras } from './nutrition';
 import { impliedAlcoholVol, isCoherent, MAX_ALCOHOL_VOL } from './research';
 
@@ -17,6 +18,35 @@ export const toFoodDTO = (f: FoodCatalog): FoodDTO => ({
 
 /** Extras (fibra, azúcares, saturadas, sal) → columnas de FoodCatalog. */
 export const extraColumns = (e: Extras) => ({ fiber100: e.fiberG, sugars100: e.sugarsG, satFat100: e.satFatG, salt100: e.saltG });
+
+/** Micronutrientes → columnas de FoodCatalog (hierro, calcio, potasio y magnesio en mg; B12 y vitamina D en µg). */
+export const microColumns = (m: Micros) => ({ iron100: m.ironMg, calcium100: m.calciumMg, vitB12100: m.vitB12Ug, vitD100: m.vitDUg, potassium100: m.potassiumMg, magnesium100: m.magnesiumMg });
+export const microsOf = (f: Pick<FoodCatalog, 'iron100' | 'calcium100' | 'vitB12100' | 'vitD100' | 'potassium100' | 'magnesium100'>): Micros =>
+  ({ ironMg: f.iron100, calciumMg: f.calcium100, vitB12Ug: f.vitB12100, vitDUg: f.vitD100, potassiumMg: f.potassium100, magnesiumMg: f.magnesium100 });
+
+/**
+ * Open Food Facts da los micronutrientes en GRAMOS por 100 g (hierro 0,0021 = 2,1 mg). Factor a nuestra unidad y tope
+ * por 100 g: por encima es un error de unidades de quien subió el producto (o un suplemento), y queda sin dato.
+ */
+const OFF_MICROS: Record<keyof Micros, { field: string; factor: number; max: number }> = {
+  ironMg: { field: 'iron_100g', factor: 1e3, max: 100 },
+  calciumMg: { field: 'calcium_100g', factor: 1e3, max: 2500 },
+  vitB12Ug: { field: 'vitamin-b12_100g', factor: 1e6, max: 500 },
+  vitDUg: { field: 'vitamin-d_100g', factor: 1e6, max: 250 },
+  potassiumMg: { field: 'potassium_100g', factor: 1e3, max: 6000 },
+  magnesiumMg: { field: 'magnesium_100g', factor: 1e3, max: 1000 },
+};
+
+/** Micronutrientes de un producto de Open Food Facts, ya en mg / µg por 100 g. Lo que falta o es imposible, `null`. Pura. */
+export function offMicros(nutriments: Record<string, number | string | undefined> | undefined): Micros {
+  const out = {} as Micros;
+  for (const [key, { field, factor, max }] of Object.entries(OFF_MICROS) as [keyof Micros, (typeof OFF_MICROS)[keyof Micros]][]) {
+    const raw = nutriments?.[field];
+    const v = raw === undefined || raw === '' ? NaN : Number(raw) * factor;
+    out[key] = Number.isFinite(v) && v >= 0 && v <= max ? Math.round(v * 100) / 100 : null;
+  }
+  return out;
+}
 
 /** Palabras vacías que no ayudan a encontrar un alimento. */
 const STOP = new Set(['de', 'del', 'la', 'el', 'con', 'al', 'a', 'en', 'y', 'las', 'los']);
@@ -78,7 +108,21 @@ export function offLabel(p: OffProduct, per100: Macros) {
     allergens: allergenNames(p.allergens_tags),
     traces: allergenNames(p.traces_tags),
     novaGroup: Number.isInteger(nova) && nova >= 1 && nova <= 4 ? nova : null,
+    ...microColumns(offMicros(n)),
   };
+}
+
+/**
+ * Graduación (% vol) de un producto de OFF: la declarada (`alcohol_100g`) o, si es una bebida alcohólica y no la trae,
+ * la que se deduce de las kcal que los macros no explican, siempre que salga una graduación posible. null = sin alcohol o no se sabe.
+ */
+export function offAlcoholVol(p: OffProduct, per100: Macros): number | null {
+  const n = p.nutriments ?? {};
+  const declared = Number(n['alcohol_100g'] ?? n['alcohol']);
+  if (Number.isFinite(declared) && declared > 0) return declared;
+  if (!p.categories_tags?.includes('en:alcoholic-beverages')) return null;
+  const implied = impliedAlcoholVol(per100);
+  return implied > 0 && implied <= MAX_ALCOHOL_VOL ? implied : null;
 }
 
 /** Macros por 100 g de un producto de OFF, o `null` si faltan o son imposibles. */
@@ -87,22 +131,14 @@ export function offMacros(p: OffProduct): Macros | null {
   const num = (k: string) => Number(n[k]);
   const per100: Macros = { kcal: num('energy-kcal_100g'), proteinG: num('proteins_100g'), carbsG: num('carbohydrates_100g'), fatG: num('fat_100g') };
   if (Object.values(per100).some((v) => !Number.isFinite(v))) return null;
-  // Bebidas con alcohol: OFF da la graduación en % vol (`alcohol_100g`). Si es una bebida alcohólica y no la trae,
-  // se deduce de las kcal que los macros no explican, siempre que salga una graduación posible.
-  const declared = Number(n['alcohol_100g'] ?? n['alcohol']);
-  let alcoholVol: number | null = Number.isFinite(declared) && declared > 0 ? declared : null;
-  if (alcoholVol === null && p.categories_tags?.includes('en:alcoholic-beverages')) {
-    const implied = impliedAlcoholVol(per100);
-    if (implied > 0 && implied <= MAX_ALCOHOL_VOL) alcoholVol = implied;
-  }
   // Datos de OFF imposibles (p. ej. 118 kcal con macros que suman 498): no entran en el catálogo.
-  return isCoherent({ ...per100, alcoholVol }) ? per100 : null;
+  return isCoherent({ ...per100, alcoholVol: offAlcoholVol(p, per100) }) ? per100 : null;
 }
 
 const OFF_HEADERS = { 'User-Agent': 'nutrition-app/0.1 (local)' };
 
 /**
- * Rellena fibra, azúcares, saturadas, sal, ingredientes, alérgenos y NOVA de los envasados que ya estaban en el
+ * Rellena fibra, azúcares, saturadas, sal, ingredientes, alérgenos, NOVA y micronutrientes de los envasados que ya estaban en el
  * catálogo (se importaron cuando solo se guardaban los macros). Solo toca esos campos: los macros no se cambian.
  */
 export async function backfillOpenFoodFacts(log: (line: string) => void = () => undefined): Promise<{ updated: number; missing: number }> {
@@ -157,7 +193,7 @@ export async function searchOpenFoodFacts(query: string, limit = 3): Promise<Foo
     const food =
       existing ??
       (await prisma.foodCatalog.create({
-        data: { name: fullName, normalizedName, brand, barcode: p.code || null, source: 'OPEN_FOOD_FACTS', kcal100: per100.kcal, protein100: per100.proteinG, carbs100: per100.carbsG, fat100: per100.fatG, ...offLabel(p, per100) },
+        data: { name: fullName, normalizedName, brand, barcode: p.code || null, source: 'OPEN_FOOD_FACTS', kcal100: per100.kcal, protein100: per100.proteinG, carbs100: per100.carbsG, fat100: per100.fatG, ...offLabel(p, per100), ...qualityColumns(fullName, per100, offAlcoholVol(p, per100)) },
       }));
     out.push(toFoodDTO(food));
   }
@@ -186,6 +222,6 @@ export async function getOrCreateEstimatedFood(tx: Tx, name: string, per100: Mac
     throw new RangeError(`Los valores estimados de "${name.trim()}" no cuadran: ${Math.round(per100.kcal)} kcal por 100 g frente a ~${fromMacros} que salen de sus macros (4·proteína + 4·hidratos + 9·grasa). Revisa los cuatro valores; si es una bebida con alcohol, añade alcoholVol (% vol).`);
   }
   return tx.foodCatalog.create({
-    data: { name: name.trim(), normalizedName, source: 'ESTIMATED', kcal100: per100.kcal, protein100: per100.proteinG, carbs100: per100.carbsG, fat100: per100.fatG, ...extraColumns(cleanExtras(per100, per100)) },
+    data: { name: name.trim(), normalizedName, source: 'ESTIMATED', kcal100: per100.kcal, protein100: per100.proteinG, carbs100: per100.carbsG, fat100: per100.fatG, ...extraColumns(cleanExtras(per100, per100)), ...qualityColumns(name, per100, per100.alcoholVol) },
   });
 }

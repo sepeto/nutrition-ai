@@ -355,3 +355,58 @@ comida: catálogo propio → el agente identifica qué y cuánto → el código 
   tabla más y un selector que hoy nadie necesita.
 - Pendiente: quitar una sola entrada de una sesión, confirmar solo parte de la rutina, y el eval de los prompts
   (se han tocado `orchestrator.md`, el `CLAUDE.md` del workspace y hay una skill nueva).
+
+## 2026-11-28 · Calidad de la dieta: contadores semanales por etiquetas y seis micronutrientes
+
+Sigue la propuesta aprobada (`docs/propuesta-salud-integral.html`, «Medir solo lo que se puede medir bien»). Todo lo
+calcula `services/quality.ts`, sin LLM; la web solo pinta `GET /api/quality/week`.
+
+- **Etiquetas en lista cerrada** (`FOOD_TAGS` en `shared/quality.ts`): `FRUIT_VEG`, `LEGUME`, `WHOLE_GRAIN`,
+  `NUTS_SEEDS`, `OILY_FISH`, `FERMENTED`, `ALCOHOL`. Se guardan en `FoodCatalog.tags` (`text[]`).
+- **La variedad vegetal no es una etiqueta `PLANT`, es la lista `FoodCatalog.plants`** (qué plantas lleva el alimento).
+  Contar alimentos con etiqueta habría contado «Tomate» y «Tomate (marca X)» como dos plantas y un gazpacho como una.
+  Así el contador es de plantas distintas de verdad: el gazpacho suma tomate, pimiento, pepino y ajo.
+- **`tagsReviewed` distingue «sin etiquetas» de «sin revisar».** Un pollo revisado no tiene etiquetas y cuenta como
+  dato; un alimento cuyo nombre no dice nada reconocible queda sin revisar y baja la cobertura. Sin esto, todo
+  alimento sin etiquetar parecería «cero plantas» con una seguridad que no hay.
+- **Tres vías de etiquetado**: (1) catálogo base, a mano en la semilla (`QUALITY` en `seed.ts`); (2) todo lo demás,
+  por palabras clave del nombre (`services/foodTags.ts`, puro), al crear el alimento y con
+  `npm run catalogo:etiquetas` para los que ya había; (3) NOVA: el de Open Food Facts, y en la semilla para el
+  catálogo base. El script es idempotente y no toca lo ya revisado, así que **la semilla va antes que el script**.
+- **Etiquetado conservador: ante la duda, no etiquetar.** Un derivado no es la planta («leche de almendras», «zumo de
+  naranja», «yogur sabor fresa», «atún en aceite de oliva»): tras esas palabras se ignoran hasta 3 palabras o hasta un
+  «con»/«y». En un plato solo da etiqueta de grupo la primera planta, y solo si no va detrás de otro ingrediente
+  principal («pollo con verduras» no es una ración de verdura; «arroz con tomate» suma el tomate a la variedad pero no
+  a las raciones). Preferimos quedarnos cortos a inflar los contadores.
+- **Qué cuenta como planta**: verduras, frutas, legumbres, cereales integrales, frutos secos, semillas, hierbas y
+  especias, patata y aceitunas. No cuentan cereales refinados, aceite, café ni zumo. **Fruta y verdura** (ración de
+  80 g, referencia 5 al día, OMS): no cuentan la patata, el zumo ni las aceitunas. **Pescado azul** por especie (el atún
+  en lata incluido). **Fermentados**: yogur, kéfir, quesos curados, chucrut, kimchi, miso…; el queso fresco, la
+  mozzarella y el pan no.
+- **Contadores**: plantas distintas (objetivo 30 a la semana, American Gut Project, McDonald et al. 2018); fermentados
+  = veces que aparece uno; legumbres y pescado azul = comidas que los llevan; ultraprocesados = % de las kcal de la
+  semana con NOVA 4 (Monteiro et al.); alcohol = unidades de 10 g de alcohol puro (unidad de bebida estándar en España).
+- **Graduación en columna propia** (`FoodCatalog.alcoholVol`). Hasta ahora solo servía para comprobar que las kcal
+  cuadraban y no se guardaba. Ahora se guarda al crear (declarada por el agente, por las fuentes o por OFF) y, si una
+  bebida con alcohol no la trae, se deduce de las kcal que sus macros no explican. Una bebida sin graduación no se
+  cuenta y baja la cobertura del alcohol.
+- **Micronutrientes: hierro, calcio, B12, vitamina D, potasio y magnesio** por 100 g, en columnas opcionales. Para el
+  catálogo base, valores de tablas de composición (USDA FoodData Central / BEDCA), redondeados y orientativos; `null`
+  donde no hay un valor de tabla fiable (platos compuestos, productos que según la marca van enriquecidos o no).
+  De Open Food Facts se importan cuando el producto los trae: OFF los da en **gramos** por 100 g y se pasan a mg / µg,
+  con un tope por nutriente para descartar productos subidos con las unidades mal. Los alimentos estimados o
+  investigados no aportan micronutrientes: bajan la cobertura, que es lo honesto.
+- **Se enseñan como media diaria de la semana frente al valor de referencia de nutrientes de la UE** (Reglamento (UE)
+  n.º 1169/2011, anexo XIII: hierro 14 mg, calcio 800 mg, B12 2,5 µg, vitamina D 5 µg, potasio 2000 mg, magnesio
+  375 mg; `MICRO_REFERENCE`). Es la referencia de las etiquetas, igual para todos: no es una pauta personal. Solo en
+  la tarjeta semanal, plegados; no van en la vista diaria ni en las tarjetas de comida.
+- **Todo indicador lleva su cobertura**, con el criterio de los extras: parte de las kcal comidas que viene de
+  alimentos con ese dato. Por debajo de 0,85 (`COVERAGE_COMPLETE`, el mismo umbral que ya usaban los extras) el DTO
+  marca `atLeast` y la cifra se pinta como «≥». El «≥» lo decide el backend, no la web.
+- **El coach lo lee por `get_history`** (campo `week_quality`), sin herramienta nueva ni cambios en prompts o skills:
+  la descripción de la herramienta explica el campo y que un mínimo no se presenta como carencia.
+- Sin semáforos ni consejos médicos en la tarjeta: cifra, referencia y cobertura.
+- Limitaciones conocidas: el etiquetado solo mira el nombre (el catálogo no guarda categoría); el NOVA falta en los
+  alimentos estimados, investigados y del usuario (el % de ultraprocesados sale entonces como mínimo); renombrar un
+  alimento no lo vuelve a etiquetar; un alimento revisado solo se cambia desde la base de datos; los valores de
+  micronutrientes de la semilla están escritos de memoria de las tablas y conviene contrastarlos antes de fiarse.

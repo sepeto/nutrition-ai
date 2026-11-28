@@ -1,10 +1,11 @@
 // Navegación de la app, en puro: pestañas, secciones de Ajustes y cómo se lee el #hash (incluidos los enlaces
 // antiguos #models y #observability, que ahora viven dentro de Ajustes). Sin React ni navegador, para testearlo.
 
-/** Pestañas de la barra. Para añadir una (p. ej. «Ejercicio» entre Hoy y Ajustes) basta una línea aquí y su vista en page.tsx. */
+/** Pestañas de la barra. Para añadir una basta una línea aquí y su vista en page.tsx. */
 export const TABS = [
   { id: 'chat', label: 'Chat', icon: '💬' },
   { id: 'dashboard', label: 'Hoy', icon: '📊' }, // el id sigue siendo `dashboard`: los enlaces #dashboard no se rompen
+  { id: 'exercise', label: 'Ejercicio', icon: '🏋️' },
   { id: 'settings', label: 'Ajustes', icon: '⚙️' },
 ] as const;
 export type TabId = (typeof TABS)[number]['id'];
@@ -12,6 +13,7 @@ export type TabId = (typeof TABS)[number]['id'];
 /** Secciones de Ajustes. Las de `admin` no se enseñan ni se abren sin serlo (la API las niega igualmente). */
 export const SETTINGS_SECTIONS = [
   { id: 'profile', label: 'Mi ficha y objetivos', icon: '👤', hint: 'Tus datos, tu objetivo diario y el sugerido.', admin: false },
+  { id: 'routine', label: 'Mi rutina', icon: '🏋️', hint: 'Qué ejercicio haces cada día de la semana.', admin: false },
   { id: 'meals', label: 'Mis comidas habituales', icon: '⭐', hint: 'Lo que repites: regístralo con un toque.', admin: false },
   { id: 'portions', label: 'Mis raciones habituales', icon: '⚖️', hint: 'Cuánto sueles comer de cada alimento.', admin: false },
   { id: 'models', label: 'Modelos', icon: '🤖', hint: 'Qué modelo usa cada agente y cada juez.', admin: true },

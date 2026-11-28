@@ -5,6 +5,9 @@ Tipos y esquemas sin lógica ni dependencias de Node: los importan el backend y 
 - `dto.ts` — lo que viaja entre API y web (`MealDTO`, `DayDTO`, `UsualMealDTO`, `ChatStreamEvent`, `AgentRunDTO`…).
 - `exercise.ts` — ejercicio: lista cerrada de músculos (`MUSCLES`, `MUSCLE_LABEL`) y sus DTO (`ExerciseDTO`, `WorkoutDTO`,
   `RoutineDTO`, `RoutineTodayDTO`, `ExerciseDayDTO`, `WeeklyExerciseDTO`, `EnergyDTO`).
+- `quality.ts` — calidad de la dieta: lista cerrada de etiquetas (`FOOD_TAGS`), micronutrientes (`MICRO_KEYS`, con su
+  referencia UE `MICRO_REFERENCE`, nombre y unidad) y `WeeklyQualityDTO`. Cada indicador es `Covered`: `coverage` y
+  `atLeast` (la cifra es un mínimo y se pinta «≥»).
 - `inputs.ts` — esquemas zod de entrada. Los usan a la vez las rutas HTTP y las herramientas de los agentes.
 - `models.ts` — agentes, modelos seleccionables con su precio, y la configuración de modelos y jueces.
 

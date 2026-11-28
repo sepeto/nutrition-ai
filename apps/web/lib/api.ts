@@ -41,7 +41,7 @@ export async function logout() {
 
 /** Qué claves de SWR hay que revalidar ante cada tipo de cambio que anuncia el backend. */
 const AFFECTED: Record<string, string[]> = {
-  meals: ['/api/day', '/api/range', '/api/meals', '/api/efficacy'],
+  meals: ['/api/day', '/api/range', '/api/meals', '/api/efficacy', '/api/quality'],
   weights: ['/api/weights', '/api/profile'],
   goals: ['/api/day', '/api/goal', '/api/profile'],
   profile: ['/api/profile'],

@@ -1,7 +1,7 @@
 # Nutrition AI
 
 App personal de seguimiento nutricional: el usuario manda fotos o texto de lo que come (y cuenta el ejercicio que
-hace), unos agentes (Claude Agent SDK) lo identifican y registran en PostgreSQL, y un dashboard lo muestra. Tres pestañas: Chat · Hoy · Ajustes.
+hace), unos agentes (Claude Agent SDK) lo identifican y registran en PostgreSQL, y un dashboard lo muestra. Cuatro pestañas: Chat · Hoy · Ejercicio · Ajustes.
 Monorepo npm workspaces, TypeScript ESM ejecutado con `tsx` (no hay paso de compilación en el backend).
 
 ## Mapa
@@ -51,6 +51,7 @@ npm run smoke -w @nutrition/harness -- "he comido..." [foto]   # un turno real d
 npm run eval           # fotos de referencia contra Food Vision (gasta API)
 npm run db:reset-data  # borra comidas, chat y ejecuciones; conserva usuario y catálogo
 npm run catalogo:off   # rellena fibra, sal, ingredientes, alérgenos y NOVA de los envasados ya importados (Open Food Facts)
+npm run catalogo:etiquetas   # etiqueta por palabras clave los alimentos sin revisar (calidad de la dieta); va DESPUÉS de db:seed
 npm run stt:modelo     # descarga el modelo de voz (Parakeet v3, ~490 MB) a data/models; `npm run stt -- nota.webm` lo prueba
 npm run user -- lista  # usuarios: lista · crear --email E [--admin] · password <usuario> · email · admin · cerrar-sesiones
 npm run juez -- exportar|importar   # juez externo (Claude Code); contra prod: infrastructure/prod/juez-externo.sh (skill juez-externo)

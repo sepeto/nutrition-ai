@@ -6,6 +6,7 @@ import { EXTRA_KEYS, type Extras, type FoodDTO, type Macros } from '@nutrition/s
 import { extraColumns, normalizeFoodName, toFoodDTO } from './catalog';
 import { cleanExtras } from './nutrition';
 import { emitChange } from './events';
+import { qualityColumns } from './foodTags';
 import { recalcItemsOf } from './foods';
 
 export interface ResearchSource {
@@ -96,6 +97,12 @@ export function averageSources(sources: ResearchSource[]): { per100: Macros | nu
   return { per100, extra100: cleanExtras(per100, raw), verdicts };
 }
 
+/** Graduación media (% vol) de las fuentes que la dan, o null. Vale también para el JSON `sources` ya guardado. */
+export function sourcesAlcoholVol(sources: { per100?: { alcoholVol?: number | null } }[]): number | null {
+  const given = sources.map((s) => s.per100?.alcoholVol).filter((v): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0);
+  return given.length ? round1(given.reduce((a, b) => a + b, 0) / given.length) : null;
+}
+
 export type SaveResearchedResult =
   | { ok: true; food: FoodDTO; created: boolean; mealsRecalculated: number; verdicts: SourceVerdict[] }
   | { ok: false; reason: string; existing?: FoodDTO; verdicts: SourceVerdict[] };
@@ -120,12 +127,14 @@ export async function saveResearchedFood(name: string, sources: ResearchSource[]
     source: 'RESEARCHED' as const, kcal100: per100.kcal, protein100: per100.proteinG, carbs100: per100.carbsG, fat100: per100.fatG, ...extraColumns(extra100),
     sources: used.map((s) => ({ title: s.title.slice(0, 160), url: s.url, per100: { ...s.per100 } })) as unknown as Prisma.InputJsonValue,
   };
+  // Calidad: etiquetas por el nombre y graduación (media de las fuentes que la dan). Si ya existía, sus etiquetas no se pisan.
+  const quality = qualityColumns(name, per100, sourcesAlcoholVol(used));
   const result = await prisma.$transaction(async (tx) => {
     if (existing) {
-      const food = await tx.foodCatalog.update({ where: { id: existing.id }, data });
+      const food = await tx.foodCatalog.update({ where: { id: existing.id }, data: { ...data, ...(existing.tagsReviewed ? {} : quality), alcoholVol: quality.alcoholVol ?? existing.alcoholVol } });
       return { food, created: false, mealsRecalculated: await recalcItemsOf(tx, food.id, per100) };
     }
-    const food = await tx.foodCatalog.create({ data: { name: name.trim(), normalizedName, ...data } });
+    const food = await tx.foodCatalog.create({ data: { name: name.trim(), normalizedName, ...data, ...quality } });
     return { food, created: true, mealsRecalculated: 0 };
   });
   emitChange('meals');

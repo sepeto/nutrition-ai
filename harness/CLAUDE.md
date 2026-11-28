@@ -39,6 +39,8 @@ de desarrollo e instrucciones personales. Comprobar qué carga cada agente: `npm
 - `runtime/agentDefs.ts` — lee los `.md` de agentes y les pone el modelo configurado.
 - `tools/nutritionServer.ts` — servidor MCP en proceso: las herramientas son envoltorios finos de `services/`. `search_food`
   añade `usual_grams` (ración habitual de ese usuario, `services/usual.ts`) cuando la hay; lo explica su descripción, no los prompts.
+  `get_history` lleva `week_quality` (calidad de la dieta de 7 días con su cobertura, `services/quality.ts`), explicado en su
+  descripción; test sin modelo: `tests/qualityTool.integration.test.ts`.
   Ejercicio: `search_exercise`, `log_workout` (emite el artefacto `workout`), `update_workout_entry`, `delete_workout`,
   `get_routine`, `set_routine`; `get_day` devuelve además `exercise` y `energy`, y su `goal`/`remaining` ya son los del día
   (kcal + mitad del ejercicio). Las kcal de ejercicio nunca las pone el modelo. Test sin modelo: `tests/exerciseTools.integration.test.ts`.

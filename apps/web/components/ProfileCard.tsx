@@ -3,17 +3,13 @@
 // sugerido frente al vigente. El cálculo lo hace la API (services/profile.ts); aquí solo se pinta y se edita.
 import { useEffect, useState, type FormEvent } from 'react';
 import useSWR from 'swr';
-import type { ActivityLevel, GoalType, Macros, ProfileDTO, Sex, SuggestedGoalDTO } from '@nutrition/shared';
+import { ACTIVITY_HELP, ACTIVITY_LABEL, type GoalType, type Macros, type ProfileDTO, type Sex, type SuggestedGoalDTO } from '@nutrition/shared';
 import { fetcher, send } from '@/lib/api';
 import { dec, int } from '@/lib/format';
 
 type ProfileResponse = { profile: ProfileDTO; goal: Macros; suggested: SuggestedGoalDTO };
 
 const SEX: Record<Sex, string> = { MALE: 'Hombre', FEMALE: 'Mujer' };
-const ACTIVITY: Record<ActivityLevel, string> = {
-  SEDENTARY: 'Sedentaria (oficina, sin deporte)', LIGHT: 'Ligera (1-3 días/sem)', MODERATE: 'Moderada (3-5 días/sem)',
-  HIGH: 'Alta (6-7 días/sem)', VERY_HIGH: 'Muy alta (trabajo físico + deporte)',
-};
 const GOAL: Record<GoalType, string> = { LOSE: 'Perder grasa', MAINTAIN: 'Mantener', GAIN: 'Ganar masa' };
 
 type Form = { heightCm: string; birthDate: string; sex: string; activityLevel: string; goalType: string; restrictions: string; diet: string; notes: string };
@@ -61,7 +57,7 @@ export function ProfileCard() {
 
   const facts = [
     p.sex && SEX[p.sex], p.age != null && `${p.age} años`, p.heightCm && `${p.heightCm} cm`, p.weightKg && `${dec(p.weightKg)} kg`,
-    p.activityLevel && `actividad ${ACTIVITY[p.activityLevel].split(' (')[0]!.toLowerCase()}`, p.goalType && GOAL[p.goalType].toLowerCase(),
+    p.activityLevel && `día a día: ${ACTIVITY_LABEL[p.activityLevel].split(' (')[0]!.toLowerCase()}`, p.goalType && GOAL[p.goalType].toLowerCase(),
   ].filter(Boolean);
 
   return (
@@ -88,11 +84,12 @@ export function ProfileCard() {
               {Object.entries(SEX).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </label>
-          <label className="flex flex-col gap-1 text-[12.5px] font-semibold text-ink2">Actividad
-            <select className="field font-normal text-ink" value={form.activityLevel} onChange={set('activityLevel')}>
+          <label className="flex min-w-0 flex-col gap-1 text-[12.5px] font-semibold text-ink2">Tu día a día (sin deporte)
+            <select className="field w-full min-w-0 font-normal text-ink" value={form.activityLevel} onChange={set('activityLevel')}>
               <option value="">—</option>
-              {Object.entries(ACTIVITY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              {Object.entries(ACTIVITY_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
+            <span className="text-[12px] font-normal text-muted">{ACTIVITY_HELP}</span>
           </label>
           <label className="flex flex-col gap-1 text-[12.5px] font-semibold text-ink2">Meta
             <select className="field font-normal text-ink" value={form.goalType} onChange={set('goalType')}>

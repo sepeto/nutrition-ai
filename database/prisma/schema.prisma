@@ -161,6 +161,20 @@ model FoodCatalog {
   allergens      String[]   @default([])
   traces         String[]   @default([])
   novaGroup      Int?
+  /// Calidad de la dieta. `tags`: etiquetas de la lista cerrada de `shared` (FOOD_TAGS). `plants`: qué plantas distintas
+  /// lleva (para contar la variedad de la semana). `tagsReviewed` distingue «sin etiquetas» (pollo) de «sin revisar».
+  tags           String[]   @default([])
+  plants         String[]   @default([])
+  tagsReviewed   Boolean    @default(false)
+  /// Graduación en % vol de las bebidas con alcohol. null = no se sabe.
+  alcoholVol     Float?
+  /// Micronutrientes por 100 g: hierro, calcio, potasio y magnesio en mg; B12 y vitamina D en µg. null = no se sabe.
+  iron100        Float?
+  calcium100     Float?
+  vitB12100      Float?
+  vitD100        Float?
+  potassium100   Float?
+  magnesium100   Float?
   /// Solo RESEARCHED: [{ title, url, per100 }] de cada fuente usada en la media.
   sources        Json?
   createdAt      DateTime   @default(now())

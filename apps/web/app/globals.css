@@ -10,6 +10,8 @@
   --accent: #6250d6; --accent-ink: #ffffff; --bubble: #ecebfb;
   /* Tipos de paso del mapa del turno (Monitor → Flujo). Distintos de los colores de macro a propósito. */
   --k-turn: #52514e; --k-agent: #4a5bd4; --k-llm: #8a8f98; --k-tool: #b8860b; --k-judge: #0f8f86;
+  /* Ejercicio: músculo principal, músculo de apoyo y silueta del mapa muscular. */
+  --move: #d43d3d; --move2: #f2a59d; --body: #d9d6cd;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -20,6 +22,7 @@
     --good: #0ca30c; --crit: #e66767;
     --accent: #9085e9; --accent-ink: #0d0d0d; --bubble: #2b2944;
     --k-turn: #c3c2b7; --k-agent: #7f8cf0; --k-llm: #8a8f98; --k-tool: #d9a72b; --k-judge: #2bb5aa;
+    --move: #f0655f; --move2: #8f3d38; --body: #3b3a36;
   }
 }
 
@@ -28,7 +31,7 @@
   --color-ink: var(--ink); --color-ink2: var(--ink2); --color-muted: var(--muted);
   --color-grid: var(--grid); --color-axis: var(--axis); --color-line: var(--line);
   --color-prot: var(--prot); --color-carb: var(--carb); --color-fat: var(--fat); --color-kcal: var(--kcal);
-  --color-good: var(--good); --color-crit: var(--crit);
+  --color-good: var(--good); --color-crit: var(--crit); --color-move: var(--move); --color-move2: var(--move2);
   --color-accent: var(--accent); --color-accent-ink: var(--accent-ink); --color-bubble: var(--bubble);
   --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
 }

@@ -5,13 +5,17 @@
 - `prisma/seed.ts` — usuario inicial, objetivos, catálogo base de alimentos y de ejercicios (`prisma/exercises.ts`: ~48
   ejercicios con MET orientativo del Compendium of Physical Activities 2011 y sus músculos). Se puede relanzar: no pisa
   lo que ya no sea `CATALOG`. **Tras desplegar la migración de ejercicio hay que relanzarla** para tener el catálogo.
+  Cada alimento base lleva también su calidad a mano (`QUALITY`: NOVA, etiquetas, plantas y seis micronutrientes de
+  tablas, `null` si no hay valor fiable); en los ya corregidos solo rellena lo que esté a null y etiqueta si nadie lo
+  ha revisado. **Tras desplegar la migración `food_quality`: `npm run db:seed` y después `npm run catalogo:etiquetas`.**
 - `scripts/reset-data.ts` — vacía los datos de uso y conserva usuario y catálogo.
 - `src/index.ts` — exporta el cliente `prisma`. Solo `services/` (y los tests) deberían importarlo.
 
 ## Tablas por grupo
 
 - **Usuario:** `User` (email, hash de contraseña, `isAdmin`), `Session`, `UserProfile` (ficha), `UserGoal`, `UserPreference`, `WeightLog`
-- **Comidas:** `Meal`, `MealItem`, `FoodCatalog`, `MealCorrection`, `DailySummary`
+- **Comidas:** `Meal`, `MealItem`, `FoodCatalog` (macros, extras, etiqueta de envasado y calidad: `tags`, `plants`, `tagsReviewed`,
+  `alcoholVol` y micronutrientes `iron100`…`magnesium100`), `MealCorrection`, `DailySummary`
 - **Ejercicio:** `ExerciseCatalog` (MET, músculos principales y de apoyo), `Workout` (sesión hecha; `bodyWeightKg` es el
   peso con el que se calcularon sus kcal) + `WorkoutEntry` (minutos o series × reps, `kcal` guardada), `Routine` (una por
   usuario) + `RoutineItem` (día de la semana 1-7 = lunes-domingo)

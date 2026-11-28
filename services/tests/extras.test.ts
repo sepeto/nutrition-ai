@@ -5,6 +5,8 @@ import { offLabel, offMacros } from '../src/catalog';
 import { cleanExtras, extraReferences, extrasFor } from '../src/nutrition';
 import { averageSources } from '../src/research';
 
+// Micronutrientes de la etiqueta: sus casos están en quality.test.ts; aquí los productos no los traen.
+const NO_MICRO_COLUMNS = { iron100: null, calcium100: null, vitB12100: null, vitD100: null, potassium100: null, magnesium100: null };
 const pan = { kcal: 265, proteinG: 9, carbsG: 49, fatG: 3.2 };
 
 describe('extras de un alimento', () => {
@@ -75,12 +77,12 @@ describe('etiqueta de Open Food Facts', () => {
     expect(offLabel(product, per100)).toEqual({
       fiber100: 3.5, sugars100: 22, satFat100: 7, salt100: 0.8,
       ingredients: 'Harina de trigo, azúcar, aceite de girasol, leche en polvo.',
-      allergens: ['gluten', 'leche'], traces: ['frutos secos', 'sésamo'], novaGroup: 4,
+      allergens: ['gluten', 'leche'], traces: ['frutos secos', 'sésamo'], novaGroup: 4, ...NO_MICRO_COLUMNS,
     });
   });
   it('un producto sin esos datos queda sin ellos, no a cero', () => {
     const bare = { nutriments: { 'energy-kcal_100g': 40, proteins_100g: 3, carbohydrates_100g: 5, fat_100g: 1 } };
-    expect(offLabel(bare, offMacros(bare)!)).toEqual({ fiber100: null, sugars100: null, satFat100: null, salt100: null, ingredients: null, allergens: [], traces: [], novaGroup: null });
+    expect(offLabel(bare, offMacros(bare)!)).toEqual({ fiber100: null, sugars100: null, satFat100: null, salt100: null, ingredients: null, allergens: [], traces: [], novaGroup: null, ...NO_MICRO_COLUMNS });
   });
   it('macros imposibles no entran', () => {
     expect(offMacros({ nutriments: { 'energy-kcal_100g': 118, proteins_100g: 30, carbohydrates_100g: 60, fat_100g: 15 } })).toBeNull();

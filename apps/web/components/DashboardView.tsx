@@ -10,7 +10,9 @@ import { fetcher, send } from '@/lib/api';
 import { addDays, dayNumber, dec, hhmm, hourLabel, int, longDate, nowMinutesIn, shortDate, weekdayLetter } from '@/lib/format';
 import { roundedStep } from '@/lib/roundedStep';
 import { useColors, type Colors } from '@/lib/theme';
+import { EnergyCard } from './EnergyCard';
 import { MacroLine, MealCard, extraText } from './MealCard';
+import { QualityCard } from './QualityCard';
 
 const MACROS = [
   { key: 'proteinG', kcalKey: 'kcalFromProtein', label: 'Proteína', color: 'prot' },
@@ -26,7 +28,7 @@ function Legend({ c }: { c: Colors }) {
   );
 }
 
-function Tile({ label, value, goal, unit, color }: { label: string; value: number; goal: number; unit: string; color: string }) {
+function Tile({ label, value, goal, unit, color, note }: { label: string; value: number; goal: number; unit: string; color: string; note?: string }) {
   const pct = goal ? Math.min(100, (value / goal) * 100) : 0;
   const left = goal - value;
   return (
@@ -35,6 +37,7 @@ function Tile({ label, value, goal, unit, color }: { label: string; value: numbe
       <div className="mt-0.5 text-[22px] font-bold leading-tight tabular-nums">{int(value)}<span className="ml-1 text-[12.5px] font-medium text-muted">/ {int(goal)} {unit}</span></div>
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface2"><div className="h-full rounded-full" style={{ width: `${pct}%`, background: `var(--${color})` }} /></div>
       <div className="mt-1 text-[11.5px] text-muted">{left >= 0 ? `Faltan ${int(left)} ${unit}` : `${int(-left)} ${unit} por encima`}</div>
+      {note && <div className="text-[11.5px] text-muted">{note}</div>}
     </div>
   );
 }
@@ -281,7 +284,7 @@ function DayCharts({ day, c, isToday, timezone }: { day: DayDTO; c: Colors; isTo
   // Hoy el área llega a la hora actual (en la zona del usuario); otro día, hasta el final del eje.
   const rows = buildRows(day, isToday ? Math.min(MAX_END, Math.max(now, last.minutes)) : xEnd, isFresh ? grow : 1);
   const x = <XAxis dataKey="minutes" type="number" domain={[DAY_START_MINUTES, xEnd]} allowDataOverflow ticks={HOURS.filter((h) => h <= xEnd)} tickFormatter={hourLabel} {...axis(c)} />;
-  const kcalTop = Math.ceil(Math.max(stackTop(last, 'kcal'), day.goal.kcal, 1) / 500) * 500;
+  const kcalTop = Math.ceil(Math.max(stackTop(last, 'kcal'), day.goalAdjusted.kcal, 1) / 500) * 500;
   const gTop = niceTop(Math.max(stackTop(last, 'g') * 1.08, 40));
   return (
     <div className="grid gap-3 md:grid-cols-2">
@@ -289,7 +292,7 @@ function DayCharts({ day, c, isToday, timezone }: { day: DayDTO; c: Colors; isTo
         <div className="card-title">Calorías acumuladas (kcal)</div>
         <div className="card-sub">Cada banda son las kcal de su macro, una encima de otra. La línea discontinua es tu objetivo.</div>
         <Legend c={c} />
-        <StackChart rows={rows} mode="kcal" top={kcalTop} c={c} fresh={isFresh} pulse={isFresh && pulse} x={x} goal={day.goal.kcal} />
+        <StackChart rows={rows} mode="kcal" top={kcalTop} c={c} fresh={isFresh} pulse={isFresh && pulse} x={x} goal={day.goalAdjusted.kcal} />
       </div>
       <div className="card">
         <div className="card-title">Macros acumulados (g)</div>
@@ -390,15 +393,15 @@ export function DashboardView() {
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto flex max-w-[1180px] flex-col gap-3 p-4">
-        <div className="flex items-end justify-between gap-3">
-          <div>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between sm:gap-3">
+          <div className="min-w-0">
             <div className="text-[12.5px] text-muted">{date === today ? 'Hoy' : 'Día seleccionado'}</div>
-            <div className="text-lg font-bold first-letter:uppercase">{longDate(date)}</div>
+            <div className="text-lg font-bold leading-tight first-letter:uppercase">{longDate(date)}</div>
           </div>
           <div className="flex gap-1">
             {strip.map((d) => (
               <button key={d} onClick={() => setPicked(d)} aria-pressed={d === date}
-                className={`flex w-9 flex-col items-center rounded-xl py-1 text-[11px] font-semibold ${d === date ? 'bg-accent text-accent-ink' : 'bg-surface2 text-ink2'}`}>
+                className={`flex flex-1 flex-col items-center rounded-xl py-1 text-[11px] font-semibold sm:w-9 sm:flex-none ${d === date ? 'bg-accent text-accent-ink' : 'bg-surface2 text-ink2'}`}>
                 {weekdayLetter(d)}<span className="text-[14px]">{dayNumber(d)}</span>
               </button>
             ))}
@@ -406,12 +409,15 @@ export function DashboardView() {
         </div>
 
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Tile label="Calorías" value={day.totals.kcal} goal={day.goal.kcal} unit="kcal" color="kcal" />
+          {/* El objetivo de kcal del día es `goalAdjusted`: el base más la parte del ejercicio que la API decide sumar. */}
+          <Tile label="Calorías" value={day.totals.kcal} goal={day.goalAdjusted.kcal} unit="kcal" color="kcal"
+            note={day.goalAdjusted.kcal > day.goal.kcal ? `+${int(day.goalAdjusted.kcal - day.goal.kcal)} kcal por ejercicio` : undefined} />
           <Tile label="Proteína" value={day.totals.proteinG} goal={day.goal.proteinG} unit="g" color="prot" />
           <Tile label="Hidratos" value={day.totals.carbsG} goal={day.goal.carbsG} unit="g" color="carb" />
           <Tile label="Grasa" value={day.totals.fatG} goal={day.goal.fatG} unit="g" color="fat" />
         </div>
         <ExtrasRow day={day} />
+        <EnergyCard energy={day.energy} />
 
         <DayCharts day={day} c={c} isToday={date === today} timezone={meta?.timezone} />
 
@@ -426,6 +432,7 @@ export function DashboardView() {
           {week && <WeekCard week={week} goal={day.goal} selected={date} c={c} />}
           <WeightCard c={c} today={today} />
         </div>
+        <QualityCard today={today} />
 
       </div>
     </div>

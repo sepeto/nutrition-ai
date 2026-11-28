@@ -7,6 +7,7 @@ import { prisma, type Tx } from '@nutrition/database';
 import type { Extras, FoodDTO, Macros } from '@nutrition/shared';
 import { extraColumns, normalizeFoodName, toFoodDTO } from './catalog';
 import { emitChange } from './events';
+import { qualityColumns } from './foodTags';
 import { NotFoundError } from './meals';
 
 /** El usuario no tiene permiso para esta operación (el catálogo común es del administrador). */
@@ -61,7 +62,7 @@ export async function saveFood(input: SaveFoodInput, opts: { allowUpdate?: boole
       if (!input.name?.trim() || !input.per100) throw new RangeError('Para dar de alta un alimento hacen falta nombre y valores por 100 g');
       const p = input.per100;
       const food = await tx.foodCatalog.create({
-        data: { name: input.name.trim(), normalizedName: normalizeFoodName(input.name), brand: input.brand ?? null, source: 'USER', kcal100: p.kcal, protein100: p.proteinG, carbs100: p.carbsG, fat100: p.fatG, ...extraColumns(cleanExtras(p, p)) },
+        data: { name: input.name.trim(), normalizedName: normalizeFoodName(input.name), brand: input.brand ?? null, source: 'USER', kcal100: p.kcal, protein100: p.proteinG, carbs100: p.carbsG, fat100: p.fatG, ...extraColumns(cleanExtras(p, p)), ...qualityColumns(input.name, p) },
       });
       return { food, created: true, mealsRecalculated: 0 };
     }

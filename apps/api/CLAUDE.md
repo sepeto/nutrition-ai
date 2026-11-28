@@ -6,7 +6,8 @@ Capa fina: valida la entrada, llama a `services/` o al `harness/` y devuelve DTO
 - `src/app.ts` — construye la app (errores, logs, fotos). Los tests la usan con `inject`, sin abrir puerto.
 - `src/routes/dashboard.ts` — día, rango, peso, objetivos y correcciones manuales (sin LLM). También «lo de siempre»:
   `GET /api/meals/usual`, `GET /api/meals/usual-portions` y `POST /api/meals/:id/repeat` (registra la copia y guarda en el chat
-  el mensaje del usuario y el del asistente con su tarjeta; ningún modelo interviene).
+  el mensaje del usuario y el del asistente con su tarjeta; ningún modelo interviene). Y `GET /api/quality/week?end=`:
+  calidad de la dieta de los 7 días que terminan en `end` (`WeeklyQualityDTO`, de `services/quality.ts`).
 - `src/routes/exercise.ts` — sección «Ejercicio» (sin LLM), todo bajo `/api/exercise`: `day`, `week`, `catalog`, `routine`
   (GET/PUT), `routine/confirm` (POST idempotente por día; deja en el chat el par de mensajes con la tarjeta `workout`),
   `workouts/:id` (GET/DELETE) y `entries/:id` (PATCH).

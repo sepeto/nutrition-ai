@@ -2,6 +2,7 @@
 // alimentos y catálogo base de ejercicios (`exercises.ts`).
 // La contraseña se pone después con `npm run user -- password <id>` (el hash vive en services/auth.ts).
 // Valores por 100 g redondeados a partir de tablas públicas de composición (BEDCA / USDA FoodData Central).
+// Cada alimento lleva además su calidad (`QUALITY`): grado NOVA, etiquetas, plantas y seis micronutrientes.
 import { prisma } from '../src/index';
 import { EXERCISES } from './exercises';
 
@@ -69,6 +70,72 @@ const EXTRAS: Record<string, [number, number, number, number]> = {
   'Proteína whey en polvo': [0, 6, 3.5, 0.5],
 };
 
+// Calidad de la dieta, a mano para el catálogo base. Por alimento:
+// [NOVA, etiquetas, plantas, hierro mg, calcio mg, B12 µg, vitamina D µg, potasio mg, magnesio mg] por 100 g.
+// · NOVA (grado de procesado, 1-4): 1 sin procesar, 2 ingrediente culinario, 3 procesado, 4 ultraprocesado. Los platos
+//   caseros (alimentos + aceite y sal) van como 3; embutidos con aditivos, bollería, refrescos y polvos, como 4.
+// · Etiquetas: lista cerrada de `shared` (FOOD_TAGS). FRUIT_VEG = cuenta para «5 al día» (la patata, el zumo y las
+//   aceitunas no); OILY_FISH = pescado azul por especie (el atún en lata incluido).
+// · Plantas: las que cuentan para la variedad semanal (verduras, frutas, legumbres, cereales INTEGRALES, frutos secos,
+//   semillas). Los cereales refinados, el aceite, el café y el zumo no cuentan.
+// · Micronutrientes: valores de tablas de composición (USDA FoodData Central / BEDCA), redondeados y ORIENTATIVOS: varían
+//   con la variedad, la marca y el cocinado. `null` = no hay un valor de tabla fiable (platos compuestos, productos que
+//   según la marca van enriquecidos o no): mejor «no se sabe» que un número inventado. No sirven para una dieta clínica.
+type Tag = 'FRUIT_VEG' | 'LEGUME' | 'WHOLE_GRAIN' | 'NUTS_SEEDS' | 'OILY_FISH' | 'FERMENTED' | 'ALCOHOL';
+type N = number | null;
+const FV: Tag[] = ['FRUIT_VEG'];
+const QUALITY: Record<string, [number, Tag[], string[], N, N, N, N, N, N]> = {
+  'Arroz blanco cocido': [1, [], [], 0.2, 10, 0, 0, 35, 12], 'Arroz integral cocido': [1, ['WHOLE_GRAIN'], ['arroz integral'], 0.5, 10, 0, 0, 79, 43],
+  'Pasta cocida': [1, [], [], 0.5, 7, 0, 0, 44, 18], 'Pan blanco': [3, [], [], 1.6, 56, 0, 0, 115, 25],
+  'Pan integral': [3, ['WHOLE_GRAIN'], ['trigo integral'], 2.5, 54, 0, 0, 250, 76], 'Copos de avena': [1, ['WHOLE_GRAIN'], ['avena'], 4.3, 52, 0, 0, 362, 138],
+  'Patata cocida': [1, [], ['patata'], 0.3, 5, 0, 0, 379, 22], 'Patatas fritas': [3, [], ['patata'], 0.8, 18, 0, 0, 579, 35],
+  'Boniato asado': [1, FV, ['boniato'], 0.7, 38, 0, 0, 475, 27], 'Quinoa cocida': [1, ['WHOLE_GRAIN'], ['quinoa'], 1.5, 17, 0, 0, 172, 64],
+  'Cuscús cocido': [1, [], [], 0.4, 8, 0, 0, 58, 8], 'Lentejas cocidas': [1, ['LEGUME'], ['lenteja'], 3.3, 19, 0, 0, 369, 36],
+  'Garbanzos cocidos': [1, ['LEGUME'], ['garbanzo'], 2.9, 49, 0, 0, 291, 48], 'Alubias cocidas': [1, ['LEGUME'], ['alubia'], 2.2, 35, 0, 0, 405, 42],
+  'Pechuga de pollo a la plancha': [1, [], [], 1, 15, 0.3, 0.1, 256, 29], 'Muslo de pollo asado': [1, [], [], 1.3, 12, 0.3, 0.1, 240, 24],
+  'Pechuga de pavo': [1, [], [], 0.7, 9, null, 0.1, 249, 32], 'Ternera magra a la plancha': [1, [], [], 2.6, 12, 2.5, 0.1, 330, 23],
+  'Carne picada de ternera': [1, [], [], 2.5, 20, 2.6, 0.1, 310, 20], 'Lomo de cerdo': [1, [], [], 0.9, 20, 0.7, 0.5, 380, 26],
+  'Jamón serrano': [3, [], [], 2.3, 12, null, null, null, null], 'Jamón cocido': [4, [], [], 0.8, 8, 0.4, null, 287, 17],
+  'Chorizo': [4, [], [], 1.6, 8, 2, null, 398, 18], 'Salmón al horno': [1, ['OILY_FISH'], [], 0.3, 15, 2.8, 13, 384, 30],
+  'Atún al natural': [3, ['OILY_FISH'], [], 1.5, 17, 2.5, 1.2, 237, 27], 'Atún en aceite escurrido': [3, ['OILY_FISH'], [], 1.4, 13, 2.2, 6.7, 207, 31],
+  'Merluza': [1, [], [], 1, 33, 1.1, null, 270, 25], 'Bacalao': [1, [], [], 0.4, 16, 0.9, 0.9, 413, 32],
+  'Gambas cocidas': [1, [], [], 0.5, 70, 1.7, null, 259, 39], 'Huevo cocido': [1, [], [], 1.2, 50, 1.1, 2.2, 126, 10],
+  'Huevo frito': [1, [], [], 1.9, 62, 1, 2.2, 152, 13], 'Tortilla de patata': [3, [], ['patata'], null, null, null, null, null, null],
+  'Tortilla francesa': [1, [], [], 1.5, 48, 0.8, 1.7, 117, 11], 'Leche entera': [1, [], [], 0, 120, 0.4, 0.1, 150, 11],
+  'Leche semidesnatada': [1, [], [], 0, 120, 0.4, 0, 155, 11], 'Bebida de avena': [4, [], [], null, null, null, null, null, null],
+  'Bebida de soja': [3, [], [], 0.6, null, null, null, 118, 25], 'Yogur natural': [1, ['FERMENTED'], [], 0.1, 121, 0.4, 0.1, 155, 12],
+  'Yogur griego natural': [1, ['FERMENTED'], [], 0, 100, 0.7, 0, 141, 11], 'Queso fresco batido': [1, [], [], 0.1, 100, null, 0, 130, 10],
+  'Queso curado': [3, ['FERMENTED'], [], 0.6, 850, 1.5, 0.3, 100, 30], 'Queso mozzarella': [3, [], [], 0.4, 505, 2.3, 0.4, 76, 20],
+  'Requesón': [3, [], [], 0.1, 83, 0.4, 0.1, 104, 8], 'Mantequilla': [2, [], [], 0, 24, 0.2, 1.5, 24, 2],
+  'Aceite de oliva': [2, [], [], 0.6, 1, 0, 0, 1, 0], 'Aguacate': [1, FV, ['aguacate'], 0.6, 12, 0, 0, 485, 29],
+  'Aceitunas': [3, [], ['aceituna'], 0.5, 52, 0, 0, 42, 11], 'Nueces': [1, ['NUTS_SEEDS'], ['nuez'], 2.9, 98, 0, 0, 441, 158],
+  'Almendras': [1, ['NUTS_SEEDS'], ['almendra'], 3.7, 269, 0, 0, 733, 270], 'Cacahuetes': [1, ['NUTS_SEEDS'], ['cacahuete'], 4.6, 92, 0, 0, 705, 168],
+  'Crema de cacahuete': [3, ['NUTS_SEEDS'], ['cacahuete'], 1.7, 49, 0, 0, 558, 168], 'Hummus': [3, ['LEGUME'], ['garbanzo', 'sesamo'], 2.4, 38, 0, 0, 228, 71],
+  'Tomate': [1, FV, ['tomate'], 0.3, 10, 0, 0, 237, 11], 'Lechuga': [1, FV, ['lechuga'], 1, 33, 0, 0, 247, 14],
+  'Pepino': [1, FV, ['pepino'], 0.3, 16, 0, 0, 147, 13], 'Zanahoria': [1, FV, ['zanahoria'], 0.3, 33, 0, 0, 320, 12],
+  'Cebolla': [1, FV, ['cebolla'], 0.2, 23, 0, 0, 146, 10], 'Pimiento rojo': [1, FV, ['pimiento'], 0.4, 7, 0, 0, 211, 12],
+  'Brócoli': [1, FV, ['brocoli'], 0.7, 47, 0, 0, 316, 21], 'Espinacas': [1, FV, ['espinaca'], 2.7, 99, 0, 0, 558, 79],
+  'Calabacín': [1, FV, ['calabacin'], 0.4, 16, 0, 0, 261, 18], 'Champiñones': [1, FV, ['champinon'], 0.5, 3, 0, 0.2, 318, 9],
+  'Judías verdes': [1, FV, ['judia verde'], 1, 37, 0, 0, 211, 25], 'Maíz dulce': [1, FV, ['maiz dulce'], 0.5, 2, 0, 0, 270, 37],
+  'Plátano': [1, FV, ['platano'], 0.3, 5, 0, 0, 358, 27], 'Manzana': [1, FV, ['manzana'], 0.1, 6, 0, 0, 107, 5],
+  'Naranja': [1, FV, ['naranja'], 0.1, 40, 0, 0, 181, 10], 'Fresas': [1, FV, ['fresa'], 0.4, 16, 0, 0, 153, 13],
+  'Uvas': [1, FV, ['uva'], 0.4, 10, 0, 0, 191, 7], 'Sandía': [1, FV, ['sandia'], 0.2, 7, 0, 0, 112, 10],
+  'Melón': [1, FV, ['melon'], 0.2, 9, 0, 0, 267, 12], 'Kiwi': [1, FV, ['kiwi'], 0.3, 34, 0, 0, 312, 17],
+  'Arándanos': [1, FV, ['arandano'], 0.3, 6, 0, 0, 77, 6], 'Pera': [1, FV, ['pera'], 0.2, 9, 0, 0, 116, 7],
+  'Mandarina': [1, FV, ['mandarina'], 0.2, 37, 0, 0, 166, 12], 'Chocolate negro 70%': [4, [], [], 11.9, 73, 0.3, 0, 715, 228],
+  'Galletas María': [4, [], [], null, null, null, null, null, null], 'Miel': [2, [], [], 0.4, 6, 0, 0, 52, 2],
+  'Azúcar': [2, [], [], 0.1, 1, 0, 0, 2, 0], 'Mermelada': [3, [], [], 0.5, 20, 0, 0, 77, 4],
+  'Cereales de desayuno': [4, [], [], null, null, null, null, null, null], 'Pizza margarita': [3, [], [], null, 188, 0.4, null, 172, 24],
+  'Hamburguesa con pan': [3, [], [], null, null, null, null, null, null], 'Croqueta': [3, [], [], null, null, null, null, null, null],
+  'Gazpacho': [3, FV, ['tomate', 'pimiento', 'pepino', 'ajo'], null, null, null, null, null, null], 'Paella mixta': [3, [], [], null, null, null, null, null, null],
+  'Ensaladilla rusa': [3, [], ['patata', 'zanahoria'], null, null, null, null, null, null], 'Café solo': [1, [], [], 0, 2, 0, 0, 49, 3],
+  'Zumo de naranja': [1, [], [], 0.2, 11, 0, 0, 200, 11], 'Cerveza': [3, ['ALCOHOL'], [], 0, 4, 0, 0, 27, 6],
+  'Vino tinto': [3, ['ALCOHOL'], [], 0.5, 8, 0, 0, 127, 12], 'Refresco de cola': [4, [], [], 0.1, 2, 0, 0, 2, 0],
+  'Proteína whey en polvo': [4, [], [], null, null, null, null, null, null],
+};
+// Graduación (% vol) de las bebidas con alcohol del catálogo base: de aquí salen las unidades de alcohol de la semana.
+const ALCOHOL_VOL: Record<string, number> = { 'Cerveza': 5, 'Vino tinto': 13 };
+
 export const normalize = (s: string) =>
   s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9% ]/g, ' ').replace(/\s+/g, ' ').trim();
 
@@ -83,7 +150,12 @@ async function main() {
   for (const [name, kcal100, protein100, carbs100, fat100] of FOODS) {
     const normalizedName = normalize(name);
     const [fiber100, sugars100, satFat100, salt100] = EXTRAS[name] ?? [null, null, null, null];
-    const values = { kcal100, protein100, carbs100, fat100, fiber100, sugars100, satFat100, salt100 };
+    const q = QUALITY[name];
+    if (!q) throw new Error(`Falta la calidad (NOVA, etiquetas, micronutrientes) de "${name}" en QUALITY`);
+    const [novaGroup, tags, plants, iron100, calcium100, vitB12100, vitD100, potassium100, magnesium100] = q;
+    const fillable = { fiber100, sugars100, satFat100, salt100, novaGroup, alcoholVol: ALCOHOL_VOL[name] ?? null, iron100, calcium100, vitB12100, vitD100, potassium100, magnesium100 };
+    const labels = { tags, plants, tagsReviewed: true };
+    const values = { kcal100, protein100, carbs100, fat100, ...fillable, ...labels };
     const existing = await prisma.foodCatalog.findUnique({ where: { normalizedName } });
     if (!existing) {
       await prisma.foodCatalog.create({ data: { name, normalizedName, ...values, source: 'CATALOG' } });
@@ -91,12 +163,14 @@ async function main() {
       await prisma.foodCatalog.update({ where: { id: existing.id }, data: values });
     } else {
       // Alguien lo corrigió o lo investigó: sus macros mandan (y con ellos se calcularon comidas ya registradas).
-      // Solo se rellenan los extras que sigan sin dato.
+      // Solo se rellenan los extras, el NOVA, la graduación y los micronutrientes que sigan sin dato, y las etiquetas
+      // si nadie las ha revisado todavía (por eso la semilla va ANTES que `npm run catalogo:etiquetas`).
       kept++;
       const fill = Object.fromEntries(
-        (['fiber100', 'sugars100', 'satFat100', 'salt100'] as const).filter((k) => existing[k] === null && values[k] !== null).map((k) => [k, values[k]]),
+        (Object.keys(fillable) as (keyof typeof fillable)[]).filter((k) => existing[k] === null && fillable[k] !== null).map((k) => [k, fillable[k]]),
       );
-      if (Object.keys(fill).length) await prisma.foodCatalog.update({ where: { id: existing.id }, data: fill });
+      const data = { ...fill, ...(existing.tagsReviewed ? {} : labels) };
+      if (Object.keys(data).length) await prisma.foodCatalog.update({ where: { id: existing.id }, data });
     }
   }
   if (kept) console.log(`${kept} alimentos del catálogo base ya estaban corregidos o investigados: se respetan sus valores.`);

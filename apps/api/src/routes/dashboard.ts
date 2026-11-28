@@ -2,7 +2,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { maybeRunLearningPass } from '@nutrition/harness';
-import { chat, meals, profile, summaries, time, users, usual } from '@nutrition/services';
+import { chat, meals, profile, quality, summaries, time, users, usual } from '@nutrition/services';
 import { DateSchema, GoalInputSchema, ProfileInputSchema, RepeatMealInputSchema } from '@nutrition/shared';
 
 export async function dashboardRoutes(app: FastifyInstance) {
@@ -24,6 +24,13 @@ export async function dashboardRoutes(app: FastifyInstance) {
     const u = req.user;
     const q = z.object({ end: DateSchema.optional(), days: z.coerce.number().int().min(1).max(366).default(7) }).parse(req.query);
     return summaries.getRange(u.id, q.end ?? time.today(u.timezone), q.days);
+  });
+
+  // Calidad de la dieta de los 7 días que terminan en `end` (por defecto hoy): contadores por etiquetas y micronutrientes.
+  app.get('/api/quality/week', async (req) => {
+    const u = req.user;
+    const { end } = z.object({ end: DateSchema.optional() }).parse(req.query);
+    return quality.getWeekQuality(u.id, end ?? time.today(u.timezone));
   });
 
   app.get('/api/goal', async (req) => users.getGoal(req.user.id));

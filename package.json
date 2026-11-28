@@ -34,7 +34,8 @@
     "catalogo:investigar": "tsx --env-file-if-exists=.env harness/scripts/investigar-catalogo.ts",
     "reglas:reconstruir": "tsx --env-file-if-exists=.env harness/scripts/reglas.ts",
     "backup:traer": "bash infrastructure/prod/traer-copias.sh",
-    "catalogo:off": "tsx --env-file-if-exists=.env services/scripts/off-relleno.ts"
+    "catalogo:off": "tsx --env-file-if-exists=.env services/scripts/off-relleno.ts",
+    "catalogo:etiquetas": "tsx --env-file-if-exists=.env services/scripts/etiquetas.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

@@ -13,7 +13,9 @@ dashboard pasan por la misma función.
 | `exercise.ts` | Cálculo puro de ejercicio: kcal netas por fórmula fija ((MET − 1) × kg × horas; en series, tiempo activo + descansos a MET 2), músculos, reparto semanal (1 por serie al principal, 0,5 al de apoyo) y objetivo del día (+50 % del ejercicio, `EXERCISE_GOAL_SHARE`) |
 | `workouts.ts` | Catálogo de ejercicios (búsqueda, alta estimada con MET acotado 1,5-16) y sesiones: `logWorkout` (idempotente, kcal al guardar con el último peso o 70 kg supuestos), corregir entrada, borrar (marca), resumen del día y de la semana |
 | `routines.ts` | Rutina semanal (una por usuario, se guarda entera), lo que toca hoy con lo ya hecho y `confirmRoutineToday` (sesión `ROUTINE`, idempotente por día, sin LLM) |
-| `catalog.ts` | Búsqueda de alimentos: catálogo propio → Open Food Facts → estimación. De OFF guarda también extras, ingredientes, alérgenos y NOVA (`offLabel`); `npm run catalogo:off` rellena los ya importados |
+| `catalog.ts` | Búsqueda de alimentos: catálogo propio → Open Food Facts → estimación. De OFF guarda también extras, ingredientes, alérgenos, NOVA y micronutrientes (`offLabel`; `offMicros` convierte de gramos a mg/µg); `npm run catalogo:off` rellena los ya importados |
+| `foodTags.ts` | Etiquetado puro por palabras clave del nombre: etiquetas de calidad (`FOOD_TAGS`), plantas que lleva y si se reconoce (`tagsReviewed`). Conservador: un derivado no es la planta y en un plato manda el ingrediente principal. `qualityColumns` se aplica al crear cualquier alimento |
+| `quality.ts` | Calidad de la semana (`weeklyQuality` puro + `getWeekQuality`): plantas distintas, fermentados, fruta y verdura, legumbres, pescado azul, % de kcal NOVA 4, unidades de alcohol y media diaria de 6 micronutrientes frente a la referencia UE, cada uno con su cobertura. `tagCatalog` es lo que lanza `npm run catalogo:etiquetas` |
 | `foods.ts` | Mantenimiento del catálogo por el usuario: alta, corrección (recalcula el histórico) y fusión de duplicados |
 | `steps.ts` | Mapa del turno: guarda pasos (`TraceStep`), los arma con notas de jueces y un paso «resto» que cuadra con el coste real; reconstruye turnos antiguos desde `AgentRun` |
 | `usage.ts` | Gasto en la API: tokens y dinero por día/hora, modelo, agente y turno (sale de `AgentRun`) |
@@ -43,5 +45,5 @@ dashboard pasan por la misma función.
 - Todas las funciones reciben `userId`; quién es lo decide la sesión en la API. `users.getDefaultUser()` existe
   solo para scripts de consola (smoke, eval), nunca para HTTP.
 
-Tests: `tests/nutrition.test.ts` y `tests/exercise.test.ts` (puros) y `tests/meals.integration.test.ts`,
+Tests: `tests/nutrition.test.ts`, `tests/exercise.test.ts` y `tests/quality.test.ts` (puros), `tests/quality.integration.test.ts` y `tests/meals.integration.test.ts`,
 `tests/usual.integration.test.ts`, `tests/workouts.integration.test.ts` (PostgreSQL real).

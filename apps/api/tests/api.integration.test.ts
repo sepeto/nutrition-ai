@@ -2,8 +2,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { InjectOptions } from 'fastify';
 import { prisma } from '@nutrition/database';
-import { auth, mockSpeechToText } from '@nutrition/services';
-import type { ChatMessageDTO, ChatStreamEvent, DayDTO, ExerciseDTO, ExerciseDayDTO, MealDTO, RoutineDTO, UsualMealDTO, WeeklyExerciseDTO, WorkoutDTO } from '@nutrition/shared';
+import { auth, catalog, meals, mockSpeechToText, time } from '@nutrition/services';
+import type { ChatMessageDTO, ChatStreamEvent, DayDTO, ExerciseDTO, ExerciseDayDTO, MealDTO, RoutineDTO, UsualMealDTO, WeeklyExerciseDTO, WeeklyQualityDTO, WorkoutDTO } from '@nutrition/shared';
 import { buildApp } from '../src/app';
 import { resetLoginThrottle } from '../src/lib/auth';
 
@@ -353,5 +353,33 @@ describe('ejercicio', () => {
     expect((await call({ method: 'DELETE', url: `/api/exercise/workouts/${workout.id}` })).json()).toEqual({ deleted: true });
     expect(((await call('/api/day')).json() as DayDTO).exercise.kcal).toBe(0);
     expect((await call(`/api/exercise/workouts/${workout.id}`)).statusCode).toBe(404);
+  });
+});
+
+describe('calidad de la semana', () => {
+  it('devuelve los contadores del usuario de la sesión y no cruza usuarios', async () => {
+    const admin = await prisma.user.findUniqueOrThrow({ where: { email: ADMIN.email } });
+    const [lentils] = await catalog.searchLocal('lentejas cocidas');
+    const meal = await meals.logMeal(admin.id, { name: 'Lentejas [test-api]', items: [{ foodId: lentils!.id, grams: 300 }] });
+    created.push(meal.id);
+
+    const res = await call('/api/quality/week');
+    expect(res.statusCode).toBe(200);
+    const q = res.json() as WeeklyQualityDTO;
+    expect(q.plants.names).toContain('lenteja');
+    expect(q.plants.target).toBe(30);
+    expect(q.legumes.times).toBeGreaterThanOrEqual(1);
+    expect(q.micros.map((m) => m.key)).toEqual(['ironMg', 'calciumMg', 'vitB12Ug', 'vitDUg', 'potassiumMg', 'magnesiumMg']);
+    expect(q.micros[0]).toMatchObject({ reference: 14, coverage: expect.any(Number), atLeast: expect.any(Boolean) });
+
+    // Una semana anterior no la incluye; el otro usuario no ve nada de esto; sin sesión, 401; fecha mal escrita, 400.
+    const before = (await call(`/api/quality/week?end=${time.addDays(q.from, -1)}`)).json() as WeeklyQualityDTO;
+    expect(before.plants.names).not.toContain('lenteja');
+    const other = cookieOf(await login(USER.email, 'nueva-clave-456'));
+    const theirs = (await call('/api/quality/week', other)).json() as WeeklyQualityDTO;
+    expect(theirs.legumes.times).toBe(0);
+    expect(theirs.plants.names).not.toContain('lenteja');
+    expect((await app.inject({ url: '/api/quality/week' })).statusCode).toBe(401);
+    expect((await call('/api/quality/week?end=ayer')).statusCode).toBe(400);
   });
 });
