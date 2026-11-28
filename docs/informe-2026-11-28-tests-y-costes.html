@@ -1,0 +1,205 @@
+<!doctype html>
+<!-- Informe del 28-11-2026: qué se subió a git, qué tests hay y cuáles se añadieron, y auditoría de costes y bucles
+     de los agentes con los datos de producción (copia de las 02:46 del mismo día). Documento estático, sin scripts. -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nutrition AI · Tests y costes · 28-11-2026</title>
+<style>
+  :root { --bg:#f7f7f4; --card:#fff; --ink:#1b1b1f; --ink2:#55555f; --line:#e3e3dc; --accent:#5b4fd6; --ok:#1c8a55; --warn:#b96a00; --bad:#c23b3b; --bar:#5b4fd6; --bar2:#c9c5ee; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#141417; --card:#1d1d22; --ink:#ececf0; --ink2:#a5a5b2; --line:#30303a; --accent:#9d94ff; --ok:#4cc38a; --warn:#e3a34a; --bad:#ef7676; --bar:#9d94ff; --bar2:#3a3760; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 26px; margin: 0 0 4px; } h2 { font-size: 19px; margin: 34px 0 10px; } h3 { font-size: 15px; margin: 18px 0 6px; }
+  p { margin: 6px 0; } .sub { color: var(--ink2); }
+  .card { background: var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin:12px 0; }
+  .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap:12px; }
+  .kpi b { display:block; font-size: 24px; line-height:1.2; } .kpi span { color:var(--ink2); font-size:13px; }
+  .tablewrap { overflow-x:auto; }
+  table { border-collapse: collapse; width:100%; font-size:14px; }
+  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); vertical-align: top; }
+  th { color:var(--ink2); font-weight:600; font-size:12.5px; } td.n, th.n { text-align:right; font-variant-numeric: tabular-nums; white-space:nowrap; }
+  .ok { color:var(--ok); font-weight:600; } .warn { color:var(--warn); font-weight:600; } .bad { color:var(--bad); font-weight:600; }
+  code { background: color-mix(in srgb, var(--ink) 8%, transparent); padding:1px 5px; border-radius:5px; font-size:13px; }
+  .bar { display:flex; height:22px; border-radius:6px; overflow:hidden; background:var(--bar2); min-width:160px; }
+  .bar i { display:block; background:var(--bar); } .bar i.b2 { background:var(--warn); } .bar i.b3 { background:var(--bad); }
+  .legend { font-size:12.5px; color:var(--ink2); margin-top:6px; } .legend span { display:inline-block; width:10px; height:10px; border-radius:2px; margin:0 4px 0 10px; }
+  ol, ul { margin:6px 0; padding-left:22px; } li { margin:4px 0; }
+  .tag { display:inline-block; font-size:12px; font-weight:600; padding:1px 8px; border-radius:99px; border:1px solid var(--line); color:var(--ink2); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Tests, salud del proyecto y auditoría de costes</h1>
+  <p class="sub">Nutrition AI · 28 de noviembre de 2026 · datos de producción del 22 al 27 de noviembre (copia de las 02:46)</p>
+
+  <div class="card">
+    <h3 style="margin-top:0">En tres líneas</h3>
+    <ul>
+      <li><b>Subido a git, sin desplegar:</b> dos commits míos en <code>master</code>. No hay remoto ni otros worktrees; el fichero que estaba tocando la otra sesión se dejó fuera.</li>
+      <li><b>Construye sano:</b> 399 tests en verde (42 ficheros), tipos correctos y la web compila para producción. 35 tests nuevos cubren agentes, service worker y avisos.</li>
+      <li><b>Costes:</b> no hay bucles y el trabajo de los agentes es barato (0,2 a 0,6 céntimos por mensaje). El gasto innecesario está en <b>evaluar</b>: el meta-juez se lleva el 69 % del dinero.</li>
+    </ul>
+  </div>
+
+  <h2>1. Qué se ha subido</h2>
+  <div class="card tablewrap">
+    <table>
+      <tr><th>Commit</th><th>Contenido</th><th class="n">Ficheros</th></tr>
+      <tr><td><code>23eb098</code></td><td>Avisos al móvil, uso sin conexión, suplementos, sueño, carga por periodo, proteína según entreno y coach de entrenamiento, con sus tests y documentación</td><td class="n">64</td></tr>
+      <tr><td><code>ae40299</code></td><td>Tests de contrato de agentes, del service worker y del emisor de avisos</td><td class="n">4</td></tr>
+    </table>
+    <p class="sub">Cómo se evitó pisar a nadie: <code>git worktree list</code> solo muestra este directorio; se revisó el diff fichero a fichero y se añadieron rutas explícitas (nunca <code>git add -A</code>). <code>ExercisePicker.tsx</code> era de la otra sesión y lo subió ella después (<code>1e0d693</code>).</p>
+    <p class="sub">Ahora mismo hay cambios sin commit que <b>no son míos</b> (<code>runAgent.ts</code>, <code>models.ts</code>, <code>runCost.test.ts</code>, <code>investigar-catalogo.ts</code>, <code>DECISIONES.md</code>): otra sesión está arreglando que una ejecución que muere a medias se apunte con 0 $.</p>
+    <p><span class="tag">Sin desplegar</span> La otra sesión me preguntó por el despliegue porque dice que se lo has pedido a ella; le pasé los requisitos (abajo, punto 6).</p>
+  </div>
+
+  <h2>2. Tests: qué hay y qué se añadió</h2>
+  <div class="grid">
+    <div class="card kpi"><b class="ok">399 / 399</b><span>tests en verde, 42 ficheros</span></div>
+    <div class="card kpi"><b class="ok">Sin errores</b><span>comprobación de tipos (raíz y web)</span></div>
+    <div class="card kpi"><b class="ok">Compila</b><span><code>next build</code> de la web</span></div>
+    <div class="card kpi"><b>0 $</b><span>los tests usan el agente simulado</span></div>
+  </div>
+  <div class="card tablewrap">
+    <table>
+      <tr><th>Capa</th><th class="n">Ficheros</th><th>Qué comprueban</th></tr>
+      <tr><td><b>Back · servicios</b></td><td class="n">21</td><td>Cálculo puro (macros, ejercicio, calidad, periodos, proteína, avisos) y PostgreSQL real (comidas, sesiones, carreras de peticiones gemelas, suplementos, sueño, presupuesto)</td></tr>
+      <tr><td><b>Back · API</b></td><td class="n">5</td><td>Rutas por HTTP con sesión: 401 sin cookie, 400 con mensaje, 409, chat con fotos, eventos y las rutas nuevas de salud y avisos</td></tr>
+      <tr><td><b>Agentes</b></td><td class="n">6</td><td>Herramientas llamadas sin modelo contra la base real, plan del turno y, nuevo, el contrato de los agentes</td></tr>
+      <tr><td><b>Front</b></td><td class="n">10</td><td>Lógica pura de navegación, chat, ejercicio, micrófono, animaciones, cuerpo 3D, PWA y, nuevo, el service worker</td></tr>
+    </table>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">Los tres ficheros nuevos de esta tanda (35 tests)</h3>
+    <ul>
+      <li><b><code>harness/tests/agentContracts.test.ts</code></b> (13). Cada herramienta, skill y rúbrica que nombra un agente existe; ninguna herramienta queda huérfana ni sin etiqueta; nadie tiene <code>Bash</code> ni <code>Write</code>; la red es solo de <code>food-research</code>; solo el orquestador escribe y delega; el tope de vueltas (16) y el de gasto por turno siguen puestos.</li>
+      <li><b><code>apps/web/tests/serviceWorker.test.ts</code></b> (11). Ejecuta el <code>sw.js</code> real en un entorno simulado: las escrituras y el chat van siempre a la red, las lecturas se guardan, sin conexión se sirve la copia o un 503 claro, un error no pisa la copia buena, las fotos se limitan a 80, y los avisos se pintan y abren la app en su sitio.</li>
+      <li><b><code>services/tests/push.test.ts</code></b> (9). Sin las tres claves no se envía nada, la clave privada nunca se expone, y los esquemas rechazan horas, dosis y suscripciones imposibles.</li>
+    </ul>
+    <h3>Lo que sigue sin test (para que no engañe el verde)</h3>
+    <ul>
+      <li><b>Componentes de React pintados</b>: no hay tests de interfaz renderizada ni de extremo a extremo; el front se prueba por su lógica pura y a mano en el navegador.</li>
+      <li><b>Agentes con modelo real</b>: los tests no llaman a Claude. Eso lo cubren el examen de fotos (<code>npm run eval</code>) y los turnos reales, que cuestan dinero.</li>
+      <li><b>Un aviso llegando a un móvil de verdad</b> y el formulario de la ficha en pantalla.</li>
+    </ul>
+  </div>
+
+  <h2>3. Examen con el modelo real</h2>
+  <div class="card tablewrap">
+    <table>
+      <tr><th>Turno (usuario de prueba)</th><th>Resultado</th><th class="n">Nota del juez</th></tr>
+      <tr><td>«¿Cómo va mi entrenamiento? ¿Estoy progresando?»</td><td>Correcto: delega en el coach, que carga el skill y la herramienta nueva</td><td class="n">Coach 6,5 · orquestador <span class="bad">2</span></td></tr>
+      <tr><td>«He tomado 5 g de creatina y he dormido 6 horas y media»</td><td>Registra las dos cosas</td><td class="n">8</td></tr>
+      <tr><td>«He desayunado 60 g de avena con un plátano»</td><td>Registra la comida como antes</td><td class="n">8</td></tr>
+    </table>
+    <p>El 2 no es un fallo del orquestador: el juez no ve las herramientas que usa el subagente y concluye que las cifras son inventadas. Es un defecto del juez y ensucia la nota media de todos los turnos delegados.</p>
+    <p class="sub">El examen de fotos no se repitió porque Food Vision no se ha tocado. Una llamada del meta-juez falló con «Credit balance is too low».</p>
+  </div>
+
+  <h2>4. Auditoría de costes</h2>
+  <p class="sub">Fuente: tablas <code>AgentRun</code> y <code>TraceStep</code> de la copia de producción. El coste de cada llamada es el que da el SDK. 138 turnos, 364 ejecuciones, 4,65 $ en seis días.</p>
+  <div class="grid">
+    <div class="card kpi"><b>0,0022 $</b><span>trabajo medio de un mensaje de texto (8 s)</span></div>
+    <div class="card kpi"><b>0,0061 $</b><span>trabajo medio de un mensaje con foto (35 s)</span></div>
+    <div class="card kpi"><b class="bad">77 %</b><span>del gasto es evaluación, no trabajo (23 al 27)</span></div>
+    <div class="card kpi"><b>≈ 9,5 $/mes</b><span>al ritmo actual; ≈ 3 $ sin meta-juez</span></div>
+  </div>
+
+  <div class="card tablewrap">
+    <h3 style="margin-top:0">Gasto por día: trabajo frente a evaluación</h3>
+    <table>
+      <tr><th>Día</th><th class="n">Turnos</th><th class="n">Trabajo</th><th class="n">Juez</th><th class="n">Meta-juez</th><th style="width:38%">Reparto</th></tr>
+      <tr><td>22 nov</td><td class="n">32</td><td class="n">2,601 $</td><td class="n">0,256 $</td><td class="n">0,203 $</td><td><div class="bar"><i style="width:85%"></i><i class="b2" style="width:8.4%"></i><i class="b3" style="width:6.6%"></i></div></td></tr>
+      <tr><td>23 nov</td><td class="n">23</td><td class="n">0,066 $</td><td class="n">0,012 $</td><td class="n">0,111 $</td><td><div class="bar"><i style="width:35%"></i><i class="b2" style="width:6%"></i><i class="b3" style="width:59%"></i></div></td></tr>
+      <tr><td>24 nov</td><td class="n">39</td><td class="n">0,131 $</td><td class="n">0,046 $</td><td class="n">0,319 $</td><td><div class="bar"><i style="width:26%"></i><i class="b2" style="width:9%"></i><i class="b3" style="width:65%"></i></div></td></tr>
+      <tr><td>25 nov</td><td class="n">24</td><td class="n">0,081 $</td><td class="n">0,034 $</td><td class="n">0,369 $</td><td><div class="bar"><i style="width:17%"></i><i class="b2" style="width:7%"></i><i class="b3" style="width:76%"></i></div></td></tr>
+      <tr><td>26 nov</td><td class="n">12</td><td class="n">0,053 $</td><td class="n">0,017 $</td><td class="n">0,204 $</td><td><div class="bar"><i style="width:19%"></i><i class="b2" style="width:6%"></i><i class="b3" style="width:75%"></i></div></td></tr>
+      <tr><td>27 nov</td><td class="n">8</td><td class="n">0,042 $</td><td class="n">0,013 $</td><td class="n">0,090 $</td><td><div class="bar"><i style="width:29%"></i><i class="b2" style="width:9%"></i><i class="b3" style="width:62%"></i></div></td></tr>
+    </table>
+    <div class="legend"><span style="background:var(--bar)"></span>trabajo de los agentes<span style="background:var(--warn)"></span>juez<span style="background:var(--bad)"></span>meta-juez</div>
+    <p>El día 22 es el de las pruebas con Sonnet y Opus (25 turnos del orquestador en Sonnet a 0,058 $ y 5 fotos en Opus a 0,145 $). Desde el 23 todo el trabajo va en Haiku y el coste cae 20 veces.</p>
+  </div>
+
+  <div class="card tablewrap">
+    <h3 style="margin-top:0">Por agente y modelo (seis días)</h3>
+    <table>
+      <tr><th>Agente</th><th>Modelo</th><th class="n">Ejecuciones</th><th class="n">Total</th><th class="n">Media</th><th class="n">Segundos</th></tr>
+      <tr><td>orquestador</td><td>Sonnet 5.5</td><td class="n">25</td><td class="n">1,438 $</td><td class="n">0,0575 $</td><td class="n">19,7</td></tr>
+      <tr><td><b>meta-juez</b></td><td>Sonnet 5.5</td><td class="n">53</td><td class="n"><b>1,091 $</b></td><td class="n">0,0206 $</td><td class="n">8,3</td></tr>
+      <tr><td>food-vision</td><td>Opus 5.5</td><td class="n">5</td><td class="n">0,724 $</td><td class="n">0,1447 $</td><td class="n">20,6</td></tr>
+      <tr><td>orquestador</td><td>Haiku 5.5</td><td class="n">103</td><td class="n">0,270 $</td><td class="n">0,0026 $</td><td class="n">12,9</td></tr>
+      <tr><td>juez</td><td>Opus 5.5</td><td class="n">5</td><td class="n">0,250 $</td><td class="n">0,0501 $</td><td class="n">11,8</td></tr>
+      <tr><td>juez</td><td>Haiku 5.5</td><td class="n">113</td><td class="n">0,127 $</td><td class="n">0,0011 $</td><td class="n">7,9</td></tr>
+      <tr><td>food-vision</td><td>Haiku 5.5</td><td class="n">40</td><td class="n">0,124 $</td><td class="n">0,0031 $</td><td class="n">14,7</td></tr>
+      <tr><td>coach</td><td>Haiku 5.5</td><td class="n">4</td><td class="n">0,011 $</td><td class="n">0,0028 $</td><td class="n">8,7</td></tr>
+      <tr><td>learning-memory</td><td>Haiku 5.5</td><td class="n">9</td><td class="n">0,011 $</td><td class="n">0,0012 $</td><td class="n">4,4</td></tr>
+    </table>
+    <p class="sub">Faltan en la tabla 0,60 $ de pruebas sueltas del día 22 (meta-juez en Opus y Fable, y dos turnos «recuperados»).</p>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0">Dónde se gasta de más</h3>
+    <ol>
+      <li><b>El meta-juez cuesta ocho veces más que lo que vigila.</b> Una revisión suya en Sonnet vale 0,0206 $; el turno de Haiku que revisa, 0,0026 $. Del 23 al 27 se llevó 1,09 $ de 1,59 $. En 44 de 106 turnos evaluar costó más que trabajar; en el peor, 32 veces más.</li>
+      <li><b>Los jueces pagan caché que casi no aprovechan.</b> El 65 % de lo que lee el juez y el 72 % del meta-juez es escritura de caché (más cara que la entrada normal), porque son llamadas de un solo disparo. En el orquestador es el 26 %, que es lo sano.</li>
+      <li><b>La misma foto se manda al modelo hasta tres veces</b>: Food Vision, el juez y el meta-juez. Las dos primeras son baratas (Haiku); la tercera va en Sonnet.</li>
+      <li><b>Los jueces fallan el formato en 9 de 177 respuestas</b> (5 %) y repiten la llamada: por eso hacen 1,4 llamadas por evaluación en vez de 1.</li>
+      <li><b>En tu portátil el orquestador está en Sonnet</b> (0,06 $ por mensaje, 25 veces Haiku) y el meta-juez en Opus. Solo afecta a las pruebas locales, pero es donde se agotó el saldo.</li>
+    </ol>
+  </div>
+
+  <h2>5. Bucles y eficacia</h2>
+  <div class="grid">
+    <div class="card kpi"><b class="ok">0</b><span>ejecuciones con error en 364</span></div>
+    <div class="card kpi"><b class="ok">6 de 801</b><span>llamadas a herramientas repetidas sin motivo</span></div>
+    <div class="card kpi"><b>4,5 · 11 · 14</b><span>llamadas al modelo por turno: mediana, percentil 90, máximo</span></div>
+    <div class="card kpi"><b class="warn">18 s · 57 s</b><span>duración del turno: mediana y percentil 90</span></div>
+  </div>
+  <div class="card">
+    <ul>
+      <li><b>No hay bucles.</b> Ningún turno llegó al tope de vueltas con error. Los dos más largos hicieron 14 llamadas al modelo: son fotos con varias comidas o correcciones encadenadas, y quedaron justo en el límite (14 para foto, 16 como máximo).</li>
+      <li><b>Las repeticiones reales son 3 búsquedas de alimento y 3 consultas del día</b> idénticas dentro del mismo turno. Las 60 lecturas de foto «repetidas» son las tres miradas legítimas del punto anterior.</li>
+      <li><b>Los frenos funcionan y sobran:</b> el tope por turno es 0,25 $ y el turno más caro en Haiku costó 0,0095 $; el tope diario es 1 $ por persona. Ahora hay además un test que impide quitarlos sin darse cuenta.</li>
+      <li><b>Lo nuevo de hoy no añade gasto de modelo:</b> los avisos los decide código cada 5 minutos, y la copia sin conexión es del navegador.</li>
+      <li><b>Lentitud, no coste:</b> un mensaje con foto tarda 35 s de media. Es el punto flojo de la experiencia.</li>
+    </ul>
+    <div class="tablewrap">
+    <table>
+      <tr><th>Agente</th><th class="n">Evaluaciones</th><th class="n">Nota media</th><th class="n">Meta-juez de acuerdo</th></tr>
+      <tr><td>orquestador</td><td class="n">65</td><td class="n">6,8</td><td class="n">25 de 33</td></tr>
+      <tr><td>food-vision</td><td class="n">48</td><td class="n">6,7</td><td class="n">14 de 18</td></tr>
+      <tr><td>learning-memory</td><td class="n">6</td><td class="n">8,2</td><td class="n">2 de 2</td></tr>
+      <tr><td>coach</td><td class="n">4</td><td class="n">5,9</td><td class="n">3 de 4</td></tr>
+    </table>
+    </div>
+    <p>El meta-juez coincide con el juez en 44 de 57 casos (77 %). Es decir: se paga el 69 % del gasto para confirmar tres de cada cuatro notas.</p>
+  </div>
+
+  <h2>6. Qué haría, por orden</h2>
+  <div class="card tablewrap">
+    <table>
+      <tr><th>#</th><th>Cambio</th><th>Efecto</th><th>Esfuerzo</th></tr>
+      <tr><td>1</td><td><b>Bajar el meta-juez del 50 % al 10 %</b> de las evaluaciones (Ajustes → Modelos), o apagarlo y usar el juez externo de Claude Code, que va por suscripción</td><td>−55 % a −69 % del gasto mensual</td><td>Un ajuste, sin código</td></tr>
+      <tr><td>2</td><td><b>Enseñar al juez las herramientas del subagente</b> cuando el orquestador delega</td><td>Notas fiables en los turnos del coach (hoy salen como un 2)</td><td>Pequeño, en <code>judge.ts</code></td></tr>
+      <tr><td>3</td><td><b>Recargar el saldo de la API</b> y poner el orquestador local en Haiku para las pruebas</td><td>Evita cortes a medias</td><td>Un ajuste</td></tr>
+      <tr><td>4</td><td>Que el meta-juez no relea la foto si el juez ya la describió</td><td>Pequeño, solo en turnos con foto</td><td>Pequeño</td></tr>
+      <tr><td>5</td><td>Mirar si los jueces pueden ir sin caché de escritura</td><td>Hasta −20 % del coste de cada juicio</td><td>Hay que comprobar si el SDK lo permite</td></tr>
+      <tr><td>6</td><td>Atacar los 35 s de los mensajes con foto</td><td>Experiencia, no dinero</td><td>Medio</td></tr>
+    </table>
+    <p class="sub">No he aplicado ninguno: el 1 y el 3 son decisiones tuyas de configuración y los demás cambian a los jueces, que piden pasar examen.</p>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0">Para desplegar lo de hoy</h3>
+    <ul>
+      <li>La migración <code>salud_y_avisos</code> solo añade tablas y se aplica sola al arrancar.</li>
+      <li>Las claves de avisos no son obligatorias: sin ellas la app funciona y la pantalla dice que los avisos no están disponibles. Para activarlos, <code>npm run push:claves</code> y pegar las tres líneas en el <code>.env</code> del servidor.</li>
+      <li>El despliegue sale del último commit, así que los cambios sin commit de la otra sesión no irían.</li>
+    </ul>
+  </div>
+</main>
+</body>
+</html>
