@@ -105,6 +105,24 @@ describe('objetivo del día y balance de energía', () => {
   });
 });
 
+describe('ejercicios sugeridos para un músculo', () => {
+  const e = (id: string, name: string, primaryMuscles: string[], equipment: string, animation: string | null = null) => ({ id, name, primaryMuscles, equipment, animation });
+  const catalog = [
+    e('banca', 'Press de banca', ['pecho'], 'GYM', 'benchpress'), e('fondos', 'Fondos', ['triceps', 'pecho'], 'NONE'), e('flex', 'Flexiones', ['pecho', 'triceps'], 'NONE', 'pushup'),
+    e('mancu', 'Press con mancuernas', ['pecho'], 'DUMBBELLS'), e('curl', 'Curl', ['biceps'], 'DUMBBELLS', 'curl'),
+  ];
+  const ids = (list: { id: string }[]) => list.map((x) => x.id);
+
+  it('solo los que lo tienen de principal; sin historial, primero peso corporal y con animación', () => {
+    expect(ids(exercise.rankForMuscle(catalog, 'pecho', new Set(), new Set()))).toEqual(['flex', 'fondos', 'banca', 'mancu']);
+    expect(exercise.rankForMuscle(catalog, 'gemelos', new Set(), new Set())).toEqual([]);
+  });
+
+  it('lo que ya haces va delante, y después lo del material que usas', () => {
+    expect(ids(exercise.rankForMuscle(catalog, 'pecho', new Set(['mancu']), new Set(['DUMBBELLS', 'GYM'])))).toEqual(['mancu', 'banca', 'flex', 'fondos']);
+  });
+});
+
 describe('catálogo base de ejercicios', () => {
   it('unos 40 ejercicios, sin nombres repetidos, con músculos de la lista cerrada y MET razonable', () => {
     expect(EXERCISES.length).toBeGreaterThanOrEqual(40);

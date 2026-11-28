@@ -196,6 +196,17 @@ describe('apuntar a mano desde la web', () => {
     const recent = await workouts.recentExercises(userId);
     expect(recent.find((r) => r.exercise.id === exerciseId)).toMatchObject({ lastDate: today, last: { sets: 3, reps: 15, minutes: null } });
     expect(await workouts.recentExercises(otherId)).toEqual([]);
+
+    // Al tocar un músculo: lo que ya haces va primero y con su última cantidad; quien no ha hecho nada, sin fecha.
+    const focus = await workouts.muscleFocus(userId, 'pecho', today);
+    expect(focus).toMatchObject({ muscle: 'pecho', label: 'Pecho', lastDate: today, daysSince: 0 });
+    expect(focus.suggestions[0]).toMatchObject({ exercise: { id: exerciseId }, reason: 'usual', last: { sets: 3, reps: 15 } });
+    expect(focus.suggestions.every((s) => s.exercise.primaryMuscles.includes('pecho'))).toBe(true);
+    expect((await workouts.muscleFocus(userId, 'pecho', time.addDays(today, 9))).daysSince).toBe(9);
+    const blank = await workouts.muscleFocus(otherId, 'pecho', today);
+    expect(blank).toMatchObject({ lastDate: null, daysSince: null });
+    expect(blank.suggestions.length).toBe(focus.suggestions.length);
+    expect(blank.suggestions.every((s) => s.reason === 'primary' && s.last === null)).toBe(true);
     await workouts.deleteWorkout(userId, w.id);
   });
 });

@@ -80,3 +80,9 @@ Tests: `tests/nutrition.test.ts`, `tests/exercise.test.ts` y `tests/quality.test
 - `profile.ts` — `proteinPerKg` y `strengthDaysPerWeek` (+0,2 g/kg con fuerza 2 o más días por semana en 14 días).
 
 Tests: `tests/training.test.ts` (puro) y `tests/wellbeing.integration.test.ts`.
+
+## Del músculo a sus ejercicios
+
+- `exercise.ts` — `rankForMuscle` (puro): los ejercicios que tienen el músculo de principal, ordenados por lo que la persona
+  ya hace, el material que usa y si tienen animación. `workouts.ts` — `muscleFocus` le da el historial (90 días) y añade
+  cuándo se trabajó el músculo por última vez. Ver `docs/DECISIONES.md` («Del músculo tocado a sus mejores ejercicios»).

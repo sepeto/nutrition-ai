@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { InjectOptions } from 'fastify';
 import { prisma } from '@nutrition/database';
 import { auth, catalog, meals, mockSpeechToText, time } from '@nutrition/services';
-import type { ChatMessageDTO, ChatStreamEvent, DayDTO, ExerciseDTO, ExerciseDayDTO, ExercisePreviewDTO, MealDTO, RecentExerciseDTO, RoutineDTO, UsualMealDTO, WeeklyExerciseDTO, WeeklyQualityDTO, WorkoutDTO } from '@nutrition/shared';
+import type { ChatMessageDTO, ChatStreamEvent, DayDTO, ExerciseDTO, ExerciseDayDTO, ExercisePreviewDTO, MealDTO, MuscleFocusDTO, RecentExerciseDTO, RoutineDTO, UsualMealDTO, WeeklyExerciseDTO, WeeklyQualityDTO, WorkoutDTO } from '@nutrition/shared';
 import { buildApp } from '../src/app';
 import { resetLoginThrottle } from '../src/lib/auth';
 
@@ -419,6 +419,13 @@ describe('ejercicio', () => {
     const recent = (await call('/api/exercise/recent')).json() as RecentExerciseDTO[];
     expect(recent.find((r) => r.exercise.id === boxing.id)).toMatchObject({ last: { minutes: 60 } });
     expect((await call('/api/exercise/recent', other)).json()).toEqual([]);
+
+    // Al tocar un músculo: sus ejercicios ordenados, lo que ya haces con su última cantidad; un músculo inventado, 400.
+    const focus = (await call('/api/exercise/muscle/hombros')).json() as MuscleFocusDTO;
+    expect(focus.daysSince).not.toBeNull();
+    expect(focus.suggestions.find((s) => s.exercise.id === boxing.id)).toMatchObject({ reason: 'usual', last: { minutes: 60 } });
+    expect(((await call('/api/exercise/muscle/hombros', other)).json() as MuscleFocusDTO)).toMatchObject({ lastDate: null, daysSince: null });
+    expect((await call('/api/exercise/muscle/inventado')).statusCode).toBe(400);
     await call({ method: 'DELETE', url: `/api/exercise/workouts/${w.id}` });
 
     // Borrar la rutina de verdad.

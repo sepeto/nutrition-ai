@@ -538,3 +538,19 @@ Arreglos tras la pasada de un juez de rigor (peticiones gemelas lanzadas a la ve
   juez: coach 6,5; orquestador 8 y 8 al registrar. Al orquestador le puso un 2 en el turno delegado al coach porque el juez
   no ve las herramientas del subagente y cree que las cifras son inventadas: fallo del juez, pendiente. El examen de fotos
   no se repitió (Food Vision no se ha tocado).
+
+## 2026-11-28 · Del músculo tocado a sus mejores ejercicios
+
+Sale de la maqueta `docs/maqueta-musculo-ejercicios.html` (tres propuestas); el usuario aceptó las recomendadas.
+
+- **Tarjeta bajo el cuerpo (propuesta A) y ficha detrás (C).** Tocar un músculo enseña debajo sus tres mejores ejercicios;
+  «Ver todo sobre este músculo» abre la ficha (carga frente a la zona orientativa, última vez, cinco ejercicios y filtro
+  por sitio). El globo sobre el cuerpo (B) se descartó: tapa lo que se está mirando y con el 3D girando es frágil.
+- **El orden lo decide el servidor, no la IA ni la web** (`rankForMuscle` en `services/exercise.ts`,
+  `GET /api/exercise/muscle/:muscle`). Solo entran los ejercicios que tienen ese músculo de PRINCIPAL. Pesos: lo que ya
+  haces (4) · material que usas en tus últimos 90 días, o peso corporal si no hay historial (2) · tiene animación (1).
+  Cada fila dice el motivo: «Lo sueles hacer» o «Principal».
+- **Añadir de un toque.** Si ya lo has hecho, el botón lleva tu última cantidad y crea la sesión sin abrir el panel, con
+  «Deshacer» 10 s (como el resto de la sección). Si nunca lo has hecho no se inventa cantidad: abre el paso de cantidades.
+- **Músculo olvidado: dato, no consejo.** Se dice cuándo fue la última vez («Hace 9 días que no lo trabajas» a partir de
+  una semana). No hay aviso al móvil ni recomendación: la app no opina.

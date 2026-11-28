@@ -5,7 +5,7 @@ Tipos y esquemas sin lógica ni dependencias de Node: los importan el backend y 
 - `dto.ts` — lo que viaja entre API y web (`MealDTO`, `DayDTO`, `UsualMealDTO`, `ChatStreamEvent`, `AgentRunDTO`…).
 - `exercise.ts` — ejercicio: lista cerrada de músculos (`MUSCLES`, `MUSCLE_LABEL`) y sus DTO (`ExerciseDTO`, `WorkoutDTO`,
   `RoutineDTO`, `RoutineTodayDTO`, `ExerciseDayDTO`, `WeeklyExerciseDTO`, `EnergyDTO`, `ExercisePreviewDTO`,
-  `RecentExerciseDTO`). Carga por músculo: `MuscleLevels = Partial<Record<MuscleId, 0 | 1 | 2 | 3>>` (`levels` en día, semana
+  `RecentExerciseDTO`, `MuscleFocusDTO`: lo que se enseña al tocar un músculo). Carga por músculo: `MuscleLevels = Partial<Record<MuscleId, 0 | 1 | 2 | 3>>` (`levels` en día, semana
   y vista previa) y `MuscleLoadDTO`. `MOVE_ANIMATIONS` / `animationFor(nombre)` asocian un ejercicio del catálogo con su
   animación (`ExerciseDTO.animation`); un movimiento nuevo es una línea ahí y su pose en `apps/web/lib/moveFrames.ts`.
   Entradas en `inputs.ts`: `CatalogEntryInputSchema`, `ExercisePreviewInputSchema` (`workoutId` opcional), `ManualWorkoutInputSchema`.

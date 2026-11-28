@@ -167,6 +167,19 @@ export function weeklySummary(
   };
 }
 
+/**
+ * Ejercicios que trabajan un músculo como PRINCIPAL, del más al menos interesante para esa persona. Por orden de peso:
+ * ya lo ha hecho (`usual`: ids de sus recientes) · se hace con material que usa (`equipment`; sin historial, peso
+ * corporal) · tiene animación. A igualdad, por nombre. Regla fija: no interviene ningún modelo.
+ */
+export function rankForMuscle<E extends { id: string; name: string; primaryMuscles: readonly string[]; equipment: string; animation: unknown }>(
+  catalog: readonly E[], muscle: MuscleId, usual: ReadonlySet<string>, equipment: ReadonlySet<string>,
+): E[] {
+  const fits = equipment.size ? equipment : new Set(['NONE']);
+  const score = (e: E) => (usual.has(e.id) ? 4 : 0) + (fits.has(e.equipment) ? 2 : 0) + (e.animation ? 1 : 0);
+  return catalog.filter((e) => e.primaryMuscles.includes(muscle)).sort((a, b) => score(b) - score(a) || a.name.localeCompare(b.name, 'es'));
+}
+
 const DAY_MS = 86400_000;
 const shift = (date: string, days: number) => new Date(new Date(`${date}T00:00:00Z`).getTime() + days * DAY_MS).toISOString().slice(0, 10);
 /** Días de `from` a `to`, los dos incluidos. */

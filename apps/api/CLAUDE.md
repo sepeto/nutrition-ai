@@ -15,6 +15,7 @@ Capa fina: valida la entrada, llama a `services/` o al `harness/` y devuelve DTO
   por `clientRequestId`, `date` opcional de hoy a 6 días atrás), `workouts/:id/entries` (POST), `workouts/:id/restore` (POST,
   deshacer un borrado; 409 si es una rutina y ese día ya hay otra confirmada), `entries/:id` (DELETE; la última borra la sesión y devuelve `workout: null`) y `routine` (DELETE).
   `day`, `week` y `preview` llevan `levels` (0-3 por músculo) y `muscles` (series equivalentes).
+  `muscle/:muscle` (GET; músculo fuera de la lista cerrada → 400): última vez que se trabajó y sus ejercicios ya ordenados (`MuscleFocusDTO`).
 - `src/routes/chat.ts` — historial, `POST /api/chat` (multipart → respuesta SSE) y validación de aprendizajes.
 - `src/routes/agents.ts` — configuración de modelos, eficacia, ejecuciones, mapa de turnos (`/api/turns`), inventario del harness, logs y
   `/api/events` (canal de cambios en vivo).

@@ -2,7 +2,7 @@
 // borrador del editor de rutina (filas ↔ cuerpo del PUT) y lo del panel «Añadir ejercicio» (filtros del selector,
 // atajos, cantidad de partida, pasos de − y +). Sin React, con tests.
 // Aquí no se calcula ni una kcal: eso lo hace `services/` y la web lo pinta.
-import { AMOUNT_LIMITS, MUSCLE_LABEL, type ExerciseAmount, type ExerciseDTO, type LoadPeriod, type MuscleId, type MuscleLevels, type RoutineDTO, type RoutineInput, type WorkoutDTO } from '@nutrition/shared';
+import { AMOUNT_LIMITS, MUSCLE_LABEL, type ExerciseAmount, type ExerciseDTO, type LoadPeriod, type MuscleId, type MuscleLevels, type MuscleSuggestionDTO, type MuscleSuggestionReason, type RoutineDTO, type RoutineInput, type WorkoutDTO } from '@nutrition/shared';
 
 const es = (n: number, digits = 1) => n.toLocaleString('es-ES', { maximumFractionDigits: digits });
 
@@ -140,6 +140,30 @@ export type PlaceFilter = (typeof PLACE_FILTERS)[number]['id'];
 
 const inPlace = (e: ExerciseDTO, place: PlaceFilter) =>
   place === 'cardio' ? e.kind === 'CARDIO' : place === 'home' ? e.equipment === 'NONE' : place === 'dumbbells' ? e.equipment === 'DUMBBELLS' : e.equipment === 'GYM';
+
+// ── Al tocar un músculo ──────────────────────────────────────────────────────
+
+/** Cuántas sugerencias caben en la tarjeta de debajo del cuerpo y cuántas en la ficha del músculo. */
+export const FOCUS_CARD_COUNT = 3;
+export const FOCUS_SHEET_COUNT = 5;
+
+/** Etiqueta que explica por qué se sugiere un ejercicio (el motivo lo decide el servidor). */
+export const REASON_LABEL: Record<MuscleSuggestionReason, string> = { usual: 'Lo sueles hacer', primary: 'Principal' };
+
+/** Dónde se hace un ejercicio, en dos palabras: «Cardio», «En casa», «Mancuernas», «Gimnasio» u «Otro material». */
+export const placeLabel = (e: Pick<ExerciseDTO, 'kind' | 'equipment'>) =>
+  e.kind === 'CARDIO' ? 'Cardio' : e.equipment === 'NONE' ? 'En casa' : e.equipment === 'DUMBBELLS' ? 'Mancuernas' : e.equipment === 'GYM' ? 'Gimnasio' : 'Otro material';
+
+/** Las sugerencias de un músculo que se hacen en un sitio (o todas), SIN cambiar el orden que dio el servidor. */
+export const suggestionsIn = (list: readonly MuscleSuggestionDTO[], place: PlaceFilter | null) => (place ? list.filter((s) => inPlace(s.exercise, place)) : [...list]);
+
+/** Cuándo se trabajó un músculo por última vez. Es un dato, no un consejo: a partir de una semana se dice como ausencia. */
+export function lastWorkedText(daysSince: number | null): string {
+  if (daysSince === null) return 'Aún no lo has trabajado.';
+  if (daysSince <= 0) return 'Lo has trabajado hoy.';
+  if (daysSince === 1) return 'Última vez: ayer.';
+  return daysSince >= 7 ? `Hace ${daysSince} días que no lo trabajas.` : `Última vez: hace ${daysSince} días.`;
+}
 
 const normalize = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 

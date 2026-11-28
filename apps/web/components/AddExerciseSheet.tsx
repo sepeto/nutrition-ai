@@ -27,6 +27,8 @@ export interface AddExerciseProps {
   context?: string;
   /** Abre el selector ya filtrado por este músculo. */
   initialMuscle?: MuscleId | null;
+  /** Abre directamente en las cantidades de este ejercicio (elegido fuera, p. ej. en las sugerencias de un músculo). */
+  initialExercise?: ExerciseDTO;
   /** Sesión a la que se añade, si ya existe: la vista previa se calcula con el peso de esa sesión. */
   workoutId?: string;
   /**
@@ -38,9 +40,9 @@ export interface AddExerciseProps {
   onClose: () => void;
 }
 
-export function AddExerciseSheet({ title = 'Añadir ejercicio', context, initialMuscle = null, workoutId, submit, onClose }: AddExerciseProps) {
+export function AddExerciseSheet({ title = 'Añadir ejercicio', context, initialMuscle = null, initialExercise, workoutId, submit, onClose }: AddExerciseProps) {
   const [chain, setChain] = useState<DraftEntry[]>([]);
-  const [current, setCurrent] = useState<DraftEntry | null>(null);
+  const [current, setCurrent] = useState<DraftEntry | null>(() => (initialExercise ? { key: 0, exercise: initialExercise, amount: defaultAmount(initialExercise) } : null));
   const [info, setInfo] = useState<ExerciseDTO | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');

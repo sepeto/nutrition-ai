@@ -3,13 +3,13 @@
 import { prisma, type ExerciseCatalog, type Prisma, type Tx } from '@nutrition/database';
 import {
   CatalogEntryInputSchema, ExerciseEstimateSchema, ExercisePreviewInputSchema, LogWorkoutInputSchema, ManualWorkoutInputSchema, UpdateWorkoutEntryInputSchema,
-  animationFor, isValidAmount,
+  MUSCLE_LABEL, animationFor, isValidAmount,
   type CatalogEntryInput, type DayExerciseDTO, type ExerciseDTO, type ExerciseEstimate, type ExercisePreviewDTO, type ExercisePreviewInput, type LogWorkoutInput,
-  type LoadPeriod, type ManualWorkoutInput, type RecentExerciseDTO, type UpdateWorkoutEntryInput, type WeeklyExerciseDTO, type WorkoutDTO,
+  type LoadPeriod, type ManualWorkoutInput, type MuscleFocusDTO, type MuscleId, type RecentExerciseDTO, type UpdateWorkoutEntryInput, type WeeklyExerciseDTO, type WorkoutDTO,
 } from '@nutrition/shared';
 import { normalizeFoodName, searchWords } from './catalog';
 import { emitChange } from './events';
-import { DEFAULT_BODY_WEIGHT_KG, DEFAULT_SECONDS_PER_REP, assertEntryDuration, assertSessionDuration, clampMet, cleanMuscles, entryKcal, entrySeconds, levelsOf, muscleLoads, musclesWorked, periodRange, weeklySummary, type EntryForSummary } from './exercise';
+import { DEFAULT_BODY_WEIGHT_KG, DEFAULT_SECONDS_PER_REP, assertEntryDuration, assertSessionDuration, clampMet, cleanMuscles, daysBetween, entryKcal, entrySeconds, levelsOf, muscleLoads, musclesWorked, periodRange, rankForMuscle, weeklySummary, type EntryForSummary } from './exercise';
 import { ConflictError, NotFoundError, isUniqueViolation } from './meals';
 import { addDays, nutritionDay, today } from './time';
 
@@ -375,6 +375,29 @@ export async function recentExercises(userId: string, limit = 12): Promise<Recen
     else byExercise.set(r.exerciseId, { exercise: toExerciseDTO(r.exercise), times: 1, lastDate: r.workout.localDate, last: { minutes: r.minutes, sets: r.sets, reps: r.reps, weightKg: r.weightKg } });
   }
   return [...byExercise.values()].sort((a, b) => b.times - a.times || b.lastDate.localeCompare(a.lastDate)).slice(0, limit);
+}
+
+/**
+ * Lo que se enseña al tocar un músculo: cuándo se trabajó por última vez (de principal o de apoyo, en cualquier fecha
+ * hasta `todayDate`) y los ejercicios del catálogo que lo tienen de principal, ordenados por `rankForMuscle` con lo que
+ * esa persona ha hecho en 90 días (qué ejercicios y con qué material).
+ */
+export async function muscleFocus(userId: string, muscle: MuscleId, todayDate: string): Promise<MuscleFocusDTO> {
+  const [catalog, recents, lastEntry] = await Promise.all([
+    listExercises(),
+    recentExercises(userId, 1000),
+    prisma.workoutEntry.findFirst({
+      where: { workout: { userId, deletedAt: null, localDate: { lte: todayDate } }, exercise: { OR: [{ primaryMuscles: { has: muscle } }, { secondaryMuscles: { has: muscle } }] } },
+      orderBy: { workout: { localDate: 'desc' } }, select: { workout: { select: { localDate: true } } },
+    }),
+  ]);
+  const lastOf = new Map(recents.map((r) => [r.exercise.id, r.last]));
+  const ranked = rankForMuscle(catalog, muscle, new Set(lastOf.keys()), new Set(recents.map((r) => r.exercise.equipment)));
+  const lastDate = lastEntry?.workout.localDate ?? null;
+  return {
+    muscle, label: MUSCLE_LABEL[muscle], lastDate, daysSince: lastDate ? daysBetween(lastDate, todayDate) - 1 : null,
+    suggestions: ranked.map((exercise) => ({ exercise, reason: lastOf.has(exercise.id) ? 'usual' as const : 'primary' as const, last: lastOf.get(exercise.id) ?? null })),
+  };
 }
 
 /** Ids de sesiones y entradas de los últimos 7 días, para reparar los que el modelo copia mal (ver `meals.closestId`). */

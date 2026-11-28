@@ -184,6 +184,30 @@ export interface RecentExerciseDTO {
   last: ExerciseAmount;
 }
 
+/** Por qué se sugiere un ejercicio para un músculo: ya lo hace esa persona, o solo porque lo trabaja de principal. */
+export type MuscleSuggestionReason = 'usual' | 'primary';
+
+export interface MuscleSuggestionDTO {
+  exercise: ExerciseDTO;
+  reason: MuscleSuggestionReason;
+  /** Última cantidad que hizo esa persona (90 días), para añadirlo de un toque; null si no lo ha hecho. */
+  last: ExerciseAmount | null;
+}
+
+/**
+ * Respuesta de `GET /api/exercise/muscle/:muscle`: lo que se enseña al tocar un músculo. El orden de `suggestions` lo
+ * decide `services/exercise.ts` (`rankForMuscle`): lo que sueles hacer, el material que usas, con animación.
+ */
+export interface MuscleFocusDTO {
+  muscle: MuscleId;
+  label: string;
+  /** Último día en que se trabajó (de principal o de apoyo) y cuántos días hace; null si nunca. */
+  lastDate: string | null;
+  daysSince: number | null;
+  /** TODOS los ejercicios del catálogo que lo trabajan como principal, del más al menos interesante. */
+  suggestions: MuscleSuggestionDTO[];
+}
+
 /**
  * Reparto de un periodo por grupo muscular. Por defecto los últimos 7 días; el periodo se elige con `LoadPeriod`
  * (7 días, semana natural, 30 días o mes natural) y los niveles y la zona de referencia se escalan a su duración.

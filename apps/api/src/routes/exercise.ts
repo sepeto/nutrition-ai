@@ -3,7 +3,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { chat, routines, time, workouts } from '@nutrition/services';
-import { CatalogEntryInputSchema, DateSchema, LOAD_PERIODS, ExercisePreviewInputSchema, ManualWorkoutInputSchema, RoutineInputSchema, UpdateWorkoutEntryInputSchema, type ExerciseDayDTO } from '@nutrition/shared';
+import { CatalogEntryInputSchema, DateSchema, LOAD_PERIODS, MUSCLES,ExercisePreviewInputSchema, ManualWorkoutInputSchema, RoutineInputSchema, UpdateWorkoutEntryInputSchema, type ExerciseDayDTO } from '@nutrition/shared';
 
 export async function exerciseRoutes(app: FastifyInstance) {
   const idOf = (req: { params: unknown }) => (req.params as { id: string }).id;
@@ -31,6 +31,12 @@ export async function exerciseRoutes(app: FastifyInstance) {
 
   /** Ejercicios que la persona ya ha hecho (recientes y frecuentes), con su última cantidad. */
   app.get('/api/exercise/recent', async (req) => workouts.recentExercises(req.user.id));
+
+  /** Al tocar un músculo: cuándo se trabajó por última vez y sus ejercicios (los que lo tienen de principal), ya ordenados. */
+  app.get('/api/exercise/muscle/:muscle', async (req) => {
+    const { muscle } = z.object({ muscle: z.enum(MUSCLES) }).parse(req.params);
+    return workouts.muscleFocus(req.user.id, muscle, time.today(req.user.timezone));
+  });
 
   /** Lo que saldría de unas entradas (kcal, músculos, carga) SIN guardar: lo que la web pinta mientras se ajusta. */
   app.post('/api/exercise/preview', async (req) => workouts.previewWorkout(req.user.id, ExercisePreviewInputSchema.parse(req.body)));

@@ -5,7 +5,7 @@ import { CatalogEntryInputSchema, RoutineInputSchema, type ExerciseDTO, type Rou
 import {
   AMOUNT_PRESETS, amountMode, amountText, defaultAmount, exerciseLevels, filterExercises, groupByWeekday, loadText, muscleNames, newRoutineRow, nudge, parseAmount,
   routineToRows, rowAmount, rowsToRoutineInput, toEntryInput, weekBarScale, weekdayName, withAmount, workoutTitle,
-  correctedAmount, dayPhrase, PERIOD_WHEN, setsDelta, effectiveToday, entryPatch, kcalText, lateNightNote, LEVEL_LABEL, levelHelp, sessionKind, starterExercises, workedText,
+  correctedAmount, dayPhrase, lastWorkedText, placeLabel, suggestionsIn, REASON_LABEL, PERIOD_WHEN, setsDelta, effectiveToday, entryPatch, kcalText, lateNightNote, LEVEL_LABEL, levelHelp, sessionKind, starterExercises, workedText,
 } from '../lib/exerciseLogic';
 
 const ex = (over: Partial<ExerciseDTO> & { id: string; name: string }): ExerciseDTO => ({
@@ -130,6 +130,28 @@ describe('cantidad en el panel', () => {
     expect(setsDelta(1.5, 4)?.text).toBe('▼ 2,5');
     expect(setsDelta(4, 4)).toBeNull();
     expect(setsDelta(0, undefined)).toBeNull();
+  });
+});
+
+describe('al tocar un músculo', () => {
+  it('dice cuándo se trabajó por última vez, sin aconsejar', () => {
+    expect(lastWorkedText(null)).toBe('Aún no lo has trabajado.');
+    expect(lastWorkedText(0)).toBe('Lo has trabajado hoy.');
+    expect(lastWorkedText(1)).toBe('Última vez: ayer.');
+    expect(lastWorkedText(3)).toBe('Última vez: hace 3 días.');
+    expect(lastWorkedText(9)).toBe('Hace 9 días que no lo trabajas.');
+  });
+
+  it('dónde se hace cada ejercicio y filtro por sitio sin cambiar el orden del servidor', () => {
+    const run = ex({ id: 'r', name: 'Remo en máquina', kind: 'CARDIO', equipment: 'GYM' });
+    const gym = ex({ id: 'g', name: 'Press de banca', equipment: 'GYM' });
+    const home = ex({ id: 'h', name: 'Flexiones', equipment: 'NONE' });
+    expect([run, gym, home].map(placeLabel)).toEqual(['Cardio', 'Gimnasio', 'En casa']);
+    const list = [gym, run, home].map((exercise) => ({ exercise, reason: 'primary' as const, last: null }));
+    expect(suggestionsIn(list, null).map((s) => s.exercise.id)).toEqual(['g', 'r', 'h']);
+    expect(suggestionsIn(list, 'home').map((s) => s.exercise.id)).toEqual(['h']);
+    expect(suggestionsIn(list, 'gym').map((s) => s.exercise.id)).toEqual(['g', 'r']);
+    expect(REASON_LABEL).toEqual({ usual: 'Lo sueles hacer', primary: 'Principal' });
   });
 });
 

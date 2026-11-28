@@ -20,7 +20,11 @@ Móvil primero. Una sola página con cuatro pestañas (Chat · Hoy · Ejercicio 
   («+ Añadir ejercicio», también en el primer uso; en otro día dice a cuál: «· ayer, viernes 27»). Mientras carga pinta
   esqueletos (`.skel`), no un texto. En escritorio (`lg`) son dos columnas con el cuerpo fijo a la izquierda. «Hoy» es el día
   nutricional (cambia a las 7:00): `effectiveToday` evita que la cabecera y la rutina discrepen si `/api/meta` quedó viejo,
-  y de madrugada `lateNightNote` lo explica. Tocar un músculo enseña su carga y «Ver ejercicios» abre el panel filtrado.
+  y de madrugada `lateNightNote` lo explica. Tocar un músculo enseña su carga y, debajo, `MuscleFocusCard`.
+- `components/MuscleFocus.tsx` — del músculo a sus ejercicios (`GET /api/exercise/muscle/:id`; el orden y el motivo vienen
+  del servidor). `MuscleFocusCard`: última vez y los tres mejores, cada uno con «cómo se hace» y un botón que lo apunta de
+  un toque con la última cantidad (con «Deshacer») o, si nunca se ha hecho, abre las cantidades (`initialExercise` de
+  `AddExerciseSheet`). `MuscleSheet` («Ver todo sobre este músculo»): carga frente a la zona, cinco ejercicios y filtro por sitio.
 - `components/BodyFigure.tsx` — **único punto por el que se pinta el cuerpo**. Conmutador 3D / Plano (`.seg-lg`), una sola
   leyenda (la del 3D va dentro de su marco; la plana solo con la figura plana) y un «?» que explica los niveles
   (`levelHelp`). `compact` es la versión pequeña del panel de añadir; pasa el mapa plano a `Body3D` como `placeholder`.
