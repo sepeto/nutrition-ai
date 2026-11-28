@@ -37,3 +37,4 @@ suscripción push, periodos de carga (`LOAD_PERIODS`) y el resumen de entrenamie
 `muscleOfPart`: partes de pecho, hombros, glúteos y cuello. `ExerciseDTO.parts` (vacío = el músculo entero) y
 `ExerciseDTO.stretch` (estiramiento: suma kcal, no carga). `MuscleFocusDTO` trae `parts` (series de 7 días por
 parte) y `stretches` aparte de `suggestions`.
+- `ExerciseDTO.focus` (`ExerciseFocusDTO`): esfuerzo relativo por músculo y reparto por partes; `ExercisePreviewDTO.focus`; `MuscleFocusDTO.partOrder`.

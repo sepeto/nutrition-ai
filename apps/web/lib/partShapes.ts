@@ -15,6 +15,21 @@ export interface PartShape {
   label?: [number, number];
 }
 
+/** Qué es cada parte y con qué gesto trabaja más: el texto del detalle que se abre al elegirla. */
+export const PART_INFO: Record<MusclePartId, string> = {
+  'pecho.superior': 'La zona de arriba, pegada a la clavícula. Trabaja más cuando empujas hacia arriba y adelante: press inclinado o flexiones con los pies en alto.',
+  'pecho.medio': 'El grueso del pectoral. Es lo que más trabaja al empujar de frente: flexiones, press de banca y aperturas.',
+  'pecho.inferior': 'El borde de abajo. Trabaja más cuando empujas hacia abajo: fondos, press declinado o flexiones con las manos en alto.',
+  'hombros.anterior': 'La cara de delante del hombro. Ya trabaja en casi todo lo que sea empujar (press, flexiones), así que rara vez le falta.',
+  'hombros.lateral': 'El lado del hombro: el que da anchura. Solo trabaja de verdad al separar el brazo del cuerpo: elevaciones laterales.',
+  'hombros.posterior': 'La cara de atrás. Suele ser la más olvidada; trabaja al llevar los brazos hacia atrás: pájaros, tirón a la cara y remos.',
+  'gluteos.mayor': 'La nalga: el músculo grande que estira la cadera. Trabaja en sentadillas, peso muerto, puentes y empuje de cadera.',
+  'gluteos.medio': 'Arriba y al lado de la cadera. Sujeta la pelvis al andar y al apoyarte en una pierna; trabaja al separar la pierna: abducciones, almeja, pasos laterales.',
+  'cuello.delante': 'Los músculos que meten la barbilla y sujetan la cabeza por delante. Los más castigados con el móvil y la pantalla.',
+  'cuello.lados': 'Los que inclinan y giran la cabeza. Se cargan al dormir mal o llevar peso en un hombro.',
+  'cuello.detras': 'La nuca: sujeta la cabeza erguida. Suele doler tras muchas horas mirando hacia abajo.',
+};
+
 export const PART_SHAPES: Partial<Record<MuscleId, { note: string; shapes: PartShape[]; extras?: PartExtra[] }>> = {
   pecho: {
     note: 'Visto de frente',

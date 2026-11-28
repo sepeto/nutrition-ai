@@ -7,6 +7,7 @@ import { EQUIPMENT_LABEL, type ExerciseDTO } from '@nutrition/shared';
 import { amountMode, exerciseLevels, muscleNames } from '@/lib/exerciseLogic';
 import { moveFor } from '@/lib/moveFrames';
 import { MoveAnimation } from './MoveAnimation';
+import { FocusBars } from './FocusBars';
 import { MuscleMap } from './MuscleMap';
 import { Sheet } from './Sheet';
 
@@ -45,17 +46,14 @@ export function ExerciseInfoSheet({ exercise, onClose, footer }: { exercise: Exe
     <Sheet title={exercise.name} subtitle={hasMove(exercise) ? 'Cómo se hace' : 'Qué trabaja'} onClose={onClose} footer={footer}>
       <div className="flex flex-col gap-4">
         {exercise.animation && hasMove(exercise) && <MoveAnimation id={exercise.animation} primary={exercise.primaryMuscles} secondary={exercise.secondaryMuscles} />}
-        <div className="card">
-          <div className="card-title">Músculos que trabaja</div>
-          <div className="mt-2 flex items-center gap-3">
-            <div className="w-[150px] flex-none"><MuscleMap levels={exerciseLevels(exercise)} size={150} /></div>
-            <dl className="min-w-0 flex-1 text-[13.5px]">
-              {exercise.primaryMuscles.length > 0 && <><dt className="flex items-center gap-1.5 text-[12px] font-semibold text-muted"><i className="inline-block h-2 w-2 rounded-full bg-[var(--m3)]" />Principales</dt><dd className="mb-2 first-letter:uppercase">{muscleNames(exercise.primaryMuscles)}</dd></>}
-              {exercise.secondaryMuscles.length > 0 && <><dt className="flex items-center gap-1.5 text-[12px] font-semibold text-muted"><i className="inline-block h-2 w-2 rounded-full bg-[var(--m1)]" />De apoyo</dt><dd className="mb-2 first-letter:uppercase">{muscleNames(exercise.secondaryMuscles)}</dd></>}
-              <dt className="text-[12px] font-semibold text-muted">Material</dt>
-              <dd>{EQUIPMENT_LABEL[exercise.equipment]}</dd>
-            </dl>
+        <div className="card vol-soft">
+          <div className="card-title">Qué trabaja y cuánto</div>
+          <div className="card-sub !mb-1">Comparado con el músculo que más trabaja en este ejercicio. {exercise.focus?.some((f) => f.parts.length) ? 'Toca un músculo con partes para ver su reparto.' : ''}</div>
+          <div className="mt-2 flex items-start gap-3">
+            <div className="w-[128px] flex-none"><MuscleMap levels={exerciseLevels(exercise)} size={128} /></div>
+            <div className="min-w-0 flex-1"><FocusBars focus={exercise.focus ?? []} /></div>
           </div>
+          <p className="mt-2 text-[12.5px] text-ink2"><span className="font-semibold text-muted">Material:</span> {EQUIPMENT_LABEL[exercise.equipment]}</p>
           <p className="mt-2 border-t border-grid pt-2 text-[12.5px] text-ink2">
             {MEASURED[amountMode(exercise)]}
             {exercise.source === 'ESTIMATED' && ' Ejercicio fuera del catálogo: intensidad y músculos estimados.'}

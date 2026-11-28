@@ -93,3 +93,5 @@ Tests: `tests/training.test.ts` (puro) y `tests/wellbeing.integration.test.ts`.
   ninguna) y `cleanParts`. Un estiramiento (`stretch`) se salta en `muscleLoads`, `musclesWorked` y `partLoads`.
 - `workouts.ts` — `muscleFocus` devuelve las partes (7 días) y los estiramientos aparte; «última vez» los ignora.
 - `profile.ts` y `training.ts` — un día solo de estiramientos no es día de fuerza ni progreso.
+- `exercise.ts` — `exerciseFocus` (cuánto trabaja cada músculo en un ejercicio, por el ORDEN en que están guardados, y su reparto por
+  partes con `partSplit`), `focusLevels`, `orderForPart`, `coverParts`, `strengthFirst`. Es el reparto del esfuerzo; la carga por series no cambia.

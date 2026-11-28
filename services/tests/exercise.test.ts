@@ -213,3 +213,38 @@ describe('los primeros cubren todas las partes; estirar no es cardio; las partes
     expect(exercise.partLoads(e, 'gluteos').map((p) => p.sets)).toEqual([4, 4]);
   });
 });
+
+describe('cuánto trabaja cada músculo en un ejercicio', () => {
+  it('el orden guardado es la importancia: en unas flexiones, pecho y tríceps mucho, hombros bastante y abdominales algo', () => {
+    const f = exercise.exerciseFocus(['pecho', 'triceps'], ['hombros', 'abdominales'], ['pecho.medio', 'hombros.anterior']);
+    expect(f.map((x) => [x.muscle, x.share, x.level])).toEqual([['pecho', 100, 3], ['triceps', 85, 3], ['hombros', 50, 2], ['abdominales', 40, 1]]);
+    // Repetidos, inventados y un apoyo que ya es principal no cuentan dos veces.
+    expect(exercise.exerciseFocus(['pecho', 'pecho', 'espalda'], ['pecho', 'biceps'], []).map((x) => x.muscle)).toEqual(['pecho', 'biceps']);
+    expect(exercise.exerciseFocus([], [], [])).toEqual([]);
+  });
+
+  it('las partes de un músculo suman 100: lo nombrado se lleva la mayor parte y el resto se reparte', () => {
+    const shares = (m: 'pecho' | 'hombros' | 'gluteos' | 'biceps', parts: string[]) => exercise.partSplit(m, parts).map((p) => [p.part, p.share]);
+    expect(shares('pecho', [])).toEqual([['pecho.medio', 50], ['pecho.superior', 25], ['pecho.inferior', 25]]);
+    expect(shares('pecho', ['pecho.superior'])).toEqual([['pecho.superior', 75], ['pecho.medio', 17], ['pecho.inferior', 8]]);
+    expect(shares('hombros', ['hombros.lateral', 'hombros.posterior'])).toEqual([['hombros.lateral', 50], ['hombros.posterior', 35], ['hombros.anterior', 15]]);
+    expect(shares('gluteos', ['gluteos.medio', 'gluteos.mayor'])).toEqual([['gluteos.medio', 60], ['gluteos.mayor', 40]]);
+    expect(shares('biceps', [])).toEqual([]);
+    for (const m of ['pecho', 'hombros', 'gluteos'] as const) for (const parts of [[], [MUSCLE_PARTS[m][0]], [...MUSCLE_PARTS[m]]]) {
+      expect(exercise.partSplit(m, parts).reduce((s, p) => s + p.share, 0)).toBe(100);
+    }
+  });
+
+  it('varios ejercicios juntos: de cada músculo, el nivel más alto', () => {
+    const a = { focus: exercise.exerciseFocus(['pecho'], ['hombros'], []) };
+    const b = { focus: exercise.exerciseFocus(['hombros'], ['triceps', 'trapecio', 'abdominales'], []) };
+    expect(exercise.focusLevels([a, b])).toEqual({ pecho: 3, hombros: 3, triceps: 2, trapecio: 1, abdominales: 1 });
+  });
+
+  it('dentro de una parte: lo que ya haces delante y después lo que más esfuerzo le dedica', () => {
+    const e = (id: string, primary: string[], secondary: string[], parts: string[]) => ({ id, parts, focus: exercise.exerciseFocus(primary, secondary, parts) });
+    const list = [e('banca', ['pecho'], [], ['pecho.medio']), e('inclinado', ['pecho'], [], ['pecho.superior']), e('pica', ['hombros'], ['pecho'], ['pecho.superior']), e('mixto', ['pecho'], [], ['pecho.medio', 'pecho.superior'])];
+    expect(exercise.orderForPart(list, 'pecho.superior', new Set())).toEqual(['inclinado', 'pica', 'mixto']); // la pica le dedica más a esa parte que el mixto
+    expect(exercise.orderForPart(list, 'pecho.superior', new Set(['pica']))).toEqual(['pica', 'inclinado', 'mixto']);
+  });
+});

@@ -7,7 +7,7 @@
 // (`useCatalog`): mientras llega se ve un esqueleto con forma de lista y, si falla del todo, un reintento. Lo que no
 // está en el catálogo se manda al chat, que es quien tiene criterio para estimar intensidad y músculos.
 import { useState, type ReactNode } from 'react';
-import { EQUIPMENT_LABEL, MUSCLE_LABEL, MUSCLES, type ExerciseAmount, type ExerciseDTO, type MuscleId, type RecentExerciseDTO } from '@nutrition/shared';
+import { EQUIPMENT_LABEL, MUSCLE_LABEL, MUSCLE_PART_LABEL, MUSCLES, partsOf, type ExerciseAmount, type ExerciseDTO, type MuscleId, type MusclePartId, type RecentExerciseDTO } from '@nutrition/shared';
 import { amountText, exerciseLevels, filterExercises, PLACE_FILTERS, starterExercises, type PlaceFilter, shortName } from '@/lib/exerciseLogic';
 import { useCatalog, useRecents } from '@/lib/useCatalog';
 import { InfoIcon, hasMove, musclesLine } from './ExerciseInfo';
@@ -40,7 +40,7 @@ function Row({ exercise, hint, quick, onPick, onQuick, onInfo }: {
   const animated = hasMove(exercise);
   return (
     <li className="flex items-stretch gap-1 border-t border-grid first:border-t-0">
-      <button type="button" className="flex min-h-[60px] min-w-0 flex-1 items-center gap-3 rounded-xl py-1.5 text-left" onClick={onPick}>
+      <button type="button" className="press flex min-h-[60px] min-w-0 flex-1 items-center gap-3 rounded-xl py-1.5 text-left" onClick={onPick}>
         <MuscleMini levels={exerciseLevels(exercise)} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[14.5px] font-semibold">{shortName(exercise)}</span>
@@ -77,8 +77,10 @@ function ListSkeleton({ rows = 6 }: { rows?: number }) {
   );
 }
 
-export function ExercisePicker({ initialMuscle = null, onPick, onQuick, onInfo }: {
+export function ExercisePicker({ initialMuscle = null, initialPart = null, onPick, onQuick, onInfo }: {
   initialMuscle?: MuscleId | null;
+  /** Parte del músculo con la que abre (viene de la tarjeta del músculo). */
+  initialPart?: MusclePartId | null;
   onPick: (e: ExerciseDTO, recent?: RecentExerciseDTO) => void;
   /** Atajo de un toque: añadir el ejercicio con esa cantidad (la última), sin pasar por el paso de cantidades. */
   onQuick?: (e: ExerciseDTO, amount: ExerciseAmount) => void;
@@ -88,13 +90,15 @@ export function ExercisePicker({ initialMuscle = null, onPick, onQuick, onInfo }
   const recents = useRecents();
   const [query, setQuery] = useState('');
   const [place, setPlace] = useState<PlaceFilter | null>(null);
-  const [muscle, setMuscle] = useState<MuscleId | null>(initialMuscle);
+  const [muscle, setMuscleOnly] = useState<MuscleId | null>(initialMuscle);
+  const [part, setPart] = useState<MusclePartId | null>(initialPart);
+  const setMuscle = (m: MuscleId | null) => { setMuscleOnly(m); setPart(null); }; // la parte es de un músculo: al cambiarlo, se suelta
   // En pantallas táctiles enfocar el buscador abre el teclado y tapa media lista: solo en escritorio.
   const [touch] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches);
   const filtering = Boolean(query.trim() || place || muscle);
   // Cuántos ejercicios hay en cada «dónde» con el resto de filtros puestos: el número del botón dice lo que vas a encontrar.
-  const counts = catalog ? Object.fromEntries(PLACE_FILTERS.map((f) => [f.id, filterExercises(catalog, { query, place: f.id, muscle }).length])) as Record<PlaceFilter, number> : null;
-  const list = catalog ? filterExercises(catalog, { query, place, muscle }) : [];
+  const counts = catalog ? Object.fromEntries(PLACE_FILTERS.map((f) => [f.id, filterExercises(catalog, { query, place: f.id, muscle, part }).length])) as Record<PlaceFilter, number> : null;
+  const list = catalog ? filterExercises(catalog, { query, place, muscle, part }) : [];
   const recentOf = (e: ExerciseDTO) => recents.find((r) => r.exercise.id === e.id);
   const starters = catalog && !filtering && recents.length === 0 ? starterExercises(catalog) : [];
   const quickProps = (e: ExerciseDTO, r: RecentExerciseDTO | undefined) => ({ quick: r?.last ?? null, onQuick: onQuick ? (a: ExerciseAmount) => onQuick(e, a) : undefined });
@@ -135,6 +139,16 @@ export function ExercisePicker({ initialMuscle = null, onPick, onQuick, onInfo }
         ))}
       </div>
 
+      {muscle && partsOf(muscle).length > 0 && (
+        <div className="pop -mt-1 flex flex-wrap gap-1.5" role="group" aria-label={`Parte de ${MUSCLE_LABEL[muscle].toLowerCase()}`}>
+          {[null, ...partsOf(muscle)].map((p) => (
+            <button key={p ?? 'all'} type="button" aria-pressed={part === p} onClick={() => setPart(p)}
+              className={`press min-h-11 rounded-full border px-3.5 text-[13px] font-semibold ${tileTone(part === p)}`}>
+              {p ? MUSCLE_PART_LABEL[p] : 'Todas las partes'}
+            </button>
+          ))}
+        </div>
+      )}
       {failed && (
         <div className="card flex items-center gap-3 text-[13.5px]" role="alert">
           <p className="min-w-0 flex-1 text-ink2">No pudimos cargar los ejercicios.</p>

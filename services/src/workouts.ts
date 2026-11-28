@@ -9,7 +9,7 @@ import {
 } from '@nutrition/shared';
 import { normalizeFoodName, searchWords } from './catalog';
 import { emitChange } from './events';
-import { DEFAULT_BODY_WEIGHT_KG, DEFAULT_SECONDS_PER_REP, assertEntryDuration, assertSessionDuration, clampMet, cleanMuscles, cleanParts, daysBetween, partLoads, entryKcal, entrySeconds, levelsOf, muscleLoads, musclesWorked, periodRange, rankForMuscle, strengthFirst, coverParts, weeklySummary, type EntryForSummary } from './exercise';
+import { DEFAULT_BODY_WEIGHT_KG, DEFAULT_SECONDS_PER_REP, assertEntryDuration, assertSessionDuration, clampMet, cleanMuscles, cleanParts, daysBetween, partLoads, entryKcal, entrySeconds, levelsOf, muscleLoads, musclesWorked, periodRange, rankForMuscle, strengthFirst, coverParts, exerciseFocus, focusLevels, orderForPart, weeklySummary, type EntryForSummary } from './exercise';
 import { ConflictError, NotFoundError, isUniqueViolation } from './meals';
 import { addDays, nutritionDay, today } from './time';
 
@@ -20,7 +20,7 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 export const toExerciseDTO = (e: ExerciseCatalog): ExerciseDTO => ({
   id: e.id, name: e.name, kind: e.kind, met: e.met, secondsPerRep: e.secondsPerRep,
   primaryMuscles: cleanMuscles(e.primaryMuscles), secondaryMuscles: cleanMuscles(e.secondaryMuscles),
-  parts: cleanParts(e.parts), stretch: e.stretch,
+  parts: cleanParts(e.parts), stretch: e.stretch, focus: exerciseFocus(e.primaryMuscles, e.secondaryMuscles, e.parts),
   equipment: e.equipment, videoUrl: e.videoUrl, animation: animationFor(e.name), source: e.source,
 });
 
@@ -260,7 +260,7 @@ export async function previewWorkout(userId: string, raw: ExercisePreviewInput):
   const muscles = muscleLoads(entries.map((e) => ({ ...e.exercise, minutes: e.minutes, sets: e.sets })), 'day');
   return {
     entries, kcal: r1(entries.reduce((s, e) => s + e.kcal, 0)), bodyWeightKg: weight.kg, weightAssumed: weight.assumed,
-    ...musclesWorked(entries.map((e) => e.exercise)), muscles, levels: levelsOf(muscles),
+    ...musclesWorked(entries.map((e) => e.exercise)), muscles, levels: levelsOf(muscles), focus: focusLevels(entries.map((e) => e.exercise)),
   };
 }
 
@@ -409,6 +409,7 @@ export async function muscleFocus(userId: string, muscle: MuscleId, todayDate: s
     muscle, label: MUSCLE_LABEL[muscle], lastDate, daysSince: lastDate ? daysBetween(lastDate, todayDate) - 1 : null,
     parts,
     suggestions: [...mine, ...rest].map(suggest),
+    partOrder: Object.fromEntries(partsOf(muscle).map((p) => [p, orderForPart([...mine, ...rest], p, new Set(lastOf.keys()))])),
     stretches: ranked.filter((e) => e.stretch).map(suggest),
   };
 }

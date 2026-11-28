@@ -5,12 +5,12 @@
 // apunta de un toque con la última cantidad (o abre las cantidades si nunca se ha hecho). `MuscleSheet` es la ficha
 // completa detrás de «Ver todo sobre este músculo». El orden, el motivo y las series por parte vienen de
 // GET /api/exercise/muscle/:id; aquí solo se pinta y se filtra.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import useSWR from 'swr';
 import { MUSCLE_PART_LABEL, partsOf, type ExerciseAmount, type ExerciseDTO, type MuscleFocusDTO, type MuscleLoadDTO, type MusclePartId, type MusclePartLoadDTO, type MuscleSuggestionDTO, type WeeklyExerciseDTO } from '@nutrition/shared';
 import { fetcher } from '@/lib/api';
-import { FOCUS_CARD_COUNT, FOCUS_SHEET_COUNT, PERIOD_WHEN, PLACE_FILTERS, amountText, filterExercises, lastWorkedText, loadText, placeLabel, setsText, shortName, stretchLead, stretchesOfPart, NECK_NOTE, suggestionWhy, suggestionsIn, suggestionsOfPart, weekBarScale, LEVEL_LABEL, type PlaceFilter } from '@/lib/exerciseLogic';
-import { PART_SHAPES, PART_VIEW } from '@/lib/partShapes';
+import { FOCUS_CARD_COUNT, FOCUS_SHEET_COUNT, PERIOD_WHEN, PLACE_FILTERS, amountText, filterExercises, lastWorkedText, loadText, placeLabel, effortOf, setsText, shortName, stretchLead, stretchesOfPart, NECK_NOTE, suggestionWhy, suggestionsIn, suggestionsOfPart, weekBarScale, LEVEL_LABEL, type PlaceFilter } from '@/lib/exerciseLogic';
+import { PART_INFO, PART_SHAPES, PART_VIEW } from '@/lib/partShapes';
 import { useCatalog } from '@/lib/useCatalog';
 import { InfoIcon, hasMove } from './ExerciseInfo';
 import { LevelDot } from './MuscleMap';
@@ -22,8 +22,8 @@ export interface MuscleFocusActions {
   /** Elegirlo y pasar a las cantidades (no hay «última vez»). */
   onPick: (e: ExerciseDTO) => void;
   onInfo: (e: ExerciseDTO) => void;
-  /** Abrir el buscador filtrado por este músculo. */
-  onAll: () => void;
+  /** Abrir el buscador filtrado por este músculo (y por una de sus partes, si se está mirando una). */
+  onAll: (part?: MusclePartId | null) => void;
 }
 
 /** Lo que se sabe de un músculo tocado. Con `null` no pide nada. La tarjeta, la ficha y la etiqueta comparten la petición. */
@@ -31,7 +31,7 @@ export const useFocus = (muscle: string | null) => useSWR<MuscleFocusDTO>(muscle
 
 const FILL = ['var(--m0)', 'var(--m1)', 'var(--m2)', 'var(--m3)'] as const;
 
-function Rows({ list, muscle, actions, hideWhy = false }: { list: MuscleSuggestionDTO[]; muscle: MuscleLoadDTO['muscle']; actions: MuscleFocusActions; hideWhy?: boolean }) {
+function Rows({ list, muscle, actions, hideWhy = false, part = null }: { list: MuscleSuggestionDTO[]; muscle: MuscleLoadDTO['muscle']; actions: MuscleFocusActions; hideWhy?: boolean; part?: MusclePartId | null }) {
   const [busy, setBusy] = useState<string | null>(null);
   const quick = async (s: MuscleSuggestionDTO) => {
     if (busy || !s.last) return;
@@ -40,12 +40,13 @@ function Rows({ list, muscle, actions, hideWhy = false }: { list: MuscleSuggesti
   };
   return (
     <ul>
-      {list.map((s) => {
+      {list.map((s, i) => {
         const animated = hasMove(s.exercise);
+        const effort = effortOf(s.exercise, muscle, part);
         // Con una parte elegida, repetir «Parte: …» en cada fila sobra: solo se dice si es de los que ya haces.
         const why = hideWhy ? (s.reason === 'usual' ? suggestionWhy(s, muscle) : '') : suggestionWhy(s, muscle);
         return (
-          <li key={s.exercise.id} className="flex items-center gap-2 border-t border-grid first:border-t-0">
+          <li key={s.exercise.id} className="row-in flex items-center gap-2 border-t border-grid first:border-t-0" style={{ ['--i' as string]: i }}>
             <button type="button" className="-ml-1.5 grid h-11 w-11 flex-none place-items-center" onClick={() => actions.onInfo(s.exercise)}
               aria-label={`${animated ? 'Cómo se hace' : 'Qué trabaja'}: ${s.exercise.name}`}>
               <InfoIcon animated={animated} size={28} />
@@ -53,16 +54,24 @@ function Rows({ list, muscle, actions, hideWhy = false }: { list: MuscleSuggesti
             <span className="min-w-0 flex-1 py-1.5">
               <span className="line-clamp-2 text-[14px] font-semibold leading-snug">{shortName(s.exercise)}</span>
               <span className="block truncate text-[12px] text-ink2">{placeLabel(s.exercise)}{why && <> · <span className="font-semibold text-ink">{why}</span></>}</span>
+              {effort && (
+                <span className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-ink2">
+                  <span className="block h-1.5 w-14 flex-none overflow-hidden rounded-full bg-surface2" aria-hidden="true">
+                    <i className="bar-grow block h-full rounded-full" style={{ width: `${effort.share}%`, background: FILL[effort.level], ['--i' as string]: i }} />
+                  </span>
+                  <span className="truncate">{effort.text}</span>
+                </span>
+              )}
             </span>
             {s.last ? (
               <button type="button" disabled={busy !== null} onClick={() => void quick(s)}
-                className="inline-flex min-h-11 flex-none items-center gap-1 whitespace-nowrap rounded-full border border-line bg-surface2 px-3 text-[13px] font-bold tabular-nums disabled:opacity-60"
+                className="press vol-soft inline-flex min-h-11 flex-none items-center gap-1 whitespace-nowrap rounded-full border border-line bg-surface2 px-3 text-[13px] font-bold tabular-nums disabled:opacity-60"
                 aria-label={`Añadir ${s.exercise.name}, ${amountText(s.last, s.exercise)} (lo último que hiciste)`}>
                 <span aria-hidden className="text-accent">+</span>{busy === s.exercise.id ? 'Añadiendo…' : amountText({ ...s.last, weightKg: null }, s.exercise)}
               </button>
             ) : (
               <button type="button" onClick={() => actions.onPick(s.exercise)}
-                className="inline-flex min-h-11 flex-none items-center gap-1 whitespace-nowrap rounded-full border border-line bg-surface2 px-3 text-[13px] font-bold"
+                className="press vol-soft inline-flex min-h-11 flex-none items-center gap-1 whitespace-nowrap rounded-full border border-line bg-surface2 px-3 text-[13px] font-bold"
                 aria-label={`Añadir ${s.exercise.name}: elegir cantidad`}>
                 <span aria-hidden className="text-accent">+</span>Añadir
               </button>
@@ -107,22 +116,31 @@ function useTotal(muscle: MuscleLoadDTO['muscle']): number | null {
 function PartPicker({ muscle, parts, part, onPart, counts }: { muscle: MuscleLoadDTO['muscle']; parts: MusclePartLoadDTO[] | null; part: MusclePartId | null; onPart: (p: MusclePartId | null) => void; counts: boolean }) {
   const view = PART_SHAPES[muscle];
   const levelOf = (p: MusclePartId) => parts?.find((x) => x.part === p)?.level ?? 0;
-  const chip = (on: boolean) => `flex min-h-11 min-w-0 items-center gap-1.5 rounded-full border px-3 text-left text-[13px] font-semibold ${on ? 'border-ink bg-surface2 text-ink shadow-[inset_0_0_0_1px_var(--ink)]' : 'border-line bg-surface text-ink2'}`;
+  const [tip, setTip] = useState(true);
+  const chosen = part ? parts?.find((x) => x.part === part) : null;
+  // La parte elegida se pinta la última para que su sombra quede por encima de las demás.
+  const drawn = view ? [...view.shapes].sort((a, b) => Number(a.part === part) - Number(b.part === part)) : [];
+  const chip = (on: boolean) => `press flex min-h-11 min-w-0 items-center gap-1.5 rounded-full border px-3 text-left text-[13px] font-semibold ${on ? 'border-ink bg-surface2 text-ink shadow-[inset_0_0_0_1px_var(--ink)]' : 'border-line bg-surface text-ink2'}`;
   const half = parts?.some((p) => !Number.isInteger(p.sets));
   return (
     <div className="mt-1 border-t border-grid pt-2">
       <div className="text-[12.5px] font-bold">Sus partes <span className="font-normal text-ink2">· {counts ? 'series en los últimos 7 días' : 'elige cuál estirar'}</span></div>
       {view && (
         <>
-          <svg viewBox={`0 0 ${PART_VIEW.width} ${PART_VIEW.height}`} className="mx-auto mt-1 block h-auto w-full max-w-[300px]" aria-hidden="true">
+          <svg viewBox={`0 0 ${PART_VIEW.width} ${PART_VIEW.height}`} className="part-draw mx-auto mt-1 block h-auto w-full max-w-[300px] overflow-visible" aria-hidden="true">
+            <defs>
+              <linearGradient id="part-light" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity="0.5" /><stop offset="0.45" stopColor="#fff" stopOpacity="0.06" /><stop offset="1" stopColor="#000" stopOpacity="0.14" /></linearGradient>
+            </defs>
             {view.extras?.map((x) => x.d && <path key={x.d} d={x.d} fill="var(--body)" />)}
-            {view.shapes.map((s) => (
-              <path key={s.d} d={s.d} fill={FILL[levelOf(s.part)]} stroke={part === s.part ? 'var(--ink)' : 'var(--axis)'} strokeWidth={part === s.part ? 2.2 : 1}
-                strokeDasharray={part !== s.part && levelOf(s.part) === 0 ? '3 2' : undefined}
-                strokeLinejoin="round" style={{ cursor: 'pointer' }} onClick={() => onPart(part === s.part ? null : s.part)} />
+            {drawn.map((s) => (
+              <g key={s.d} className={`part ${part === s.part ? 'part-on' : part ? 'part-dim' : ''}`} onClick={() => { onPart(part === s.part ? null : s.part); setTip(true); }}>
+                <path d={s.d} fill={part === s.part && levelOf(s.part) === 0 ? 'var(--m1)' : FILL[levelOf(s.part)]} stroke={part === s.part ? 'var(--ink)' : 'var(--axis)'} strokeWidth={part === s.part ? 2.2 : 1}
+                  strokeDasharray={part !== s.part && levelOf(s.part) === 0 ? '3 2' : undefined} strokeLinejoin="round" />
+                <path d={s.d} fill="url(#part-light)" pointerEvents="none" />
+              </g>
             ))}
             {view.shapes.map((s) => s.label && (
-              <text key={`t${s.d}`} x={s.label[0]} y={s.label[1]} textAnchor="middle" fontSize="9" fontWeight="700" fill="var(--ink)" pointerEvents="none"
+              <text key={`t${s.d}`} x={s.label[0]} y={s.label[1]} textAnchor="middle" fontSize="9" fontWeight="700" fill="var(--ink)" pointerEvents="none" opacity={part && part !== s.part ? 0.5 : 1}
                 style={{ paintOrder: 'stroke', stroke: 'var(--surface)', strokeWidth: 2.5, strokeLinejoin: 'round' }}>{MUSCLE_PART_LABEL[s.part]}</text>
             ))}
             {view.extras?.map((x) => x.text && x.at && <text key={x.text} x={x.at[0]} y={x.at[1]} textAnchor="middle" fontSize="9" fontWeight="600" fill="var(--ink2)">{x.text}</text>)}
@@ -138,7 +156,7 @@ function PartPicker({ muscle, parts, part, onPart, counts }: { muscle: MuscleLoa
           const p = parts?.find((x) => x.part === id);
           const on = part === id;
           return (
-            <button key={id} type="button" className={chip(on)} aria-pressed={on} onClick={() => onPart(on ? null : id)}
+            <button key={id} type="button" className={chip(on)} aria-pressed={on} onClick={() => { onPart(on ? null : id); setTip(true); }}
               aria-label={p ? `${MUSCLE_PART_LABEL[id]}: ${setsText(p.sets)} series en 7 días, ${LEVEL_LABEL[p.level].toLowerCase()}` : MUSCLE_PART_LABEL[id]}>
               {on ? <span aria-hidden className="w-3 flex-none text-center">✓</span> : <LevelDot level={p?.level ?? 0} />}
               <span className="min-w-0 flex-1 truncate">{MUSCLE_PART_LABEL[id]}</span>
@@ -148,6 +166,24 @@ function PartPicker({ muscle, parts, part, onPart, counts }: { muscle: MuscleLoa
         })}
       </div>
       {half && counts && <p className="mt-1 text-[11.5px] text-muted">Media serie: un ejercicio en el que esa parte solo ayuda.</p>}
+      {/* Detalle de la parte elegida: se abre al elegirla y se puede cerrar y volver a abrir. */}
+      {part && (tip ? (
+        <div key={part} className="vol pop relative mt-2 px-3 py-2.5" role="note">
+          <button type="button" className="press absolute right-1 top-1 grid h-11 w-11 place-items-center text-ink2" aria-label="Cerrar el detalle de esta parte" onClick={() => setTip(false)}>
+            <span aria-hidden className="grid h-6 w-6 place-items-center rounded-full bg-surface2 text-[12px] font-bold">✕</span>
+          </button>
+          <div className="flex items-center gap-2 pr-10 text-[13.5px]">
+            <LevelDot level={chosen?.level ?? 0} />
+            <b className="min-w-0 flex-1">{MUSCLE_PART_LABEL[part]}</b>
+          </div>
+          {chosen && <p className="mt-0.5 text-[12.5px] font-semibold text-ink">{setsText(chosen.sets)} {chosen.sets === 1 ? 'serie' : 'series'} en 7 días · {LEVEL_LABEL[chosen.level]}</p>}
+          <p className="mt-1 text-[12.5px] leading-snug text-ink2">{PART_INFO[part]}</p>
+        </div>
+      ) : (
+        <button type="button" className="press mt-2 inline-flex min-h-11 items-center gap-1.5 text-[12.5px] font-semibold text-accent" aria-expanded={false} onClick={() => setTip(true)}>
+          <span aria-hidden className="grid h-5 w-5 place-items-center rounded-full border border-accent text-[11px]">i</span>Qué es esta parte
+        </button>
+      ))}
     </div>
   );
 }
@@ -179,10 +215,10 @@ export function MuscleFocusCard({ load, actions, onMore }: { load: MuscleLoadDTO
   const name = load.label.toLowerCase();
   const hasParts = partsOf(load.muscle).length > 0;
   const stretch = data ? stretchesOfPart(data.stretches, part, load.muscle) : { list: [], whole: false };
-  const list = !data ? [] : mode === 'stretch' ? stretch.list : suggestionsOfPart(data.suggestions, part, load.muscle);
+  const list = !data ? [] : mode === 'stretch' ? stretch.list : suggestionsOfPart(data.suggestions, part, load.muscle, part ? data.partOrder?.[part] : undefined);
   const partName = part ? MUSCLE_PART_LABEL[part].toLowerCase() : null;
   return (
-    <section id="muscle-focus" className="mt-2 scroll-mt-3 rounded-2xl border border-line px-3 py-2" aria-label={`Ejercicios para ${name}`}>
+    <section id="muscle-focus" className="vol-soft pop mt-2 scroll-mt-3 rounded-2xl border border-line bg-surface px-3 py-2" aria-label={`Ejercicios para ${name}`}>
       <h3 className="text-[14px] font-bold">{mode === 'stretch' ? 'Para estirar' : 'Para fortalecer'}: {name}</h3>
       <p className="min-h-[18px] text-[12px] text-ink2">{data && mode === 'train' ? lastWorkedText(data.daysSince) : ''}</p>
       {hasParts && <PartPicker muscle={load.muscle} parts={data?.parts ?? null} part={part} onPart={setPart} counts={mode === 'train'} />}
@@ -196,17 +232,107 @@ export function MuscleFocusCard({ load, actions, onMore }: { load: MuscleLoadDTO
         {error && !data ? <Failed retry={() => void mutate()} />
           : !data ? <RowsSkeleton rows={FOCUS_CARD_COUNT} />
             : list.length === 0 ? <p className="py-2 text-[13px] text-ink2">{part ? 'Ningún ejercicio del catálogo para esta parte.' : mode === 'stretch' ? 'Ningún estiramiento del catálogo para este músculo.' : 'Ningún ejercicio del catálogo lo trabaja como principal.'}</p>
-              : <Rows list={list.slice(0, part ? FOCUS_SHEET_COUNT : FOCUS_CARD_COUNT)} muscle={load.muscle} actions={actions} hideWhy={part !== null && mode === 'train'} />}
+              : <Rows list={list.slice(0, part ? FOCUS_SHEET_COUNT : FOCUS_CARD_COUNT)} muscle={load.muscle} actions={actions} hideWhy={part !== null && mode === 'train'} part={mode === 'train' ? part : null} key={`${mode}-${part ?? 'todo'}`} />}
         {mode === 'stretch' && list.length > 0 && <p className="pb-1 text-[12px] text-muted">{STRETCH_NOTE}</p>}
         {mode === 'train' && load.muscle === 'cuello' && list.length > 0 && <p className="pb-1 text-[12px] text-muted">{NECK_NOTE}</p>}
       </div>
       <div className="mt-1 flex flex-col gap-2 border-t border-grid pt-2 sm:flex-row">
-        <button type="button" className="btn-lg min-w-0 flex-1" onClick={actions.onAll}>
-          <span className="truncate">Ver {total === null ? 'todos los' : `los ${total}`} ejercicios en el buscador →</span>
+        <button type="button" className="btn-lg press min-w-0 flex-1" onClick={() => actions.onAll(mode === 'train' ? part : null)}>
+          <span className="truncate">{part && mode === 'train' ? `Ver todos los de esta parte en el buscador →` : `Ver ${total === null ? 'todos los' : `los ${total}`} ejercicios en el buscador →`}</span>
         </button>
-        <button type="button" className="btn-lg min-w-0 flex-1" onClick={onMore}><span className="truncate">Ver todo sobre este músculo</span></button>
+        <button type="button" className="btn-lg press min-w-0 flex-1" onClick={onMore}><span className="truncate">Ver todo sobre este músculo</span></button>
       </div>
     </section>
+  );
+}
+
+const TIP_CHEVRON = <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>;
+
+/**
+ * Etiqueta del músculo tocado, con su detalle desplegable: cerrada es una línea (nombre, carga y un avance del mejor
+ * ejercicio); abierta, un panel con volumen que sale por encima de lo de debajo (no empuja nada) con la carga, la última
+ * vez, sus partes en barras, qué le dedica el mejor ejercicio y un botón para añadirlo. Se abre y se cierra con la
+ * etiqueta, con ✕ o con Esc, y se cierra sola al tocar otro músculo.
+ */
+export function MuscleTip({ load, loadLine, actions }: { load: MuscleLoadDTO | null; loadLine: string; actions: MuscleFocusActions }) {
+  const { data } = useFocus(load?.muscle ?? null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => { setOpen(false); }, [load?.muscle]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+  if (!load) {
+    return <div className="mt-1 flex min-h-[52px] items-center rounded-2xl bg-surface2 px-3 py-1 text-[13px] text-ink2" aria-live="polite">Toca un músculo para ver cuánto lo has trabajado y sus mejores ejercicios.</div>;
+  }
+  const best = data?.muscle === load.muscle ? data.suggestions[0] : undefined;
+  const effort = best ? effortOf(best.exercise, load.muscle) : null;
+  const top = Math.max(1, ...(data?.parts ?? []).map((p) => p.sets));
+  const go = () => { setOpen(false); document.getElementById('muscle-focus')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  return (
+    <div className="relative mt-1" aria-live="polite">
+      <button type="button" aria-expanded={open} aria-controls="muscle-tip" onClick={() => setOpen(!open)}
+        className={`press flex min-h-[52px] w-full items-center gap-2 rounded-2xl px-3 py-1 text-left ${open ? 'bg-surface shadow-[inset_0_0_0_1.5px_var(--ink)]' : 'vol-soft bg-surface2'}`}>
+        <LevelDot level={load.level} />
+        <span className="min-w-0 flex-1 text-[13.5px] leading-tight"><b>{load.label}</b><span className="block truncate text-[12.5px] text-ink2">{loadLine}</span></span>
+        {best && !open && (
+          <span className="flex max-w-[46%] flex-none flex-col items-end text-right text-[12px] leading-tight">
+            <span className="max-w-full truncate font-semibold text-ink">{shortName(best.exercise)}</span>
+            <span className="whitespace-nowrap text-ink2">{best.reason === 'usual' ? 'Lo sueles hacer' : 'Prueba este'}</span>
+          </span>
+        )}
+        <span className={`grid h-8 w-8 flex-none place-items-center rounded-full bg-surface text-accent shadow-[0_0_0_1px_var(--line)] transition-transform duration-300 ${open ? 'rotate-180' : ''}`}>{TIP_CHEVRON}</span>
+        <span className="sr-only">{open ? 'Cerrar el detalle' : 'Ver el detalle'}</span>
+      </button>
+      {open && (
+        <div id="muscle-tip" className="vol pop absolute inset-x-0 top-full z-30 mt-1.5 p-3" role="group" aria-label={`Detalle de ${load.label.toLowerCase()}`}>
+          <div className="flex items-start gap-2">
+            <p className="min-w-0 flex-1 text-[13px] text-ink2"><b className="text-ink first-letter:uppercase">{loadLine}</b>{data ? ` ${lastWorkedText(data.daysSince)}` : ''}</p>
+            <button type="button" className="press -mr-1.5 -mt-1.5 grid h-11 w-11 flex-none place-items-center" aria-label="Cerrar el detalle" onClick={() => setOpen(false)}>
+              <span aria-hidden className="grid h-6 w-6 place-items-center rounded-full bg-surface2 text-[12px] font-bold text-ink2">✕</span>
+            </button>
+          </div>
+          {data && data.parts.length > 0 && (
+            <div className="mt-2">
+              <div className="text-[12px] font-bold">Por partes <span className="font-normal text-ink2">· series en 7 días</span></div>
+              <ul className="mt-1 flex flex-col gap-1.5">
+                {data.parts.map((p, i) => (
+                  <li key={p.part} className="row-in flex items-center gap-2 text-[12.5px]" style={{ ['--i' as string]: i }}>
+                    <span className="w-[68px] flex-none truncate font-semibold">{p.label}</span>
+                    <span className="block h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-surface2 shadow-[inset_0_1px_2px_rgba(0,0,0,0.12)]" aria-hidden="true">
+                      <i className="bar-grow block h-full rounded-full" style={{ width: `${Math.max(p.sets > 0 ? 6 : 0, (p.sets / top) * 100)}%`, background: FILL[p.level], ['--i' as string]: i }} />
+                    </span>
+                    <span className="w-[62px] flex-none text-right tabular-nums text-ink2">{setsText(p.sets)} {p.sets === 1 ? 'serie' : 'series'}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {best ? (
+            <div className="mt-2.5 border-t border-grid pt-2">
+              <div className="text-[12px] font-bold">{best.reason === 'usual' ? 'Lo que sueles hacer' : 'Para trabajarlo, prueba'}</div>
+              <div className="mt-1 flex items-center gap-2">
+                <button type="button" className="press -ml-1.5 grid h-11 w-11 flex-none place-items-center" onClick={() => actions.onInfo(best.exercise)} aria-label={`Cómo se hace: ${best.exercise.name}`}>
+                  <InfoIcon animated={hasMove(best.exercise)} size={28} />
+                </button>
+                <span className="min-w-0 flex-1">
+                  <span className="line-clamp-2 text-[14px] font-semibold leading-snug">{shortName(best.exercise)}</span>
+                  <span className="block truncate text-[12px] text-ink2">{placeLabel(best.exercise)}{effort ? ` · ${effort.text.toLowerCase()}` : ''}</span>
+                </span>
+                <button type="button" className="press vol-soft inline-flex min-h-11 flex-none items-center gap-1 whitespace-nowrap rounded-full border border-line bg-surface2 px-3 text-[13px] font-bold tabular-nums"
+                  onClick={() => { setOpen(false); if (best.last) void actions.onQuick(best.exercise, best.last); else actions.onPick(best.exercise); }}
+                  aria-label={best.last ? `Añadir ${best.exercise.name}, ${amountText(best.last, best.exercise)} (lo último que hiciste)` : `Añadir ${best.exercise.name}: elegir cantidad`}>
+                  <span aria-hidden className="text-accent">+</span>{best.last ? amountText({ ...best.last, weightKg: null }, best.exercise) : 'Añadir'}
+                </button>
+              </div>
+            </div>
+          ) : !data && <div className="skel mt-2.5 h-11" role="status" aria-label="Cargando" />}
+          <button type="button" className="btn-lg btn-primary press mt-2.5 w-full" onClick={go}>Ver todos sus ejercicios ↓</button>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -259,7 +385,7 @@ export function MuscleSheet({ load, week, actions, onClose }: { load: MuscleLoad
             </div>
           </>
         )}
-        <button type="button" className="btn-lg w-full" onClick={actions.onAll}>
+        <button type="button" className="btn-lg press w-full" onClick={() => actions.onAll()}>
           <span className="truncate">Ver {total === null ? 'todos los' : `los ${total}`} ejercicios en el buscador →</span>
         </button>
       </div>

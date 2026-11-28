@@ -163,8 +163,10 @@ export const suggestionsIn = (list: readonly MuscleSuggestionDTO[], place: Place
  * Las sugerencias que trabajan una PARTE del músculo (o todas si no se ha elegido), sin cambiar el orden del servidor.
  * Un estiramiento que no nombra ninguna parte de ese músculo lo estira entero: vale para cualquiera de sus partes.
  */
-export function suggestionsOfPart(list: readonly MuscleSuggestionDTO[], part: MusclePartId | null, muscle: MuscleId): MuscleSuggestionDTO[] {
+export function suggestionsOfPart(list: readonly MuscleSuggestionDTO[], part: MusclePartId | null, muscle: MuscleId, order?: readonly string[]): MuscleSuggestionDTO[] {
   if (!part) return [...list];
+  // Con el orden que da el servidor para esa parte (lo que más la trabaja, delante), se respeta tal cual.
+  if (order) return order.map((id) => list.find((s) => s.exercise.id === id)).filter((s): s is MuscleSuggestionDTO => Boolean(s));
   return list.filter((s) => s.exercise.parts.includes(part) || (s.exercise.stretch && !s.exercise.parts.some((p) => muscleOfPart(p) === muscle)));
 }
 
@@ -227,17 +229,20 @@ const normalize = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLo
  * Lista del selector: por texto (sin tildes ni mayúsculas), material y músculo, todo a la vez. Con músculo, primero
  * los que lo tienen de principal; después, por nombre.
  */
-export function filterExercises(catalog: readonly ExerciseDTO[], f: { query?: string; place?: PlaceFilter | null; muscle?: MuscleId | null }): ExerciseDTO[] {
+export function filterExercises(catalog: readonly ExerciseDTO[], f: { query?: string; place?: PlaceFilter | null; muscle?: MuscleId | null; part?: MusclePartId | null }): ExerciseDTO[] {
   const words = normalize(f.query ?? '').split(/\s+/).filter(Boolean);
   const rank = (e: ExerciseDTO) => (f.muscle && e.primaryMuscles.includes(f.muscle) ? 0 : 1);
+  // Con una parte elegida, primero lo que más esfuerzo le dedica (números de la API).
+  const toPart = (e: ExerciseDTO) => { const m = f.muscle && f.part ? e.focus?.find((x) => x.muscle === f.muscle) : null; return m ? m.share * (m.parts.find((p) => p.part === f.part)?.share ?? 0) : 0; };
   return catalog
     .filter((e) => {
       const name = normalize(e.name);
       return words.every((w) => name.includes(w))
         && (!f.place || inPlace(e, f.place))
-        && (!f.muscle || e.primaryMuscles.includes(f.muscle) || e.secondaryMuscles.includes(f.muscle));
+        && (!f.muscle || e.primaryMuscles.includes(f.muscle) || e.secondaryMuscles.includes(f.muscle))
+        && (!f.part || e.parts.includes(f.part));
     })
-    .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, 'es'));
+    .sort((a, b) => rank(a) - rank(b) || toPart(b) - toPart(a) || a.name.localeCompare(b.name, 'es'));
 }
 
 /** Un ejercicio se mide en minutos (cardio), en series × segundos (isométrico) o en series × repeticiones. */
@@ -338,8 +343,26 @@ export function levelHelp(scope: 'day' | 'week', period?: { weeks: number; when:
   const [mid, high, when] = scope === 'day' ? [3, 6, 'ese día'] : [Math.round(5 * k), Math.round(10 * k), period?.when ?? 'en 7 días'];
   return `Ligero: menos de ${mid} series ${when} en ese músculo. Medio: de ${mid} a ${high - 1}. Intenso: ${high} o más. Una serie cuenta entera para el músculo principal y media para los de apoyo; 10 min de cardio pintan como una serie.`;
 }
-/** Niveles para la mini figura de un ejercicio suelto: principales fuerte, de apoyo suave. Solo es cómo se pinta. */
-export function exerciseLevels(e: Pick<ExerciseDTO, 'primaryMuscles' | 'secondaryMuscles'>): MuscleLevels {
+/** Cuánto trabaja un músculo en un ejercicio, en una palabra (nivel de `ExerciseDTO.focus`). */
+export const FOCUS_WORD: Record<1 | 2 | 3, string> = { 3: 'Mucho', 2: 'Bastante', 1: 'Algo' };
+
+/**
+ * Lo que un ejercicio le dedica a un músculo y, si se mira una parte, a esa parte: «Pecho: mucho» o «75 % va a esta
+ * parte». Vacío si el ejercicio no trabaja ese músculo. Los números son los de la API.
+ */
+export function effortOf(e: Pick<ExerciseDTO, 'focus'>, muscle: MuscleId, part: MusclePartId | null = null): { share: number; level: 1 | 2 | 3; text: string } | null {
+  const f = e.focus?.find((x) => x.muscle === muscle);
+  if (!f) return null;
+  const p = part ? f.parts.find((x) => x.part === part) : null;
+  return p ? { share: p.share, level: f.level, text: `${p.share} % va a esta parte` } : { share: f.share, level: f.level, text: `Lo trabaja ${FOCUS_WORD[f.level].toLowerCase()}` };
+}
+
+/**
+ * Niveles para la figura de un ejercicio suelto: lo que la API dice que trabaja cada músculo (mucho, bastante, algo).
+ * Con una copia vieja del catálogo, sin ese dato: principales fuerte y de apoyo suave. Solo es cómo se pinta.
+ */
+export function exerciseLevels(e: Pick<ExerciseDTO, 'primaryMuscles' | 'secondaryMuscles'> & { focus?: ExerciseDTO['focus'] }): MuscleLevels {
+  if (e.focus?.length) return Object.fromEntries(e.focus.map((f) => [f.muscle, f.level]));
   const out: MuscleLevels = {};
   for (const m of e.secondaryMuscles) out[m] = 1;
   for (const m of e.primaryMuscles) out[m] = 3;

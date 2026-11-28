@@ -123,3 +123,8 @@ Móvil primero. Una sola página con cuatro pestañas (Chat · Hoy · Ejercicio 
 - `ExercisePicker` — quinto filtro «Estirar» (un estiramiento solo sale ahí, no en «En casa») y los 14 músculos más
   «Todos» en rejilla de cinco.
 - Un músculo nuevo con partes: su entrada en `PART_SHAPES` (hay test que lo exige).
+- `components/FocusBars.tsx` — «qué trabaja y cuánto» un ejercicio: una barra por músculo (`ExerciseDTO.focus`) y, al tocar uno con partes,
+  su reparto. `MuscleTip` (en `MuscleFocus.tsx`) es la etiqueta del músculo tocado con su detalle desplegable, que sale por encima.
+  La figura de un ejercicio suelto y el cuerpo del panel de añadir pintan el reparto (`focus`), no la carga.
+- Efectos de Ejercicio en `globals.css`: `.vol` / `.vol-soft` (volumen), `.pop`, `.row-in`, `.bar-grow`, `.press`, `.part-on` / `.part-dim`.
+  Cualquier animación nueva se anula en el bloque `prefers-reduced-motion`.

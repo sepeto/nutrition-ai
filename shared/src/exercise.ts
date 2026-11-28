@@ -91,6 +91,14 @@ export type MuscleLevel = 0 | 1 | 2 | 3;
 /** Nivel por músculo: el contrato que pinta el cuerpo (2D o 3D), igual para Hoy, Semana y la vista previa. */
 export type MuscleLevels = Partial<Record<MuscleId, MuscleLevel>>;
 
+/** Cómo se reparte un músculo entre sus partes en un ejercicio: tanto por ciento de cada una (suman 100). */
+export interface PartShareDTO { part: MusclePartId; label: string; share: number }
+/**
+ * Cuánto trabaja un músculo en UN ejercicio, comparado con el que más trabaja en él (`share`, 0-100; el principal
+ * es 100) y su nivel para pintarlo (3 mucho · 2 bastante · 1 algo). No es carga acumulada: es el reparto del esfuerzo.
+ */
+export interface ExerciseFocusDTO { muscle: MuscleId; label: string; share: number; level: 1 | 2 | 3; parts: PartShareDTO[] }
+
 export interface ExerciseDTO {
   id: string;
   name: string;
@@ -107,6 +115,8 @@ export interface ExerciseDTO {
   parts: MusclePartId[];
   /** Es un estiramiento: se apunta en series × segundos, suma sus pocas kcal y NO suma carga (series, color ni «última vez»). */
   stretch: boolean;
+  /** Qué músculos trabaja y cuánto cada uno, del que más al que menos, con el reparto entre sus partes. Lo calcula `services`. */
+  focus: ExerciseFocusDTO[];
   /** Clave de la animación propia del movimiento («Cómo se hace»), o null si no tiene. */
   animation: MoveAnimationId | null;
   /** ESTIMATED = lo propuso un agente (nombre, tipo, MET y músculos), sin contrastar. */
@@ -203,6 +213,8 @@ export interface ExercisePreviewDTO {
   secondaryMuscles: MuscleId[];
   muscles: MuscleLoadDTO[];
   levels: MuscleLevels;
+  /** Cuánto trabaja cada músculo en lo que se está apuntando (el reparto del esfuerzo, no la carga acumulada). */
+  focus: MuscleLevels;
 }
 
 /** Un ejercicio que la persona ya ha hecho (últimos 90 días): cuántas veces y la última cantidad, para proponerla. */
@@ -247,6 +259,8 @@ export interface MuscleFocusDTO {
   daysSince: number | null;
   /** TODOS los ejercicios del catálogo que lo trabajan como principal (sin estiramientos), del más al menos interesante. */
   suggestions: MuscleSuggestionDTO[];
+  /** Para cada parte, los ids de `suggestions` que la trabajan, del que más la trabaja al que menos (lo que ya haces, delante). */
+  partOrder: Partial<Record<MusclePartId, string[]>>;
 }
 
 /**

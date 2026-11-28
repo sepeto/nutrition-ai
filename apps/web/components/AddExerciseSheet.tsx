@@ -6,7 +6,7 @@
 // lo abre (`submit`): crear una sesión, añadir a una existente o añadir a un día de la rutina. La cabecera dice
 // siempre a qué se añade (`context`), y nada salta de sitio mientras se calcula: las líneas de resultado tienen su alto reservado.
 import { useRef, useState } from 'react';
-import type { ExerciseAmount, ExerciseDTO, MuscleId } from '@nutrition/shared';
+import type { ExerciseAmount, ExerciseDTO, MuscleId, MusclePartId } from '@nutrition/shared';
 import { newClientId } from '@/lib/clientLog';
 import { amountText, defaultAmount, kcalText, toEntryInput, workedText } from '@/lib/exerciseLogic';
 import { friendlyError, usePreview } from '@/lib/usePreview';
@@ -27,6 +27,7 @@ export interface AddExerciseProps {
   context?: string;
   /** Abre el selector ya filtrado por este músculo. */
   initialMuscle?: MuscleId | null;
+  initialPart?: MusclePartId | null;
   /** Abre directamente en las cantidades de este ejercicio (elegido fuera, p. ej. en las sugerencias de un músculo). */
   initialExercise?: ExerciseDTO;
   /** Sesión a la que se añade, si ya existe: la vista previa se calcula con el peso de esa sesión. */
@@ -40,7 +41,7 @@ export interface AddExerciseProps {
   onClose: () => void;
 }
 
-export function AddExerciseSheet({ title = 'Añadir ejercicio', context, initialMuscle = null, initialExercise, workoutId, submit, onClose }: AddExerciseProps) {
+export function AddExerciseSheet({ title = 'Añadir ejercicio', context, initialMuscle = null, initialPart = null, initialExercise, workoutId, submit, onClose }: AddExerciseProps) {
   const [chain, setChain] = useState<DraftEntry[]>([]);
   const [current, setCurrent] = useState<DraftEntry | null>(() => (initialExercise ? { key: 0, exercise: initialExercise, amount: defaultAmount(initialExercise) } : null));
   const [info, setInfo] = useState<ExerciseDTO | null>(null);
@@ -142,7 +143,7 @@ export function AddExerciseSheet({ title = 'Añadir ejercicio', context, initial
             <div className={`grid items-center gap-3 ${animated ? 'grid-cols-[1.15fr_1fr]' : ''}`}>
               {animated && current.exercise.animation && <MoveAnimation id={current.exercise.animation} primary={current.exercise.primaryMuscles} secondary={current.exercise.secondaryMuscles} cues={false} />}
               <div className={`transition-opacity duration-200 ${preview.loading ? 'opacity-70' : ''}`}>
-                <BodyFigure levels={data?.levels ?? {}} size={animated ? 150 : 190} viewer={animated ? 200 : 240} compact />
+                <BodyFigure levels={data?.focus ?? data?.levels ?? {}} size={animated ? 150 : 190} viewer={animated ? 200 : 240} compact />
               </div>
             </div>
             {/* Dos líneas reservadas: el texto cambia entre «Calculando» y los músculos sin mover lo de debajo. */}
@@ -171,7 +172,7 @@ export function AddExerciseSheet({ title = 'Añadir ejercicio', context, initial
                 <div className="section !mx-0">Añadir otro</div>
               </section>
             )}
-            <ExercisePicker initialMuscle={initialMuscle} onPick={(e, recent) => pick(e, recent?.last)} onQuick={quick} onInfo={setInfo} />
+            <ExercisePicker initialMuscle={initialMuscle} initialPart={initialPart} onPick={(e, recent) => pick(e, recent?.last)} onQuick={quick} onInfo={setInfo} />
           </div>
         )}
       </Sheet>

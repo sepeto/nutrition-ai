@@ -8,7 +8,7 @@
 // Todo sale de /api/exercise/*: aquí no se calcula ni una kcal.
 import { useEffect, useRef, useState } from 'react';
 import useSWR, { mutate as mutateGlobal } from 'swr';
-import { LOAD_PERIOD_LABEL, LOAD_PERIODS, MUSCLE_LABEL, MUSCLES, type ExerciseDayDTO, type ExerciseDTO, type LoadPeriod, type MuscleId, type RoutineTodayDTO, type WeeklyExerciseDTO, type WorkoutDTO } from '@nutrition/shared';
+import { LOAD_PERIOD_LABEL, LOAD_PERIODS, MUSCLE_LABEL, MUSCLES, type ExerciseDayDTO, type ExerciseDTO, type LoadPeriod, type MuscleId, type MusclePartId, type RoutineTodayDTO, type WeeklyExerciseDTO, type WorkoutDTO } from '@nutrition/shared';
 import { fetcher, sendExercise } from '@/lib/api';
 import { newClientId } from '@/lib/clientLog';
 import { PERIOD_WHEN, amountText, dayPhrase, effectiveToday, kcalText, lateNightNote, loadText, setsDelta, setsText, toEntryInput, weekBarScale, weekdayName, workedText } from '@/lib/exerciseLogic';
@@ -18,8 +18,7 @@ import { friendlyError } from '@/lib/usePreview';
 import { AddExerciseSheet, type DraftEntry } from './AddExerciseSheet';
 import { ExerciseInfoSheet, InfoIcon, hasMove } from './ExerciseInfo';
 import { BodyFigure } from './BodyFigure';
-import { MuscleFocusCard, MuscleSheet, useFocus, type MuscleFocusActions } from './MuscleFocus';
-import { previewLead, shortName } from '@/lib/exerciseLogic';
+import { MuscleFocusCard, MuscleSheet, MuscleTip, type MuscleFocusActions } from './MuscleFocus';
 import { LevelDot } from './MuscleMap';
 import { RoutineEditor } from './RoutineEditor';
 import { Sheet } from './Sheet';
@@ -211,7 +210,7 @@ function ViewSkeleton() {
   );
 }
 
-type Adding = { muscle: MuscleId | null; exercise?: ExerciseDTO };
+type Adding = { muscle: MuscleId | null; part?: MusclePartId | null; exercise?: ExerciseDTO };
 
 export function ExerciseView() {
   const { data: meta } = useSWR<{ today: string; timezone?: string }>('/api/meta', fetcher);
@@ -243,7 +242,6 @@ export function ExerciseView() {
   const { data: day, error: dayError, mutate: retryDay } = useSWR<ExerciseDayDTO>(dayKey, fetcher, { keepPreviousData: true });
   const { data: week } = useSWR<WeeklyExerciseDTO>(today ? `/api/exercise/week?end=${today}&period=${period}` : null, fetcher, { keepPreviousData: true });
   // Avance en la etiqueta del músculo tocado: su mejor ejercicio (la misma petición que usa la tarjeta de debajo).
-  const { data: focus } = useFocus(muscle);
   const viewport = useViewport();
   // Se piden ya: cuando se abra el panel de añadir, el catálogo y «lo que sueles hacer» están listos y nada salta.
   useCatalog();
@@ -308,7 +306,7 @@ export function ExerciseView() {
     },
     onPick: (exercise) => { setMuscleSheet(false); setAdding({ muscle: null, exercise }); },
     onInfo: setInfo,
-    onAll: () => { setMuscleSheet(false); setAdding({ muscle }); },
+    onAll: (part) => { setMuscleSheet(false); setAdding({ muscle, part: part ?? null }); },
   };
 
   return (
@@ -354,25 +352,8 @@ export function ExerciseView() {
               <BodyFigure levels={showWeek ? week.levels : day.levels} selected={muscle} onSelect={(m) => setMuscle(m === null || muscle === m ? null : m)}
                 size={Math.min(300, viewer)} viewer={viewer} scope={showWeek ? 'week' : 'day'} period={showWeek ? { weeks: Math.max(1, week.days / 7), when } : undefined} />
 
-              {/* Etiqueta del músculo tocado, en su propia línea. Alto fijo: al seleccionar no se mueve nada de lo de debajo. */}
-              <div className="mt-1 flex min-h-[52px] items-center gap-2 rounded-2xl bg-surface2 px-3 py-1" aria-live="polite">
-                {selected ? (
-                  <>
-                    <LevelDot level={selected.level} />
-                    <span className="min-w-0 flex-1 text-[13.5px] leading-tight"><b>{selected.label}</b><span className="block text-[12.5px] text-ink2">{loadText(selected, showWeek ? 'week' : 'day', when)}</span></span>
-                    {focus?.muscle === selected.muscle && focus.suggestions[0] && (
-                      <button type="button" className="flex min-h-11 max-w-[64%] flex-none flex-col items-end justify-center text-right text-[12px] leading-tight"
-                        aria-label={`${previewLead(focus.suggestions[0])}: ${focus.suggestions[0].exercise.name}. Ver los ejercicios para ${selected.label.toLowerCase()}`}
-                        onClick={() => document.getElementById('muscle-focus')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
-                        <span className="flex max-w-full items-baseline gap-1"><span className="truncate font-semibold text-ink">{shortName(focus.suggestions[0].exercise)}</span></span>
-                        <span className="whitespace-nowrap font-bold text-accent">{previewLead(focus.suggestions[0])} · ver más ↓</span>
-                      </button>
-                    )}
-                  </>
-                ) : (
-                  <span className="min-w-0 flex-1 text-[13px] text-ink2">Toca un músculo para ver cuánto lo has trabajado y sus mejores ejercicios.</span>
-                )}
-              </div>
+              {/* Etiqueta del músculo tocado y su detalle desplegable. El detalle sale por encima: no mueve lo de debajo. */}
+              <MuscleTip load={selected ?? null} loadLine={selected ? loadText(selected, showWeek ? 'week' : 'day', when) : ''} actions={focusActions} />
               {selected && <MuscleFocusCard key={selected.muscle} load={selected} actions={focusActions} onMore={() => setMuscleSheet(true)} />}
               {/* Todos los músculos como botones para teclado y lector de pantalla (la figura es decorativa). */}
               <ul className="sr-only" aria-label="Músculos">
@@ -417,7 +398,7 @@ export function ExerciseView() {
         </button>
       </div>
 
-      {adding && <AddExerciseSheet context={`Añadir a: ${phrase}`} initialMuscle={adding.muscle} initialExercise={adding.exercise} submit={saveSession} onClose={() => setAdding(null)} />}
+      {adding && <AddExerciseSheet context={`Añadir a: ${phrase}`} initialMuscle={adding.muscle} initialPart={adding.part} initialExercise={adding.exercise} submit={saveSession} onClose={() => setAdding(null)} />}
       {editingRoutine && (
         <Sheet title="Mi rutina" subtitle="Qué haces cada día de la semana" onClose={() => setEditingRoutine(false)}>
           <RoutineEditor onDone={() => setEditingRoutine(false)} />

@@ -594,3 +594,28 @@ Pedido por el usuario tras validar un borrador (`docs/maqueta-subgrupos-muscular
   - *Qué estiramientos se ven con una parte elegida lo decide la web* (`stretchesOfPart`): es un filtro de lo que ya
     mandó el servidor, no un cálculo; si la parte no tiene ninguno propio se enseñan los demás y se dice.
   - *Lo elegido se marca con tinta y ✓, nunca con rojo*, en la tarjeta, el buscador y la ficha: el rojo es carga.
+
+## 2026-11-28 · Cuánto trabaja cada músculo en un ejercicio, y cómo se reparte entre sus partes
+
+Petición: «en las flexiones aparece como que trabaja todos los músculos igual, ligero, cuando obviamente el tríceps y
+el pecho se trabajan más que el hombro y los abdominales», y que cada ejercicio diga en qué proporción trabaja los subgrupos.
+
+- **Dos cosas distintas que antes se pintaban igual.** La *carga* (series acumuladas en el día o la semana) no cambia:
+  una serie cuenta entera para el principal y media para el de apoyo, y de ahí salen los niveles ligero / medio / intenso.
+  Lo nuevo es el *reparto del esfuerzo* de un ejercicio (`ExerciseDTO.focus`): cuánto trabaja cada músculo comparado con
+  el que más (100 %) y su nivel «mucho / bastante / algo». Con 2 × 10 flexiones la carga da «ligero» en los cuatro
+  músculos, y es correcto; lo que se quería ver al elegir un ejercicio es el reparto, así que el panel de añadir, la
+  ficha «Cómo se hace» y las miniaturas pintan ahora `focus`.
+- **De dónde sale: del orden en el catálogo, no de un modelo.** Los músculos de cada ejercicio están guardados por orden
+  de importancia. Principales: 100 · 85 · 70 %; de apoyo: 50 · 40 · 30 · 25 %. Sin columna nueva ni migración; un
+  ejercicio estimado por el chat usa el orden que dio el agente. Es orientativo, como los MET.
+- **Partes:** lo que el ejercicio nombra se lleva la mayor parte (una parte 75 %; dos, 50 y 35 %) y el resto se reparte
+  como en un gesto normal de ese músculo (`DEFAULT_PART_SHARE`: pecho 25 / 50 / 25, hombro 50 / 30 / 20, glúteo 75 / 25).
+  Siempre suman 100.
+- **No se tocó la carga por series** aunque el reparto invitaba a ponderarla: la zona orientativa (10-20 series por
+  músculo y semana) está definida contando series enteras y medias; ponderar la dejaría sin referencia.
+- **Con una parte elegida**, el orden lo da el servidor (`partOrder`): lo que ya haces y, después, lo que más esfuerzo le
+  dedica a esa parte. El buscador también filtra por parte.
+- **Detalles que se abren y se cierran**, nunca empujan lo de debajo: el del músculo sale por encima (`MuscleTip`) y el
+  de la parte dentro de la tarjeta. Efectos (`.vol`, `.pop`, `.bar-grow`, `.part-on`) en `globals.css`, todos anulados
+  con `prefers-reduced-motion`.

@@ -5,11 +5,11 @@ import { CatalogEntryInputSchema, RoutineInputSchema, type ExerciseDTO, type Rou
 import {
   AMOUNT_PRESETS, amountMode, amountText, defaultAmount, exerciseLevels, filterExercises, groupByWeekday, loadText, muscleNames, newRoutineRow, nudge, parseAmount,
   routineToRows, rowAmount, rowsToRoutineInput, toEntryInput, weekBarScale, weekdayName, withAmount, workoutTitle,
-  correctedAmount, dayPhrase, lastWorkedText, placeLabel, suggestionsIn, REASON_LABEL, PERIOD_WHEN, setsDelta, effectiveToday, entryPatch, kcalText, lateNightNote, LEVEL_LABEL, levelHelp, sessionKind, starterExercises, workedText, shortName, suggestionWhy, suggestionsOfPart, stretchesOfPart, previewLead, stretchLead, isNeckHold,
+  correctedAmount, dayPhrase, lastWorkedText, placeLabel, suggestionsIn, REASON_LABEL, PERIOD_WHEN, setsDelta, effectiveToday, entryPatch, kcalText, lateNightNote, LEVEL_LABEL, levelHelp, sessionKind, starterExercises, workedText, shortName, suggestionWhy, suggestionsOfPart, stretchesOfPart, previewLead, stretchLead, isNeckHold, effortOf,
 } from '../lib/exerciseLogic';
 
 const ex = (over: Partial<ExerciseDTO> & { id: string; name: string }): ExerciseDTO => ({
-  kind: 'STRENGTH', met: 5, secondsPerRep: 3, primaryMuscles: [], secondaryMuscles: [], equipment: 'NONE', videoUrl: null, animation: null, source: 'CATALOG', parts: [], stretch: false, ...over,
+  kind: 'STRENGTH', met: 5, secondsPerRep: 3, primaryMuscles: [], secondaryMuscles: [], equipment: 'NONE', videoUrl: null, animation: null, source: 'CATALOG', parts: [], stretch: false, focus: [], ...over,
 });
 const flexiones = ex({ id: 'f', name: 'Flexiones', primaryMuscles: ['pecho', 'triceps'], secondaryMuscles: ['hombros'] });
 const press = ex({ id: 'p', name: 'Press de hombros', primaryMuscles: ['hombros'], secondaryMuscles: ['triceps'], equipment: 'DUMBBELLS' });
@@ -352,5 +352,36 @@ describe('partes del músculo y estiramientos', () => {
     expect(amountMode(puerta)).toBe('hold');
     expect(defaultAmount(puerta)).toEqual({ minutes: null, sets: 2, reps: 30, weightKg: null });
     expect(defaultAmount(puerta, { minutes: null, sets: 3, reps: 20, weightKg: null })).toMatchObject({ sets: 3, reps: 20 });
+  });
+});
+
+describe('lo que un ejercicio le dedica a cada músculo y a cada parte (números de la API)', () => {
+  const focus: ExerciseDTO['focus'] = [
+    { muscle: 'pecho', label: 'Pecho', share: 100, level: 3, parts: [{ part: 'pecho.superior', label: 'Superior', share: 75 }, { part: 'pecho.medio', label: 'Medio', share: 17 }, { part: 'pecho.inferior', label: 'Inferior', share: 8 }] },
+    { muscle: 'hombros', label: 'Hombros', share: 50, level: 2, parts: [] },
+    { muscle: 'abdominales', label: 'Abdominales', share: 40, level: 1, parts: [] },
+  ];
+  const inclinado = ex({ id: 'i', name: 'Press inclinado', primaryMuscles: ['pecho'], secondaryMuscles: ['hombros', 'abdominales'], parts: ['pecho.superior'], focus });
+  const banca = ex({ id: 'b', name: 'Press de banca', primaryMuscles: ['pecho'], parts: ['pecho.medio', 'pecho.superior'],
+    focus: [{ muscle: 'pecho', label: 'Pecho', share: 100, level: 3, parts: [{ part: 'pecho.medio', label: 'Medio', share: 50 }, { part: 'pecho.superior', label: 'Superior', share: 35 }, { part: 'pecho.inferior', label: 'Inferior', share: 15 }] }] });
+
+  it('la figura de un ejercicio se pinta con sus tres niveles, no «principal / apoyo»', () => {
+    expect(exerciseLevels(inclinado)).toEqual({ pecho: 3, hombros: 2, abdominales: 1 });
+    expect(exerciseLevels({ primaryMuscles: ['pecho'], secondaryMuscles: ['hombros'] })).toEqual({ pecho: 3, hombros: 1 }); // copia vieja del catálogo
+  });
+
+  it('el texto de la fila: del músculo entero o de la parte que se mira', () => {
+    expect(effortOf(inclinado, 'pecho')).toEqual({ share: 100, level: 3, text: 'Lo trabaja mucho' });
+    expect(effortOf(inclinado, 'hombros')).toMatchObject({ share: 50, text: 'Lo trabaja bastante' });
+    expect(effortOf(inclinado, 'pecho', 'pecho.superior')).toEqual({ share: 75, level: 3, text: '75 % va a esta parte' });
+    expect(effortOf(inclinado, 'biceps')).toBeNull();
+  });
+
+  it('el buscador filtra por parte y pone delante lo que más le dedica; la tarjeta respeta el orden del servidor', () => {
+    expect(filterExercises([banca, inclinado], { muscle: 'pecho', part: 'pecho.superior' }).map((e) => e.id)).toEqual(['i', 'b']);
+    expect(filterExercises([banca, inclinado], { muscle: 'pecho', part: 'pecho.inferior' })).toEqual([]);
+    const list = [{ exercise: banca, reason: 'primary' as const, last: null }, { exercise: inclinado, reason: 'primary' as const, last: null }];
+    expect(suggestionsOfPart(list, 'pecho.superior', 'pecho', ['i', 'b', 'no-esta']).map((s) => s.exercise.id)).toEqual(['i', 'b']);
+    expect(suggestionsOfPart(list, 'pecho.superior', 'pecho').map((s) => s.exercise.id)).toEqual(['b', 'i']);
   });
 });

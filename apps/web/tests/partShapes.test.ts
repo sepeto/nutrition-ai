@@ -1,8 +1,8 @@
 // Dibujo de las partes: cada músculo que se divide tiene su esquema, cada una de sus partes se puede tocar y lleva su
 // nombre, y todo cabe en el lienzo.
 import { describe, expect, it } from 'vitest';
-import { MUSCLE_PARTS, type MuscleId } from '@nutrition/shared';
-import { PART_SHAPES, PART_VIEW } from '../lib/partShapes';
+import { MUSCLE_PART_IDS, MUSCLE_PARTS, type MuscleId } from '@nutrition/shared';
+import { PART_INFO, PART_SHAPES, PART_VIEW } from '../lib/partShapes';
 
 describe('dibujo de las partes de un músculo', () => {
   it('cada músculo con partes tiene esquema, y cada parte un trazado cerrado con su nombre', () => {
@@ -26,5 +26,11 @@ describe('dibujo de las partes de un músculo', () => {
         expect(s.label[1]).toBeLessThanOrEqual(PART_VIEW.height - 2);
       }
     }
+  });
+});
+
+describe('detalle de cada parte', () => {
+  it('todas las partes tienen su explicación', () => {
+    for (const p of MUSCLE_PART_IDS) expect(PART_INFO[p].length).toBeGreaterThan(40);
   });
 });

@@ -1,6 +1,6 @@
 // Cálculo de ejercicio PURO (sin base de datos ni LLM): kcal por fórmula fija, músculos trabajados, reparto semanal
 // por grupo muscular y objetivo del día ajustado. Todo número de ejercicio que ve el usuario sale de aquí.
-import { MUSCLE_LABEL, MUSCLE_PART_IDS, MUSCLE_PART_LABEL, MUSCLES, muscleOfPart, partsOf, type LoadPeriod, type Macros, type MuscleId, type MuscleLevels, type MuscleLoadDTO, type MusclePartId, type MusclePartLoadDTO, type WeeklyExerciseDTO } from '@nutrition/shared';
+import { MUSCLE_LABEL, MUSCLE_PART_IDS, MUSCLE_PART_LABEL, MUSCLES, muscleOfPart, partsOf, type LoadPeriod, type Macros, type MuscleId, type MuscleLevels, type MuscleLoadDTO, type MusclePartId, type MusclePartLoadDTO, type WeeklyExerciseDTO, type ExerciseFocusDTO, type MuscleLevel, type PartShareDTO } from '@nutrition/shared';
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
@@ -218,6 +218,78 @@ export function rankForMuscle<E extends { id: string; name: string; primaryMuscl
   const fits = equipment.size ? equipment : new Set(['NONE']);
   const score = (e: E) => (usual.has(e.id) ? 8 : 0) + (fits.has(e.equipment) ? 5 : 0) + (e.primaryMuscles.length === 1 ? 4 : 0) + (e.animation ? 1 : 0);
   return catalog.filter((e) => e.primaryMuscles.includes(muscle)).sort((a, b) => score(b) - score(a) || a.name.localeCompare(b.name, 'es'));
+}
+
+// ── Cuánto trabaja cada músculo en un ejercicio ──────────────────────────────
+// El catálogo guarda los músculos de cada ejercicio POR ORDEN de importancia (primero el que más trabaja), y eso es lo
+// que se usa: el primer principal es el 100 %, los siguientes principales algo menos y los de apoyo, de la mitad hacia
+// abajo. Es un reparto orientativo y fijo (regla, no modelo) para pintar y comparar; la carga (series) no cambia.
+const PRIMARY_SHARE = [1, 0.85, 0.7];
+const SECONDARY_SHARE = [0.5, 0.4, 0.3, 0.25];
+/** Reparto de un músculo entre sus partes cuando el ejercicio no dice nada (un gesto «normal» de ese músculo). */
+export const DEFAULT_PART_SHARE: Record<MusclePartId, number> = {
+  'pecho.superior': 0.25, 'pecho.medio': 0.5, 'pecho.inferior': 0.25,
+  'hombros.anterior': 0.5, 'hombros.lateral': 0.3, 'hombros.posterior': 0.2,
+  'gluteos.mayor': 0.75, 'gluteos.medio': 0.25,
+  'cuello.delante': 0.34, 'cuello.lados': 0.33, 'cuello.detras': 0.33,
+};
+/** Lo que se llevan las partes que el ejercicio NOMBRA (por orden); el resto se reparte entre las demás como en el reparto normal. */
+const NAMED_SHARE: Record<number, number[]> = { 1: [0.75], 2: [0.5, 0.35], 3: [0.45, 0.3, 0.25] };
+
+export const focusLevel = (share: number): 1 | 2 | 3 => (share >= 0.8 ? 3 : share >= 0.45 ? 2 : 1);
+
+/** Tanto por ciento de cada parte de un músculo en un ejercicio (enteros que suman 100), de mayor a menor. Vacío si el músculo no se divide. */
+export function partSplit(muscle: MuscleId, parts: readonly string[]): PartShareDTO[] {
+  const all = partsOf(muscle);
+  if (!all.length) return [];
+  const named = parts.filter((p): p is MusclePartId => (all as readonly string[]).includes(p));
+  const raw = new Map<MusclePartId, number>();
+  if (!named.length) for (const p of all) raw.set(p, DEFAULT_PART_SHARE[p]);
+  else {
+    const given = named.length === all.length ? (all.length === 2 ? [0.6, 0.4] : NAMED_SHARE[3]!) : NAMED_SHARE[named.length]!;
+    named.forEach((p, i) => raw.set(p, given[i]!));
+    const rest = all.filter((p) => !named.includes(p));
+    const left = 1 - given.reduce((s, x) => s + x, 0);
+    const base = rest.reduce((s, p) => s + DEFAULT_PART_SHARE[p], 0);
+    for (const p of rest) raw.set(p, (left * DEFAULT_PART_SHARE[p]) / base);
+  }
+  const out = all.map((p) => ({ part: p, label: MUSCLE_PART_LABEL[p], share: Math.round(raw.get(p)! * 100) })).sort((a, b) => b.share - a.share);
+  out[0]!.share += 100 - out.reduce((s, p) => s + p.share, 0); // el redondeo, al mayor
+  return out;
+}
+
+/**
+ * Qué trabaja un ejercicio y cuánto: recibe los músculos TAL CUAL están guardados (su orden es la importancia) y las
+ * partes que nombra. Devuelve, del que más al que menos, el esfuerzo relativo de cada músculo y su reparto por partes.
+ */
+export function exerciseFocus(primary: readonly string[], secondary: readonly string[], parts: readonly string[]): ExerciseFocusDTO[] {
+  const valid = (list: readonly string[]) => [...new Set(list)].filter((m): m is MuscleId => (MUSCLES as readonly string[]).includes(m));
+  const main = valid(primary);
+  const support = valid(secondary).filter((m) => !main.includes(m));
+  const item = (muscle: MuscleId, share: number): ExerciseFocusDTO =>
+    ({ muscle, label: MUSCLE_LABEL[muscle], share: Math.round(share * 100), level: focusLevel(share), parts: partSplit(muscle, parts) });
+  return [
+    ...main.map((m, i) => item(m, PRIMARY_SHARE[Math.min(i, PRIMARY_SHARE.length - 1)]!)),
+    ...support.map((m, i) => item(m, SECONDARY_SHARE[Math.min(i, SECONDARY_SHARE.length - 1)]!)),
+  ];
+}
+
+/** Nivel por músculo de lo que trabajan varios ejercicios juntos (el mayor de cada uno): para pintar «qué trabaja esto». */
+export function focusLevels(exercises: readonly { focus: readonly ExerciseFocusDTO[] }[]): MuscleLevels {
+  const out: MuscleLevels = {};
+  for (const e of exercises) for (const f of e.focus) out[f.muscle] = Math.max(out[f.muscle] ?? 0, f.level) as MuscleLevel;
+  return out;
+}
+
+/**
+ * Dentro de una parte, qué ejercicios la trabajan y en qué orden: los que ya hace la persona delante, y después del
+ * que más esfuerzo le dedica a esa parte al que menos (a igualdad se conserva el orden general).
+ */
+export function orderForPart<E extends { id: string; parts: readonly string[]; focus: readonly ExerciseFocusDTO[] }>(ranked: readonly E[], part: MusclePartId, usual: ReadonlySet<string>): string[] {
+  const muscle = muscleOfPart(part);
+  const effort = (e: E) => { const f = e.focus.find((x) => x.muscle === muscle); return f ? f.share * (f.parts.find((p) => p.part === part)?.share ?? 0) : 0; };
+  return ranked.filter((e) => e.parts.includes(part))
+    .map((e, i) => ({ e, i })).sort((a, b) => Number(usual.has(b.e.id)) - Number(usual.has(a.e.id)) || effort(b.e) - effort(a.e) || a.i - b.i).map((x) => x.e.id);
 }
 
 /**
