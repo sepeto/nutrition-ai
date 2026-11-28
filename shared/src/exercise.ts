@@ -22,16 +22,17 @@ export const EQUIPMENT_LABEL: Record<ExerciseEquipment, string> = { NONE: 'Peso 
 
 /**
  * Movimientos con animación propia (`MoveAnimation` en la web). La clave se deduce del nombre del ejercicio: no hay
- * columna en la base de datos. Un ejercicio sin clave no enseña animación.
+ * columna en la base de datos. Un ejercicio sin clave no enseña animación (solo sus músculos). Dominada, remo, puente
+ * de glúteo y abdominal se retiraron: de perfil y con una figura de palo no se entendían. Mejor 7 buenas que 11 torpes.
  */
-export const MOVE_ANIMATIONS = ['pushup', 'squat', 'plank', 'lunge', 'pullup', 'press', 'curl', 'row', 'bridge', 'crunch', 'boxing'] as const;
+export const MOVE_ANIMATIONS = ['pushup', 'squat', 'plank', 'lunge', 'press', 'curl', 'boxing'] as const;
 export type MoveAnimationId = (typeof MOVE_ANIMATIONS)[number];
 
 /** Nombre normalizado (minúsculas, sin tildes) → animación. Solo ejercicios cuyo gesto ES el de la animación. */
 const ANIMATION_BY_NAME: Record<string, MoveAnimationId> = {
-  flexiones: 'pushup', sentadillas: 'squat', plancha: 'plank', zancadas: 'lunge', dominadas: 'pullup',
-  'press de hombros con mancuernas': 'press', 'curl de biceps con mancuernas': 'curl', 'remo con mancuerna': 'row',
-  'puente de gluteo': 'bridge', abdominales: 'crunch', 'boxeo con saco': 'boxing', 'boxeo sparring': 'boxing',
+  flexiones: 'pushup', sentadillas: 'squat', plancha: 'plank', zancadas: 'lunge',
+  'press de hombros con mancuernas': 'press', 'curl de biceps con mancuernas': 'curl',
+  'boxeo con saco': 'boxing', 'boxeo sparring': 'boxing',
 };
 
 /** Animación de un ejercicio por su nombre, o null si no tiene. */

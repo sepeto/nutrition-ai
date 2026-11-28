@@ -11,10 +11,14 @@ import { clog } from './clientLog';
 export function friendlyError(e: unknown, fallback = 'No se pudo completar'): string {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'Sin conexión. Comprueba la red y vuelve a intentarlo.';
   if (e instanceof TypeError) return 'No se pudo conectar con el servidor.';
+  // «Error interno» es el 500 genérico del servidor (p. ej. la base de datos saturada un momento): a la persona no le dice nada.
+  if (e instanceof Error && e.message === 'Error interno') return `${fallback}. Vuelve a intentarlo.`;
   return e instanceof Error && e.message ? e.message : fallback;
 }
 
 const DELAY_MS = 220;
+/** Reintentos automáticos de la vista previa antes de enseñar un error (un fallo suelto del servidor no debe verse). */
+const RETRY_WAITS_MS = [600, 1500];
 
 export interface PreviewState {
   data: ExercisePreviewDTO | null;
@@ -23,16 +27,19 @@ export interface PreviewState {
   retry: () => void;
 }
 
-/** `entries`: cuerpo tal cual para la API. `refresh`: cualquier valor que, al cambiar, obliga a volver a pedir (p. ej. el peso). */
-export function usePreview(entries: readonly object[], refresh: unknown = 0): PreviewState {
+/**
+ * `entries`: cuerpo tal cual para la API. `refresh`: cualquier valor que, al cambiar, obliga a volver a pedir (p. ej. el
+ * peso). `workoutId`: si se añade a una sesión que ya existe, la API calcula con el peso de ESA sesión.
+ */
+export function usePreview(entries: readonly object[], refresh: unknown = 0, workoutId?: string): PreviewState {
   const [data, setData] = useState<ExercisePreviewDTO | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
-  const body = JSON.stringify({ entries });
+  const body = JSON.stringify({ entries, ...(workoutId ? { workoutId } : {}) });
 
   useEffect(() => {
-    if (body === '{"entries":[]}') {
+    if (entries.length === 0) {
       setData(null);
       setLoading(false);
       setError('');
@@ -40,16 +47,22 @@ export function usePreview(entries: readonly object[], refresh: unknown = 0): Pr
     }
     let alive = true;
     setLoading(true);
-    const timer = setTimeout(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const ask = (tries: number) => {
       send('POST', '/api/exercise/preview', JSON.parse(body))
-        .then((d) => { if (alive) { setData(d as ExercisePreviewDTO); setError(''); } })
+        .then((d) => { if (alive) { setData(d as ExercisePreviewDTO); setError(''); setLoading(false); } })
         .catch((e: unknown) => {
           if (!alive) return;
+          const wait = RETRY_WAITS_MS[tries];
+          // Un 4xx (cantidad fuera de rango) no mejora reintentando: se enseña ya, con el mensaje del servidor.
+          const worthRetrying = e instanceof TypeError || (e instanceof Error && e.message === 'Error interno');
+          if (wait !== undefined && worthRetrying) { timer = setTimeout(() => ask(tries + 1), wait); return; }
           setError(friendlyError(e, 'No se pudieron calcular las kcal'));
-          clog('warn', 'ejercicio: falló la vista previa', { error: e instanceof Error ? e.message : String(e) });
-        })
-        .finally(() => { if (alive) setLoading(false); });
-    }, DELAY_MS);
+          setLoading(false);
+          clog('warn', 'ejercicio: falló la vista previa', { error: e instanceof Error ? e.message : String(e), tries: tries + 1 });
+        });
+    };
+    timer = setTimeout(() => ask(0), DELAY_MS);
     return () => { alive = false; clearTimeout(timer); };
   }, [body, attempt, refresh]);
 

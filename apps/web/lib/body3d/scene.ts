@@ -7,11 +7,12 @@ import {
 } from 'three';
 import { MUSCLES, type MuscleId } from '@nutrition/shared';
 import {
-  clampOrbit, easeInOut, focusView, FOV_DEG, fullLevels, hexToRgb, homeView, isTap, lerpOrbit, levelColor, levelGlow,
-  levelSwell, ONE_SIDED, shortestAngle, type MuscleLevel, type MuscleLevels, type OrbitState, type RGB,
+  clampOrbit as clampOrbitRaw, easeInOut, focusView, FOV_DEG, fullLevels, hexToRgb, homeView as homeViewRaw, isTap, lerpOrbit,
+  LEVEL_RAMP, levelColor, levelContour, levelGlow, levelSwell, ONE_SIDED, shortestAngle, SKIN_RGB, START_AZIMUTH,
+  type MuscleLevel, type MuscleLevels, type OrbitState, type RGB,
 } from './logic';
 import { buildBase, buildMuscleParts } from './mesh';
-import { FLOOR_FRAG, FLOOR_VERT, MUSCLE_FRAG, MUSCLE_VERT, RING_FRAG, SKIN_FRAG, SKIN_VERT } from './shaders';
+import { FLOOR_FRAG, FLOOR_VERT, MUSCLE_FRAG, MUSCLE_VERT, SKIN_FRAG, SKIN_VERT } from './shaders';
 
 export type BodyView = 'front' | 'back' | 'reset';
 
@@ -24,8 +25,17 @@ export interface BodySceneOptions {
   label?: HTMLElement | null;
   /** Sin auto-giro, pulsos ni líneas en movimiento, y render solo cuando algo cambia. */
   reducedMotion?: boolean;
-  /** Colores en hex: `level3` es el rojo del nivel intenso (el token `--move`), `rim` la luz de contorno. */
-  colors?: { level3?: string; rim?: string; base?: string };
+  /**
+   * `ramp`: color sRGB (0-1) de los niveles 0-3 (lo normal: `rampFromTokens` con los tokens `--m1`…`--m3` del CSS).
+   * `rim` (luz de contorno) y `base` (piel) en hex.
+   */
+  colors?: { ramp?: readonly RGB[]; rim?: string; base?: string };
+  /** Píxeles del visor que ocupa el cromo (leyenda arriba, botones abajo): el encuadre completo los deja libres. */
+  insets?: { top?: number; bottom?: number };
+  /** Giro inicial en radianes (por defecto, de frente a tres cuartos). */
+  startAzimuth?: number;
+  /** Vuelta lenta de presentación al arrancar: se para tras una vuelta o al primer gesto. Por defecto, sí. */
+  autoSpin?: boolean;
   /** El contexto WebGL se perdió y no ha vuelto: toca pintar la figura 2D. */
   onUnavailable?: () => void;
   /** El usuario ha empezado a interactuar por primera vez (para retirar la pista de uso). */
@@ -65,11 +75,20 @@ export class Body3DUnavailableError extends Error {
   }
 }
 
+// El sondeo crea un contexto WebGL: se hace UNA vez por página (los navegadores cortan a ~16 contextos vivos) y ese
+// contexto se suelta en el acto. Solo se recuerda el «sí»: un «no» no ha creado nada y puede ser pasajero.
+let webglProbed = false;
+
 export function isWebGLAvailable(): boolean {
+  if (webglProbed) return true;
   try {
-    const gl = document.createElement('canvas').getContext('webgl2');
-    gl?.getExtension('WEBGL_lose_context')?.loseContext(); // no dejar un contexto de sobra vivo
-    return !!gl;
+    const probe = document.createElement('canvas');
+    const gl = probe.getContext('webgl2');
+    if (!gl) return false;
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    probe.width = probe.height = 0;
+    webglProbed = true;
+    return true;
   } catch {
     return false;
   }
@@ -78,8 +97,7 @@ export function isWebGLAvailable(): boolean {
 const ROTATE_SPEED = 0.0085; // rad por píxel
 const TILT_SPEED = 0.006;
 const MAX_SPIN = 3.2; // rad/s de inercia como mucho
-const IDLE_BEFORE_AUTOROTATE_MS = 3500;
-const AUTOROTATE_SPEED = 0.14; // rad/s
+const SPIN_SPEED = 0.14; // rad/s de la vuelta de presentación (≈ 45 s la vuelta)
 const LEVEL_MS = 400;
 const FLY_MS = 750;
 const SWEEP_PERIOD_S = 9;
@@ -120,8 +138,8 @@ export function createBodyScene(canvas: HTMLCanvasElement, opts: BodySceneOption
   const srgb = (rgb: RGB) => new Color().setRGB(rgb[0], rgb[1], rgb[2], SRGBColorSpace);
   const hex = (value: string | undefined, fallback: string) => srgb(hexToRgb(value ?? '') ?? hexToRgb(fallback)!);
   const rimColor = hex(opts.colors?.rim, '#62d6ff');
-  const baseColor = hex(opts.colors?.base, '#16304a');
-  const topColor = hexToRgb(opts.colors?.level3 ?? '');
+  const baseColor = opts.colors?.base ? hex(opts.colors.base, '#16304a') : srgb(SKIN_RGB);
+  const ramp: RGB[] = [0, 1, 2, 3].map((i) => opts.colors?.ramp?.[i] ?? LEVEL_RAMP[i]!);
   const shared = { uTime: { value: 0 }, uSweepY: { value: -1 }, uSweep: { value: 0 }, uRim: { value: rimColor } };
 
   // ----- Base: pasada de profundidad + piel translúcida (así no se transparentan las piezas interiores) -----
@@ -157,14 +175,21 @@ export function createBodyScene(canvas: HTMLCanvasElement, opts: BodySceneOption
       uniforms: {
         uRim: shared.uRim,
         uColor: { value: new Color() },
-        uSelColor: { value: new Color(0.82, 0.96, 1.0) },
+        uBase: { value: baseColor },
+        uSelColor: { value: new Color().setRGB(0.42, 0.86, 1.0, SRGBColorSpace) },
+        uWork: { value: 0 },
         uGlow: { value: 0 },
+        uContour: { value: 0 },
         uSwell: { value: 0 },
         uSel: { value: 0 },
         uDim: { value: 0 },
-        uFibres: { value: 150 },
+        uFibres: { value: 900 }, // rad/m: una fibra cada ≈ 7 mm
       },
       side: DoubleSide,
+      // Un pelo hacia la cámara: el borde del músculo, que va a ras de piel, no parpadea contra ella.
+      polygonOffset: true,
+      polygonOffsetFactor: -1.5,
+      polygonOffsetUnits: -3,
     });
     disposables.push(material);
     muscles[m] = { material, from: 0, to: 0, t0: -1e9, current: 0, sel: 0, dim: 0, sides: { izq: emptySide(), der: emptySide(), both: emptySide() } };
@@ -175,6 +200,8 @@ export function createBodyScene(canvas: HTMLCanvasElement, opts: BodySceneOption
     g.setAttribute('position', new BufferAttribute(part.positions, 3));
     g.setAttribute('uv', new BufferAttribute(part.uvs, 2));
     g.setAttribute('aBulge', new BufferAttribute(part.bulge, 1));
+    g.setAttribute('aRise', new BufferAttribute(part.rise, 1));
+    g.setAttribute('aTangent', new BufferAttribute(part.tangents, 3));
     g.setIndex(new BufferAttribute(part.indices, 1));
     g.computeVertexNormals();
     g.computeBoundingBox();
@@ -193,7 +220,7 @@ export function createBodyScene(canvas: HTMLCanvasElement, opts: BodySceneOption
   }
   for (const m of MUSCLES) for (const s of Object.values(muscles[m].sides)) s.box.getCenter(s.center);
 
-  // ----- Suelo: plataforma circular y aro de escaneo -----
+  // ----- Suelo: un solo anillo fino -----
   const floorGeometry = new CircleGeometry(1.0, 72);
   const floorMaterial = new ShaderMaterial({
     vertexShader: FLOOR_VERT, fragmentShader: FLOOR_FRAG, uniforms: shared,
@@ -203,22 +230,19 @@ export function createBodyScene(canvas: HTMLCanvasElement, opts: BodySceneOption
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = -0.004;
   floor.renderOrder = 1;
-  const ringMaterial = new ShaderMaterial({
-    vertexShader: FLOOR_VERT, fragmentShader: RING_FRAG, uniforms: shared,
-    transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide,
-  });
-  const ring = new Mesh(floorGeometry, ringMaterial);
-  ring.rotation.x = -Math.PI / 2;
-  ring.renderOrder = 3;
-  ring.visible = false;
-  scene.add(floor, ring);
-  disposables.push(floorGeometry, floorMaterial, ringMaterial);
+  scene.add(floor);
+  disposables.push(floorGeometry, floorMaterial);
 
   // ----- Estado -----
   let width = 1;
   let height = 1;
   let aspect = 1;
-  let orbit: OrbitState = homeView(1);
+  // Encuadre: el cromo del visor (px) se pasa a fracción del alto en cada cálculo.
+  const insetsPx = { top: Math.max(0, opts.insets?.top ?? 0), bottom: Math.max(0, opts.insets?.bottom ?? 0) };
+  const insets = () => ({ top: insetsPx.top / height, bottom: insetsPx.bottom / height });
+  const homeView = (a: number, azimuth = 0) => homeViewRaw(a, azimuth, insets());
+  const clampOrbit = (o: OrbitState, a: number) => clampOrbitRaw(o, a, insets());
+  let orbit: OrbitState = homeViewRaw(1);
   let fly: { from: OrbitState; to: OrbitState; t0: number } | null = null;
   const velocity = { azimuth: 0, polar: 0 };
   let selected: MuscleId | null = null;
@@ -226,7 +250,9 @@ export function createBodyScene(canvas: HTMLCanvasElement, opts: BodySceneOption
   let reduced = !!opts.reducedMotion;
   let lastInteraction = -1e9;
   let interacted = false;
-  let autoRotateBlend = 0;
+  // Vuelta de presentación: radianes que quedan (0 = parada para siempre).
+  let spinLeft = opts.autoSpin === false ? 0 : Math.PI * 2;
+  let spinBlend = 0;
   let disposed = false;
   let visible = true;
   let contextLost = false;
@@ -245,17 +271,19 @@ export function createBodyScene(canvas: HTMLCanvasElement, opts: BodySceneOption
     const st = muscles[m];
     st.current = level;
     const u = st.material.uniforms;
-    const c = levelColor(level, topColor);
+    const c = levelColor(level, ramp);
     (u.uColor!.value as Color).setRGB(c[0], c[1], c[2], SRGBColorSpace);
-    // Pulso lento solo en el nivel intenso (entra progresivamente entre 2 y 3).
-    const pulse = reduced ? 0 : Math.max(0, level - 2) * 0.16 * Math.sin(time * 2.2);
-    u.uGlow!.value = levelGlow(level) + pulse;
-    u.uSwell!.value = levelSwell(level) * (1 + (reduced ? 0 : Math.max(0, level - 2) * 0.25 * Math.sin(time * 2.2)));
+    u.uWork!.value = Math.min(1, level);
+    u.uGlow!.value = levelGlow(level);
+    // Pulso lento solo en el nivel intenso, y en el contorno (no en el relleno).
+    const pulse = reduced ? 0 : 0.22 * Math.sin(time * 2.2);
+    u.uContour!.value = levelContour(level) * (1 + pulse);
+    u.uSwell!.value = levelSwell(level);
   }
 
   function touch() {
     lastInteraction = now();
-    autoRotateBlend = 0;
+    spinLeft = 0;
     if (!interacted) {
       interacted = true;
       opts.onInteract?.();
@@ -362,10 +390,14 @@ export function createBodyScene(canvas: HTMLCanvasElement, opts: BodySceneOption
         velocity.polar *= decay;
         animating = true;
       }
-      const idle = t - lastInteraction > IDLE_BEFORE_AUTOROTATE_MS;
-      if (!reduced && idle && !selected) {
-        autoRotateBlend = Math.min(1, autoRotateBlend + dt * 0.6);
-        orbit.azimuth += AUTOROTATE_SPEED * autoRotateBlend * dt;
+      if (spinLeft > 0 && !reduced && !selected) {
+        // Arranca y frena con suavidad; al completar la vuelta se queda donde empezó.
+        spinBlend = Math.min(1, spinBlend + dt * 0.5);
+        const step = Math.min(spinLeft, SPIN_SPEED * spinBlend * Math.min(1, 0.15 + spinLeft / 0.5) * dt);
+        orbit.azimuth += step;
+        spinLeft -= step;
+        if (spinLeft < 1e-4) spinLeft = 0;
+        animating = true;
       }
     }
     orbit = clampOrbit(orbit, aspect);
@@ -393,11 +425,8 @@ export function createBodyScene(canvas: HTMLCanvasElement, opts: BodySceneOption
       const up = Math.min(1, phase / 0.42);
       shared.uSweepY.value = -0.05 + up * 1.95;
       shared.uSweep.value = phase < 0.42 ? Math.sin(up * Math.PI) : 0;
-      ring.visible = shared.uSweep.value > 0.01;
-      ring.position.y = shared.uSweepY.value;
     } else {
       shared.uSweep.value = 0;
-      ring.visible = false;
     }
 
     const mustRender = dirty || animating || pointers.size > 0;
@@ -640,12 +669,15 @@ export function createBodyScene(canvas: HTMLCanvasElement, opts: BodySceneOption
 
   // ----- Arranque -----
   resize();
-  orbit = homeView(aspect);
+  orbit = homeView(aspect, opts.startAzimuth ?? START_AZIMUTH);
   for (const m of MUSCLES) {
     muscles[m].from = muscles[m].to = levelTargets[m];
     applyLevel(m, levelTargets[m], 0);
   }
-  if (opts.selected) select(opts.selected, null, true, true);
+  if (opts.selected) {
+    spinLeft = 0;
+    select(opts.selected, null, true, true);
+  }
   if (fly) {
     orbit = (fly as { to: OrbitState }).to;
     fly = null;
@@ -667,24 +699,26 @@ export function createBodyScene(canvas: HTMLCanvasElement, opts: BodySceneOption
     },
     setSelected(muscle, o) {
       if (muscle === selected) return;
+      if (muscle) spinLeft = 0;
       select(muscle, null, o?.focus !== false, true);
     },
     setView(view, immediate = false) {
       if (view === 'front') flyTo(homeView(aspect, orbit.azimuth + shortestAngle(orbit.azimuth, 0)), immediate);
       else if (view === 'back') flyTo(homeView(aspect, orbit.azimuth + shortestAngle(orbit.azimuth, Math.PI)), immediate);
-      else if (view === 'reset') flyTo(homeView(aspect, orbit.azimuth + shortestAngle(orbit.azimuth, 0)), immediate);
+      else if (view === 'reset') flyTo(homeView(aspect, orbit.azimuth + shortestAngle(orbit.azimuth, opts.startAzimuth ?? START_AZIMUTH)), immediate);
       else flyTo({ ...orbit, ...view, target: view.target ?? orbit.target }, immediate);
       lastInteraction = now();
-      autoRotateBlend = 0;
+      spinLeft = 0;
     },
     zoomBy(factor) {
       const base = fly ? fly.to : orbit;
       flyTo({ ...base, radius: base.radius * factor });
       lastInteraction = now();
-      autoRotateBlend = 0;
+      spinLeft = 0;
     },
     setReducedMotion(value) {
       reduced = value;
+      if (value) spinLeft = 0;
       invalidate();
     },
     pickAt: (x, y) => pick(x, y, 10)?.muscle ?? null,
@@ -697,7 +731,7 @@ export function createBodyScene(canvas: HTMLCanvasElement, opts: BodySceneOption
       return p.z < 1 ? { x: rect.left + (p.x * 0.5 + 0.5) * rect.width, y: rect.top + (-p.y * 0.5 + 0.5) * rect.height } : null;
     },
     getOrbit: () => ({ ...orbit, target: [...orbit.target] }),
-    getStats: () => ({ meshes: muscleMeshes.length + 4, muscleMeshes: muscleMeshes.length, triangles: triangles + 144 }),
+    getStats: () => ({ meshes: muscleMeshes.length + 3, muscleMeshes: muscleMeshes.length, triangles: triangles + 72 }),
     dispose() {
       if (disposed) return;
       disposed = true;
@@ -719,6 +753,8 @@ export function createBodyScene(canvas: HTMLCanvasElement, opts: BodySceneOption
       scene.clear();
       for (const d of disposables) d.dispose();
       renderer.renderLists.dispose();
+      // Se suelta el contexto WebGL ya, sin esperar al recolector: montar y desmontar muchas veces no acumula contextos.
+      renderer.forceContextLoss();
       renderer.dispose();
       if (opts.label) opts.label.style.opacity = '0';
     },

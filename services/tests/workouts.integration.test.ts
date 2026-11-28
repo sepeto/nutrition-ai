@@ -65,7 +65,9 @@ describe('sesiones', () => {
   });
 
   it('corregir recalcula con el peso de la sesión; no se corrige lo de otro usuario', async () => {
-    await users.logWeight(userId, 80); // el peso nuevo vale para las sesiones siguientes, no para esta
+    // Anotado en otro día: vale para las sesiones siguientes, no para esta. (Anotarlo el MISMO día sí recalcula las
+    // sesiones hechas con el peso supuesto: tests/weightRecalc.integration.test.ts.)
+    await users.logWeight(userId, 80, time.addDays(today, -1));
     let w = await workouts.updateWorkoutEntry(userId, strengthEntryId, { sets: 4 });
     expect(w.entries[1]).toMatchObject({ sets: 4, reps: 15, kcal: 28 }); // 7 × 70 × 0,05 + 70 × (180/3600) = 24,5 + 3,5
     w = await workouts.updateWorkoutEntry(userId, strengthEntryId, { minutes: 10, weightKg: null });

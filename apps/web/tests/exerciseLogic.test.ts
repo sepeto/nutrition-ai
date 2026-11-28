@@ -5,6 +5,7 @@ import { CatalogEntryInputSchema, RoutineInputSchema, type ExerciseDTO, type Rou
 import {
   AMOUNT_PRESETS, amountMode, amountText, defaultAmount, exerciseLevels, filterExercises, groupByWeekday, loadText, muscleNames, newRoutineRow, nudge, parseAmount,
   routineToRows, rowAmount, rowsToRoutineInput, toEntryInput, weekBarScale, weekdayName, withAmount, workoutTitle,
+  correctedAmount, dayPhrase, effectiveToday, entryPatch, kcalText, lateNightNote, LEVEL_LABEL, levelHelp, sessionKind, starterExercises, workedText,
 } from '../lib/exerciseLogic';
 
 const ex = (over: Partial<ExerciseDTO> & { id: string; name: string }): ExerciseDTO => ({
@@ -184,5 +185,83 @@ describe('editor de rutina', () => {
     expect(rowsToRoutineInput('R', [{ ...row, weightKg: 'abc' }]).ok).toBe(false);
     expect(rowsToRoutineInput('R', [{ ...newRoutineRow(2, boxeo, 'c'), minutes: '0' }]).ok).toBe(false);
     expect(rowsToRoutineInput('R', [])).toEqual({ ok: true, input: { name: 'R', items: [] } });
+  });
+});
+
+describe('pestaña: días, textos y correcciones', () => {
+  it('el «hoy» de la cabecera es el más reciente entre /api/meta y la rutina del servidor (cambio de día a las 7:00)', () => {
+    // La app quedó abierta de madrugada: meta dice viernes 27 y la rutina, pedida después de las 7:00, ya es del sábado 28.
+    expect(effectiveToday('2026-11-27', '2026-11-28')).toBe('2026-11-28');
+    expect(effectiveToday('2026-11-28', '2026-11-28')).toBe('2026-11-28');
+    expect(effectiveToday('2026-11-28', '2026-11-27')).toBe('2026-11-28'); // una respuesta vieja en caché no hace retroceder
+    expect(effectiveToday('2026-11-27', undefined)).toBe('2026-11-27');
+    expect(effectiveToday(undefined, undefined)).toBeUndefined();
+  });
+
+  it('de madrugada explica a qué día cuenta; de día, nada', () => {
+    expect(lateNightNote('2026-11-27', 1440 + 90)).toBe('Hasta las 7:00 cuenta como viernes.');
+    expect(lateNightNote('2026-11-27', 12 * 60)).toBeNull();
+  });
+
+  it('a qué día se añade, dicho claro', () => {
+    expect(dayPhrase('2026-11-28', '2026-11-28')).toBe('hoy, sábado 28');
+    expect(dayPhrase('2026-11-27', '2026-11-28')).toBe('ayer, viernes 27');
+    expect(dayPhrase('2026-11-24', '2026-11-28')).toBe('el martes 24');
+    expect(dayPhrase('2026-10-31', '2026-11-01')).toBe('ayer, sábado 31');
+  });
+
+  it('kcal siempre en enteros, con miles a partir de 10.000', () => {
+    expect(kcalText(8.5)).toBe('9');
+    expect(kcalText(0)).toBe('0');
+    expect(kcalText(0.3)).toBe('<1');
+    expect(kcalText(268.4)).toBe('268');
+    expect(kcalText(12345.6)).toBe('12.346');
+  });
+
+  it('un solo vocabulario de intensidad y su explicación con los umbrales del backend', () => {
+    expect([...LEVEL_LABEL]).toEqual(['Sin trabajar', 'Ligero', 'Medio', 'Intenso']);
+    expect(levelHelp('day')).toContain('Intenso: 6 o más');
+    expect(levelHelp('day')).toContain('menos de 3 series');
+    expect(levelHelp('week')).toContain('Intenso: 10 o más');
+    expect(levelHelp('week')).toContain('de 5 a 9');
+  });
+
+  it('nombra principales y de apoyo', () => {
+    expect(workedText(['pecho', 'triceps'], ['hombros'])).toBe('Trabajas pecho y tríceps; de apoyo, hombros.');
+    expect(workedText(['pecho'], [])).toBe('Trabajas pecho.');
+    expect(workedText([], ['gemelos'])).toBe('De apoyo: gemelos.');
+    expect(workedText([], [])).toBe('');
+  });
+
+  it('tipo de sesión para su icono', () => {
+    expect(sessionKind([{ exercise: boxeo }])).toBe('cardio');
+    expect(sessionKind([{ exercise: flexiones }, { exercise: press }])).toBe('strength');
+    expect(sessionKind([{ exercise: flexiones }, { exercise: boxeo }])).toBe('mixed');
+  });
+
+  it('una entrada de fuerza guardada en minutos se puede corregir a series × repeticiones', () => {
+    const inMinutes = { minutes: 20, sets: null, reps: null, weightKg: null };
+    const touched = correctedAmount(flexiones, inMinutes, { ...inMinutes, sets: 4 });
+    expect(touched).toEqual({ minutes: null, sets: 4, reps: 12, weightKg: null });
+    expect(entryPatch(touched)).toEqual({ sets: 4, reps: 12, weightKg: null });
+    expect(correctedAmount(plancha, inMinutes, { ...inMinutes, reps: 45 })).toEqual({ minutes: null, sets: 3, reps: 45, weightKg: null });
+    // Cambiar solo la carga no convierte nada; el cardio sigue en minutos.
+    expect(correctedAmount(flexiones, inMinutes, { ...inMinutes, weightKg: 10 })).toEqual({ ...inMinutes, weightKg: 10 });
+    expect(entryPatch(correctedAmount(boxeo, inMinutes, { ...inMinutes, minutes: 25 }))).toEqual({ minutes: 25 });
+    const normal = { minutes: null, sets: 3, reps: 10, weightKg: 20 };
+    expect(correctedAmount(flexiones, normal, { ...normal, reps: 11 })).toEqual({ ...normal, reps: 11 });
+  });
+
+  it('los controles no dejan pasar de los topes del servidor', () => {
+    expect(nudge('minutes', 480, 1)).toBe(480);
+    expect(parseAmount('minutes', '900')).toBe(480);
+    expect(nudge('sets', 30, 1)).toBe(30);
+    expect(parseAmount('reps', '999')).toBe(300);
+  });
+
+  it('«para empezar»: los ejercicios básicos que existan en el catálogo, sin repetir', () => {
+    const caminar = ex({ id: 'c', name: 'Caminar a paso ligero', kind: 'CARDIO' });
+    expect(starterExercises([press, flexiones, plancha, caminar]).map((e) => e.name)).toEqual(['Caminar a paso ligero', 'Flexiones', 'Plancha']);
+    expect(starterExercises([press])).toEqual([]);
   });
 });

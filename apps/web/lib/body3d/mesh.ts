@@ -13,17 +13,21 @@ export interface MusclePart extends MeshData {
   id: string;
   muscle: MuscleId;
   side: 'izq' | 'der';
-  /** (u, v): u a lo ancho, v a lo largo de las fibras. */
+  /** (u, v): u a través de las fibras, en metros; v a lo largo, 0-1. */
   uvs: Float32Array;
-  /** 0 en el borde del parche, 1 en el vientre: sirve de contorno, de sombra de inserción y de peso de la hinchazón. */
+  /** 0 en el borde del parche, 1 en el vientre: peso de la hinchazón y sombra de la inserción. */
   bulge: Float32Array;
+  /** Altura sobre la piel, normalizada: 0 donde el músculo asoma, 1 en el vientre, negativa bajo la piel. Da el contorno. */
+  rise: Float32Array;
+  /** Dirección de la fibra en cada vértice (unitaria), para el brillo anisótropo. */
+  tangents: Float32Array;
 }
 
 type V3 = [number, number, number];
 
 const DEG = Math.PI / 180;
 /** Cuánto se hunde el borde del parche bajo la base, para que no asome ninguna rendija. */
-const SINK = 0.002;
+const SINK = 0.001;
 
 // ---------- Interpolación ----------
 
@@ -246,15 +250,23 @@ export function buildLoftMesh(spec: LoftSpec): MeshData {
 
 // ---------- Parches ----------
 
-/** Perfil abombado 0-1-0 con el máximo desplazado a `peak` y bordes tanto más verticales cuanto menor es `power`. */
-function dome(x: number, peak: number, power: number): number {
+/** Subida suave 0→1 desde el borde: llega a 1 a una distancia `width` (fracción de la media anchura del parche). */
+function rampUp(x: number, width: number | [number, number]): number {
+  const w = typeof width === 'number' ? width : x < 0.5 ? width[0] : width[1];
+  const t = Math.min(1, (Math.min(x, 1 - x) * 2) / Math.max(0.05, w));
+  return t * t * (3 - 2 * t);
+}
+/** Arco 0-1-0 con el máximo desplazado a `peak`. */
+function arch(x: number, peak: number): number {
   const w = peak === 0.5 ? x : Math.pow(x, Math.log(0.5) / Math.log(peak));
-  return Math.pow(Math.max(0, Math.sin(Math.PI * w)), power);
+  return Math.max(0, Math.sin(Math.PI * w));
 }
 
 interface PatchArrays extends MeshData {
   uvs: Float32Array;
   bulge: Float32Array;
+  rise: Float32Array;
+  tangents: Float32Array;
 }
 
 export function buildPatch(spec: PatchSpec): PatchArrays {
@@ -267,6 +279,9 @@ export function buildPatch(spec: PatchSpec): PatchArrays {
   const positions = new Float32Array(count * 3);
   const uvs = new Float32Array(count * 2);
   const bulge = new Float32Array(count);
+  const rise = new Float32Array(count);
+  const emerge = SINK / (spec.thick + SINK);
+  const crown = spec.crown ?? 0.4;
   const normals: V3[] = [];
   const ang: number[] = [];
   for (let j = 0; j <= nv; j++) {
@@ -278,7 +293,9 @@ export function buildPatch(spec: PatchSpec): PatchArrays {
     for (let i = 0; i <= nu; i++) {
       const u = i / nu;
       const a = a0 + (a1 - a0) * u;
-      const profile = dome(u, spec.bellyAcross ?? 0.5, spec.edge ?? 0.68) * dome(v, spec.belly ?? 0.5, spec.edgeLong ?? 0.55);
+      // Meseta que funde con la piel en el borde, con una corona suave en el vientre: músculo en lámina, no almohadilla.
+      const top = arch(u, spec.bellyAcross ?? 0.5) * arch(v, spec.belly ?? 0.5);
+      const profile = rampUp(u, spec.edge ?? 0.35) * rampUp(v, spec.edgeLong ?? 0.3) * (1 - crown * (1 - top));
       const d = -SINK + (spec.thick + SINK) * profile;
       const { p } = loftPoint(loft, a, s);
       const n = loftNormal(loft, a, s);
@@ -286,6 +303,7 @@ export function buildPatch(spec: PatchSpec): PatchArrays {
       positions.set([p[0] + n[0] * d, p[1] + n[1] * d, p[2] + n[2] * d], idx * 3);
       uvs.set(spec.fibres === 'across' ? [v, u] : [u, v], idx * 2);
       bulge[idx] = profile;
+      rise[idx] = (profile - emerge) / (1 - emerge);
       normals.push(n);
     }
   }
@@ -302,7 +320,27 @@ export function buildPatch(spec: PatchSpec): PatchArrays {
     }
   }
   orient(positions, indices, (i) => normals[i]!);
-  return { positions, indices, uvs, bulge };
+
+  // Fibras: dirección por vértice (diferencias a lo largo de la fibra) y coordenada transversal en METROS, para que
+  // el grosor de la fibra sea el mismo en un músculo pequeño que en uno grande.
+  const across = spec.fibres === 'across';
+  const at = (i: number, j: number) => (Math.min(nv, Math.max(0, j)) * (nu + 1) + Math.min(nu, Math.max(0, i))) * 3;
+  const dist = (a: number, b: number) => Math.hypot(positions[a]! - positions[b]!, positions[a + 1]! - positions[b + 1]!, positions[a + 2]! - positions[b + 2]!);
+  const tangents = new Float32Array(count * 3);
+  let span = 0;
+  for (let j = 0; j <= nv; j++) {
+    for (let i = 0; i <= nu; i++) {
+      const a = across ? at(i - 1, j) : at(i, j - 1);
+      const b = across ? at(i + 1, j) : at(i, j + 1);
+      const t = normalize([positions[b]! - positions[a]!, positions[b + 1]! - positions[a + 1]!, positions[b + 2]! - positions[a + 2]!]);
+      tangents.set(t, at(i, j));
+      // Longitud media de las líneas que cruzan las fibras.
+      if (across ? j < nv : i < nu) span += dist(at(i, j), across ? at(i, j + 1) : at(i + 1, j));
+    }
+  }
+  span /= across ? nu + 1 : nv + 1;
+  for (let k = 0; k < count; k++) uvs[k * 2] = uvs[k * 2]! * span;
+  return { positions, indices, uvs, bulge, rise, tangents };
 }
 
 // ---------- Montaje ----------
@@ -352,7 +390,9 @@ export function buildMuscleParts(): MusclePart[] {
     if (!spec.muscle) continue;
     const m = buildPatch(spec);
     parts.push({ ...m, id: `${spec.id} (izq.)`, muscle: spec.muscle, side: 'izq' });
-    parts.push({ ...mirrored(m), id: `${spec.id} (der.)`, muscle: spec.muscle, side: 'der' });
+    const tangents = new Float32Array(m.tangents);
+    for (let i = 0; i < tangents.length; i += 3) tangents[i] = -tangents[i]!;
+    parts.push({ ...mirrored(m), tangents, id: `${spec.id} (der.)`, muscle: spec.muscle, side: 'der' });
   }
   return parts;
 }

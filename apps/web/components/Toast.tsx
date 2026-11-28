@@ -29,7 +29,8 @@ export function toast(text: string, options: ToastOptions = {}) {
   set({ id: nextId++, text, ...options });
 }
 /** Aviso de fallo de una escritura, con el mensaje del servidor si lo trae. */
-export const toastError = (e: unknown, fallback: string) => toast(e instanceof Error && e.message ? e.message : fallback, { kind: 'error', ms: 6000 });
+export const toastError = (e: unknown, fallback: string) =>
+  toast(e instanceof Error && e.message && e.message !== 'Error interno' ? e.message : `${fallback}. Vuelve a intentarlo.`, { kind: 'error', ms: 6000 });
 
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 

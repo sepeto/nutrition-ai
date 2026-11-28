@@ -81,7 +81,14 @@ export const ProfileInputSchema = z.object({
 export type ProfileInput = z.input<typeof ProfileInputSchema>;
 
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-export const DateSchema = z.string().regex(DATE_RE, 'Fecha en formato AAAA-MM-DD');
+/** ¿Existe ese día en el calendario? («2026-02-31» y «2026-13-45» tienen el formato pero no existen.) */
+export const isRealDate = (date: string): boolean => {
+  const t = new Date(`${date}T00:00:00Z`);
+  return !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === date;
+};
+/** Fecha AAAA-MM-DD que además existe. Si el formato ya falla, solo se da ese mensaje. */
+export const DateSchema = z.string().regex(DATE_RE, 'Fecha en formato AAAA-MM-DD')
+  .refine((d) => !DATE_RE.test(d) || isRealDate(d), { message: 'Esa fecha no existe en el calendario' });
 
 // ───────────── Ejercicio ─────────────
 
@@ -99,10 +106,12 @@ export const ExerciseEstimateSchema = z.object({
 });
 export type ExerciseEstimate = z.input<typeof ExerciseEstimateSchema>;
 
+/** Topes gruesos de una cantidad. El fino (duración equivalente ≤ 8 h por ejercicio y ≤ 12 h por sesión) está en `services/exercise.ts`. */
+export const AMOUNT_LIMITS = { minutes: 480, sets: 30, reps: 300 } as const;
 const amountShape = {
-  minutes: z.number().positive().max(1440).nullish(),
-  sets: z.number().int().positive().max(100).nullish(),
-  reps: z.number().int().positive().max(1000).nullish(),
+  minutes: z.number().positive().max(AMOUNT_LIMITS.minutes, `Como mucho ${AMOUNT_LIMITS.minutes} minutos (8 h) por ejercicio`).nullish(),
+  sets: z.number().int().positive().max(AMOUNT_LIMITS.sets, `Como mucho ${AMOUNT_LIMITS.sets} series por ejercicio`).nullish(),
+  reps: z.number().int().positive().max(AMOUNT_LIMITS.reps, `Como mucho ${AMOUNT_LIMITS.reps} repeticiones por serie`).nullish(),
   /** Carga en kg (mancuerna, barra). Opcional. */
   weightKg: z.number().min(0).max(500).nullish(),
 };
@@ -140,8 +149,11 @@ export const CatalogEntryInputSchema = z.object({ exerciseId: z.string().min(1),
   .refine(isValidAmount, { message: AMOUNT_MESSAGE });
 export type CatalogEntryInput = z.input<typeof CatalogEntryInputSchema>;
 
-/** `POST /api/exercise/preview`: entradas a calcular sin guardar (puede ir vacío: todo a cero). */
-export const ExercisePreviewInputSchema = z.object({ entries: z.array(CatalogEntryInputSchema).max(30) });
+/**
+ * `POST /api/exercise/preview`: entradas a calcular sin guardar (puede ir vacío: todo a cero). Con `workoutId` (al añadir
+ * a una sesión que ya existe) las kcal salen con el peso de ESA sesión, que es con el que se guardarán.
+ */
+export const ExercisePreviewInputSchema = z.object({ entries: z.array(CatalogEntryInputSchema).max(30), workoutId: z.string().min(1).max(60).optional() });
 export type ExercisePreviewInput = z.input<typeof ExercisePreviewInputSchema>;
 
 /** `POST /api/exercise/workouts`: sesión apuntada a mano. `date`: hoy si falta; como mucho 6 días atrás, nunca futuro. */

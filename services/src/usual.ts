@@ -3,7 +3,7 @@
 // gramos de un alimento en 90 días, con ≥ 3 registros. Repetir una comida la copia tal cual con `logMeal`.
 import { prisma } from '@nutrition/database';
 import type { MealDTO, MealType, UsualMealDTO, UsualPortionDTO } from '@nutrition/shared';
-import { getMeal, logMeal, mealInclude, toMealDTO } from './meals';
+import { getMeal, logMealResult, mealInclude, toMealDTO } from './meals';
 import { mealTypeAt, nutritionDay } from './time';
 
 export const USUAL_MEAL_DAYS = 60;
@@ -91,12 +91,11 @@ export async function usualMeals(userId: string, opts: { now?: Date; limit?: num
 export async function repeatMeal(userId: string, mealId: string, clientRequestId: string): Promise<{ meal: MealDTO; created: boolean }> {
   const original = await getMeal(userId, mealId); // NotFoundError si no es suya o está borrada
   const requestId = `repeat:${userId}:${clientRequestId}`; // con el usuario: el id de un cliente no puede chocar con el de otro
-  const existing = await prisma.meal.findUnique({ where: { clientRequestId: requestId }, select: { id: true } });
-  const meal = await logMeal(userId, {
+  // `created` es el de la escritura real: con varios toques gemelos a la vez solo uno crea (y solo él escribe en el chat).
+  return logMealResult(userId, {
     name: original.name, source: 'REPEAT', clientRequestId: requestId, // sin tipo: lo pone la hora de ahora
     items: original.items.map((i) => ({ foodId: i.food.id, grams: i.grams })),
   });
-  return { meal, created: !existing };
 }
 
 /** Ración habitual por alimento: mediana de los gramos confirmados, solo con registros suficientes. */

@@ -4,9 +4,9 @@
 import { prisma, type Prisma } from '@nutrition/database';
 import { RoutineInputSchema, type RoutineDTO, type RoutineInput, type RoutineItemDTO, type RoutineTodayDTO, type WorkoutDTO } from '@nutrition/shared';
 import { emitChange } from './events';
-import { entryKcal, weekdayOf } from './exercise';
+import { assertEntryDuration, entryKcal, weekdayOf } from './exercise';
 import { today } from './time';
-import { bodyWeight, getWorkout, listWorkouts, logWorkout, resolveExercise, toExerciseDTO } from './workouts';
+import { bodyWeight, getWorkout, listWorkouts, logWorkoutResult, resolveExercise, toExerciseDTO } from './workouts';
 
 const routineInclude = {
   items: { include: { exercise: true }, orderBy: [{ weekday: 'asc' }, { position: 'asc' }, { id: 'asc' }] },
@@ -30,6 +30,7 @@ export async function setRoutine(userId: string, raw: RoutineInput): Promise<Rou
     const items = [];
     for (const [position, i] of input.items.entries()) {
       const exercise = await resolveExercise(tx, i);
+      assertEntryDuration(exercise, i); // el mismo tope que al registrar: una rutina imposible no se guarda
       items.push({ weekday: i.weekday, exerciseId: exercise.id, minutes: i.minutes ?? null, sets: i.sets ?? null, reps: i.reps ?? null, weightKg: i.weightKg ?? null, position });
     }
     const routine = await tx.routine.upsert({ where: { userId }, update: { name: input.name.trim() }, create: { userId, name: input.name.trim() } });
@@ -75,10 +76,15 @@ export async function confirmRoutineToday(userId: string): Promise<{ workout: Wo
   if (plan.workoutId) return { workout: await getWorkout(userId, plan.workoutId), created: false };
   if (!plan.items.length) throw new RangeError('La rutina no tiene nada para hoy');
   const pending = plan.items.filter((i) => !i.done);
-  if (!pending.length) throw new RangeError('Lo de hoy ya está registrado');
-  const workout = await logWorkout(userId, {
+  if (!pending.length) {
+    // Puede ser que otra confirmación simultánea acabe de registrarlo: entonces es esa sesión, no un error.
+    const twin = await prisma.workout.findUnique({ where: { clientRequestId: routineRequestId(userId, plan.date) }, select: { id: true } });
+    if (twin) return { workout: await getWorkout(userId, twin.id), created: false };
+    throw new RangeError('Lo de hoy ya está registrado');
+  }
+  // `created` es el de la escritura real: con varias confirmaciones a la vez solo una crea (y solo ella escribe en el chat).
+  return logWorkoutResult(userId, {
     source: 'ROUTINE', note: plan.routineName ?? undefined, clientRequestId: routineRequestId(userId, plan.date),
     entries: pending.map((i) => ({ exerciseId: i.exercise.id, minutes: i.minutes, sets: i.sets, reps: i.reps, weightKg: i.weightKg })),
   });
-  return { workout, created: true };
 }

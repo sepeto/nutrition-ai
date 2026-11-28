@@ -1,13 +1,13 @@
 'use client';
 // «Cómo se hace»: animación propia de un movimiento, en bucle, hecha solo con SVG + CSS (ni vídeos ni librerías).
 // Una figura articulada vista de lado: cada hueso es un grupo anidado que gira con sus fotogramas clave, generados
-// a partir de las posturas de lib/moveFrames.ts. Los músculos que trabajan van resaltados en el rojo del ejercicio
-// (principal --move, de apoyo --move2). Botón de pausa; con «reducir movimiento» se enseñan dos posiciones fijas.
+// a partir de las posturas de lib/moveFrames.ts. Es de la misma familia que el visor 3D: marco oscuro con su degradado,
+// figura en azul holograma con contorno cian y los músculos que trabajan con la rampa única de intensidad (principal
+// --m3, de apoyo --m1). Botón de pausa; con «reducir movimiento» se enseñan dos posiciones fijas.
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
-import type { MoveAnimationId, MuscleId } from '@nutrition/shared';
-import { BAR, BONES, MOVES, SAMPLES, SEAT_HIP, STAGE, sampleFrames, toFrame, type Frame, type Move } from '@/lib/moveFrames';
+import type { MuscleId } from '@nutrition/shared';
+import { BONES, SAMPLES, SEAT_HIP, STAGE, moveFor, moveViewBox, sampleFrames, toFrame, type Frame, type Move } from '@/lib/moveFrames';
 
-const BONE_KEYS = ['upperArm', 'forearm', 'thigh', 'shin', 'foot'] as const;
 type Side = 'near' | 'far';
 /** Giro de cada articulación RESPECTO a su hueso padre (los grupos van anidados), más dónde está la cadera. */
 type Joints = Record<string, number> & { x: number; y: number };
@@ -27,7 +27,7 @@ function joints(f: Frame): Joints {
 const n = (v: number) => Math.round(v * 100) / 100;
 
 /** Los @keyframes de un movimiento: uno por articulación y otro para el desplazamiento de la cadera. */
-function keyframesCss(id: MoveAnimationId, frames: Frame[]): string {
+function keyframesCss(id: string, frames: Frame[]): string {
   const all = frames.map(joints);
   const names = Object.keys(all[0]!).filter((k) => k !== 'x' && k !== 'y');
   const pct = (i: number) => `${n((i / SAMPLES) * 100)}%`;
@@ -39,7 +39,7 @@ function keyframesCss(id: MoveAnimationId, frames: Frame[]): string {
 /** Cómo se coloca cada grupo: con su animación CSS, o fijo en un fotograma (posiciones estáticas). */
 type Placer = (name: string) => { className?: string; style?: CSSProperties; transform?: string };
 
-const animatedPlacer = (id: MoveAnimationId): Placer => (name) => ({ className: 'mv-joint', style: { animationName: `mv-${id}-${name}` } });
+const animatedPlacer = (id: string): Placer => (name) => ({ className: 'mv-joint', style: { animationName: `mv-${id}-${name}` } });
 const stillPlacer = (j: Joints): Placer => (name) => ({ transform: name === 'root' ? `translate(${n(j.x)},${n(j.y)})` : `rotate(${n(j[name]!)})` });
 
 /** Grupo articulado: se traslada (fijo) hasta su articulación y gira según `place`. */
@@ -48,13 +48,27 @@ function Joint({ at = 0, name, place, children }: { at?: number; name: string; p
 }
 
 type Tone = 'primary' | 'secondary' | null;
-const TONE = { primary: 'var(--move)', secondary: 'var(--move2)' } as const;
+/** Músculos que trabajan, con la rampa única de la sección: principal = intenso, de apoyo = ligero. */
+const TONE = { primary: 'var(--m3)', secondary: 'var(--m1)' } as const;
+/** Colores del holograma (fijos: el marco es siempre oscuro, como el visor 3D, también con la app en claro). */
+const HOLO = { near: '#1f5687', far: '#143a5e', line: '#62d6ff', prop: '#9fc4e6', floor: 'rgba(98, 214, 255, 0.45)' } as const;
+/** El mismo fondo que el visor 3D (`Body3D`). */
+export const MOVE_FRAME_BG = 'radial-gradient(120% 70% at 50% 18%, #17304c 0%, #0b1626 46%, #05080f 100%)';
+
+/** Grosor del contorno cian, en unidades del lienzo. */
+const EDGE = 1.1;
+/**
+ * Cada capa de la figura se dibuja dos veces con los mismos giros: primero su silueta engordada en cian (`edge`) y
+ * encima el relleno. Así el contorno sale sin filtros SVG, que obligaban a repintar cada fotograma y se atascaban.
+ */
+type Pass = 'edge' | 'fill';
 
 /**
  * Un hueso: línea redondeada de `len` hacia abajo y, encima, la franja del músculo que trabaja. En el sistema del
  * hueso, +x es la cara delantera del miembro (en el tronco, que apunta hacia arriba, es la espalda).
  */
-function Bone({ len, width, color, plus, minus }: { len: number; width: number; color: string; plus?: Tone; minus?: Tone }) {
+function Bone({ len, width, color, plus, minus, pass }: { len: number; width: number; color: string; plus?: Tone; minus?: Tone; pass: Pass }) {
+  if (pass === 'edge') return <line x1={0} x2={0} y1={0} y2={len} stroke={HOLO.line} strokeWidth={width + EDGE * 2} strokeLinecap="round" />;
   const stripe = (tone: Tone | undefined, side: 1 | -1) => tone && (
     <line x1={side * width * 0.2} x2={side * width * 0.2} y1={width * 0.3} y2={len - width * 0.3} stroke={TONE[tone]} strokeWidth={width * 0.46} strokeLinecap="round" />
   );
@@ -67,107 +81,118 @@ function Bone({ len, width, color, plus, minus }: { len: number; width: number; 
   );
 }
 
+/** Círculo (cabeza, hombro, mano): en la pasada de contorno, el mismo un poco mayor y en cian. */
+const Dot = ({ cy = 0, r, color, pass }: { cy?: number; r: number; color: string; pass: Pass }) =>
+  <circle cx={0} cy={cy} r={pass === 'edge' ? r + EDGE : r} fill={pass === 'edge' ? HOLO.line : color} />;
+
 function Figure({ move, place, tone }: { move: Move; place: Placer; tone: (m: MuscleId) => Tone }) {
   const B = BONES;
   const has = (p: string) => move.props.includes(p as Move['props'][number]);
-  const hand = (color: string) => (
+  const hand = (color: string, pass: Pass) => (
     <>
-      <circle cx={0} cy={B.forearm} r={has('gloves') ? 6.5 : 4.8} fill={has('gloves') ? 'var(--ink2)' : color} />
-      {has('dumbbell') && <><circle cx={0} cy={B.forearm} r={7} fill="var(--ink2)" /><circle cx={0} cy={B.forearm} r={2.4} fill="var(--surface2)" /></>}
+      <Dot cy={B.forearm} r={has('gloves') ? 6.5 : 4.8} color={has('gloves') ? HOLO.prop : color} pass={pass} />
+      {has('dumbbell') && <><Dot cy={B.forearm} r={7} color={HOLO.prop} pass={pass} />{pass === 'fill' && <circle cx={0} cy={B.forearm} r={2.4} fill="#0b1626" />}</>}
     </>
   );
   // Cada cadena repite los grupos del tronco (vacíos) para poder ordenar por capas: brazo y pierna de detrás,
   // tronco, y pierna y brazo de delante.
-  const armChain = (side: Side, color: string) => (
+  const armChain = (side: Side, color: string, pass: Pass) => (
     <Joint name="root" place={place}>
       <Joint name="lowTorso" place={place}>
         <Joint at={B.lowTorso} name="upTorso" place={place}>
           <Joint at={B.upTorso} name={`${side}-upperArm`} place={place}>
-            <Bone len={B.upperArm} width={10} color={color} plus={side === 'near' ? tone('biceps') : null} minus={side === 'near' ? tone('triceps') : null} />
-            {side === 'near' && <circle cx={0} cy={0} r={7.2} fill={tone('hombros') ? TONE[tone('hombros')!] : color} />}
+            <Bone pass={pass} len={B.upperArm} width={10} color={color} plus={side === 'near' ? tone('biceps') : null} minus={side === 'near' ? tone('triceps') : null} />
+            {side === 'near' && <Dot r={7.2} color={tone('hombros') ? TONE[tone('hombros')!] : color} pass={pass} />}
             <Joint at={B.upperArm} name={`${side}-forearm`} place={place}>
-              <Bone len={B.forearm} width={8.5} color={color} plus={side === 'near' ? tone('antebrazos') : null} />
-              {hand(color)}
+              <Bone pass={pass} len={B.forearm} width={8.5} color={color} plus={side === 'near' ? tone('antebrazos') : null} />
+              {hand(color, pass)}
             </Joint>
           </Joint>
         </Joint>
       </Joint>
     </Joint>
   );
-  const legChain = (side: Side, color: string) => (
+  const legChain = (side: Side, color: string, pass: Pass) => (
     <Joint name="root" place={place}>
       <Joint name={`${side}-thigh`} place={place}>
-        <Bone len={B.thigh} width={13.5} color={color} plus={side === 'near' ? tone('cuadriceps') : null} minus={side === 'near' ? tone('isquios') : null} />
+        <Bone pass={pass} len={B.thigh} width={13.5} color={color} plus={side === 'near' ? tone('cuadriceps') : null} minus={side === 'near' ? tone('isquios') : null} />
         <Joint at={B.thigh} name={`${side}-shin`} place={place}>
-          <Bone len={B.shin} width={10.5} color={color} minus={side === 'near' ? tone('gemelos') : null} />
+          <Bone pass={pass} len={B.shin} width={10.5} color={color} minus={side === 'near' ? tone('gemelos') : null} />
           <Joint at={B.shin} name={`${side}-foot`} place={place}>
-            <line x1={0} x2={0} y1={0} y2={B.foot} stroke={color} strokeWidth={8} strokeLinecap="round" />
+            <Bone pass={pass} len={B.foot} width={8} color={color} />
           </Joint>
         </Joint>
       </Joint>
     </Joint>
   );
   const back = tone('dorsales') ?? tone('trapecio');
-  return (
-    <>
-      {armChain('far', 'var(--fig-far)')}
-      {legChain('far', 'var(--fig-far)')}
-      <Joint name="root" place={place}>
-        <Joint name="lowTorso" place={place}>
-          <Bone len={B.lowTorso} width={21} color="var(--fig)" plus={tone('lumbares')} minus={tone('abdominales')} />
-          {tone('gluteos') && <circle cx={4} cy={1} r={8.5} fill={TONE[tone('gluteos')!]} />}
-          <Joint at={B.lowTorso} name="upTorso" place={place}>
-            <Bone len={B.upTorso} width={23} color="var(--fig)" plus={back} minus={tone('pecho')} />
-            <Joint at={B.upTorso} name="neck" place={place}>
-              <line x1={0} x2={0} y1={0} y2={B.neck} stroke="var(--fig)" strokeWidth={8.5} strokeLinecap="round" />
-              <circle cx={0} cy={B.neck} r={10} fill="var(--fig)" />
-            </Joint>
+  const torso = (pass: Pass) => (
+    <Joint name="root" place={place}>
+      <Joint name="lowTorso" place={place}>
+        <Bone pass={pass} len={B.lowTorso} width={21} color={HOLO.near} plus={tone('lumbares')} minus={tone('abdominales')} />
+        {/* Glúteo: una franja corta en la cara de atrás de la cadera, dentro de la silueta (antes era una bola superpuesta). */}
+        {pass === 'fill' && tone('gluteos') && <line x1={5} x2={5} y1={-1} y2={7} stroke={TONE[tone('gluteos')!]} strokeWidth={8.5} strokeLinecap="round" />}
+        <Joint at={B.lowTorso} name="upTorso" place={place}>
+          <Bone pass={pass} len={B.upTorso} width={23} color={HOLO.near} plus={back} minus={tone('pecho')} />
+          <Joint at={B.upTorso} name="neck" place={place}>
+            <Bone pass={pass} len={B.neck} width={8.5} color={HOLO.near} />
+            <Dot cy={B.neck} r={10} color={HOLO.near} pass={pass} />
           </Joint>
         </Joint>
       </Joint>
-      {legChain('near', 'var(--fig)')}
-      {armChain('near', 'var(--fig)')}
+    </Joint>
+  );
+  const layer = (key: string, draw: (pass: Pass) => ReactNode, far = false) => <g key={key} opacity={far ? 0.85 : 1}>{draw('edge')}{draw('fill')}</g>;
+  return (
+    <>
+      {layer('far-arm', (pass) => armChain('far', HOLO.far, pass), true)}
+      {layer('far-leg', (pass) => legChain('far', HOLO.far, pass), true)}
+      {layer('torso', torso)}
+      {layer('near-leg', (pass) => legChain('near', HOLO.near, pass))}
+      {layer('near-arm', (pass) => armChain('near', HOLO.near, pass))}
     </>
   );
 }
 
-/** Suelo, esterilla, barra y banco: lo que no se mueve. */
+/** Suelo, esterilla y banco: lo que no se mueve. El suelo cruza todo el marco, sea cual sea el encuadre. */
 function Scenery({ move }: { move: Move }) {
   const F = STAGE.floor;
   return (
     <g>
-      {move.props.includes('bar') && <><line x1={BAR[0]} x2={BAR[0]} y1={0} y2={BAR[1] - 4} stroke="var(--axis)" strokeWidth={3} /><circle cx={BAR[0]} cy={BAR[1]} r={4} fill="var(--ink2)" /></>}
       {move.props.includes('bench') && (
-        <g stroke="var(--axis)" strokeLinecap="round">
+        <g stroke={HOLO.prop} strokeLinecap="round" opacity={0.7}>
           <line x1={SEAT_HIP[0] - 18} x2={SEAT_HIP[0] + 26} y1={SEAT_HIP[1] + 14} y2={SEAT_HIP[1] + 14} strokeWidth={6} />
           <line x1={SEAT_HIP[0] - 10} x2={SEAT_HIP[0] - 10} y1={SEAT_HIP[1] + 17} y2={F - 1} strokeWidth={3} />
           <line x1={SEAT_HIP[0] + 18} x2={SEAT_HIP[0] + 18} y1={SEAT_HIP[1] + 17} y2={F - 1} strokeWidth={3} />
         </g>
       )}
-      {move.props.includes('mat') && <rect x={24} y={F} width={192} height={4.5} rx={2.2} fill="var(--axis)" />}
-      {move.props.includes('floor') && <line x1={14} x2={STAGE.width - 14} y1={F + 0.75} y2={F + 0.75} stroke="var(--axis)" strokeWidth={1.5} strokeLinecap="round" />}
+      {move.props.includes('mat') && <rect x={24} y={F} width={192} height={4.5} rx={2.2} fill={HOLO.prop} opacity={0.55} />}
+      <line x1={-400} x2={STAGE.width + 400} y1={F + 0.75} y2={F + 0.75} stroke={HOLO.floor} strokeWidth={1.2} />
     </g>
   );
 }
 
 /**
- * `primary` y `secondary` son los músculos del ejercicio (de la API): deciden qué partes de la figura van en rojo.
+ * `id` es la clave de animación del ejercicio (`ExerciseDTO.animation`); si no existe (o se retiró), no pinta nada.
+ * `primary` y `secondary` son los músculos del ejercicio (de la API): deciden qué partes de la figura se iluminan.
  * `cues` = false quita las indicaciones de técnica (para usos compactos).
  */
 export function MoveAnimation({ id, primary, secondary, cues = true, className = '' }: {
-  id: MoveAnimationId; primary: readonly MuscleId[]; secondary: readonly MuscleId[]; cues?: boolean; className?: string;
+  id: string; primary: readonly MuscleId[]; secondary: readonly MuscleId[]; cues?: boolean; className?: string;
 }) {
-  const move = MOVES[id];
+  const move = moveFor(id);
   const [paused, setPaused] = useState(false);
-  const css = useMemo(() => keyframesCss(id, sampleFrames(move)), [id, move]);
-  const stills = useMemo(() => move.still.map((p) => joints(toFrame(move.pose(p)))), [move]);
+  const css = useMemo(() => (move ? keyframesCss(id, sampleFrames(move)) : ''), [id, move]);
+  const stills = useMemo(() => (move ? move.still.map((p) => joints(toFrame(move.pose(p)))) : []), [move]);
+  const box = useMemo(() => (move ? moveViewBox(move) : null), [move]);
+  if (!move || !box) return null;
   const tone = (m: MuscleId): Tone => (primary.includes(m) ? 'primary' : secondary.includes(m) ? 'secondary' : null);
-  const viewBox = `0 0 ${STAGE.width} ${STAGE.height}`;
+  const viewBox = `${box.x} ${box.y} ${box.width} ${box.height}`;
   const frame = 'block h-auto w-full';
-
   return (
     <div className={className}>
-      <div className={`relative overflow-hidden rounded-2xl bg-surface2 ${paused ? 'mv-paused' : ''}`} style={{ '--mv-s': `${move.seconds}s` } as CSSProperties}>
+      <div className={`relative overflow-hidden rounded-[20px] ${paused ? 'mv-paused' : ''}`}
+        style={{ '--mv-s': `${move.seconds}s`, background: MOVE_FRAME_BG, boxShadow: 'inset 0 0 0 1px rgba(120, 205, 255, 0.16), inset 0 0 60px rgba(40, 120, 200, 0.12)' } as CSSProperties}>
         <style>{css}</style>
         <svg viewBox={viewBox} role="img" aria-label={`Animación: ${move.title}`} className={`mv-anim ${frame}`}>
           <Scenery move={move} />
@@ -182,14 +207,14 @@ export function MoveAnimation({ id, primary, secondary, cues = true, className =
                   <Scenery move={move} />
                   <Figure move={move} place={stillPlacer(j)} tone={tone} />
                 </svg>
-                <figcaption className="text-[11.5px] font-semibold text-ink2">{i + 1}. {move.stillLabels[i]}</figcaption>
+                <figcaption className="text-[11.5px] font-semibold text-[#d7ecff]">{i + 1}. {move.stillLabels[i]}</figcaption>
               </figure>
             ))}
           </div>
         </div>
-        <button type="button" className="mv-pause absolute right-0 top-0 grid h-11 w-11 place-items-center text-[10px] text-ink2" onClick={() => setPaused(!paused)}
+        <button type="button" className="mv-pause absolute right-0 top-0 grid h-11 w-11 place-items-center text-[10px] text-[#d7ecff]" onClick={() => setPaused(!paused)}
           aria-pressed={paused} aria-label={paused ? 'Reanudar la animación' : 'Pausar la animación'}>
-          <span className="grid h-7 w-7 place-items-center rounded-full border border-line bg-surface" aria-hidden>{paused ? '▶' : '❚❚'}</span>
+          <span className="grid h-7 w-7 place-items-center rounded-full border border-[rgba(130,210,255,0.3)] bg-[rgba(10,22,38,0.62)]" aria-hidden>{paused ? '▶' : '❚❚'}</span>
         </button>
       </div>
       {cues && (

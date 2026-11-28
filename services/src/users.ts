@@ -4,6 +4,7 @@ import { prisma } from '@nutrition/database';
 import { GoalInputSchema, type Macros, type WeightDTO } from '@nutrition/shared';
 import type { z } from 'zod';
 import { emitChange } from './events';
+import { entryKcal } from './exercise';
 import { addDays, today } from './time';
 
 export async function getUser(userId: string) {
@@ -52,7 +53,33 @@ export async function logWeight(userId: string, weightKg: number, date?: string)
   const localDate = date ?? today(user.timezone);
   await prisma.weightLog.upsert({ where: { userId_localDate: { userId, localDate } }, update: { weightKg }, create: { userId, localDate, weightKg } });
   emitChange('weights');
+  await recalcAssumedWorkouts(userId, localDate, weightKg);
   return { date: localDate, weightKg };
+}
+
+/**
+ * Anotar el peso sirve al momento: las sesiones de ejercicio de ESE día nutricional que se guardaron con el peso
+ * supuesto (70 kg, `weightAssumed`) se recalculan con el peso real y dejan de estar marcadas. Las de otros días y las
+ * ya calculadas con un peso anotado no se tocan. Devuelve cuántas sesiones cambió.
+ */
+export async function recalcAssumedWorkouts(userId: string, localDate: string, weightKg: number): Promise<number> {
+  const count = await prisma.$transaction(async (tx) => {
+    const candidates = await tx.workout.findMany({ where: { userId, localDate, weightAssumed: true, deletedAt: null }, select: { id: true }, orderBy: { id: 'asc' } });
+    let changed = 0;
+    for (const { id } of candidates) {
+      // Mismo orden que las escrituras de `workouts.ts`: primero se bloquea la fila de la sesión y después se tocan sus
+      // entradas. Así no hay interbloqueo con una corrección simultánea, y se relee lo que haya quedado tras esperar.
+      await tx.$queryRaw`SELECT id FROM "Workout" WHERE id = ${id} FOR UPDATE`;
+      const w = await tx.workout.findFirst({ where: { id, userId, weightAssumed: true, deletedAt: null }, include: { entries: { include: { exercise: true } } } });
+      if (!w) continue;
+      for (const e of w.entries) await tx.workoutEntry.update({ where: { id: e.id }, data: { kcal: entryKcal(e.exercise, e, weightKg) } });
+      await tx.workout.update({ where: { id: w.id }, data: { bodyWeightKg: weightKg, weightAssumed: false } });
+      changed += 1;
+    }
+    return changed;
+  });
+  if (count) emitChange('exercise');
+  return count;
 }
 
 export async function listWeights(userId: string, endDate: string, days: number): Promise<WeightDTO[]> {

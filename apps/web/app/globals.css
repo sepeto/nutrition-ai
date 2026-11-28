@@ -3,7 +3,7 @@
 /* Tokens de color. Los macros tienen color fijo en toda la app: proteína azul, hidratos naranja, grasa verde. */
 :root {
   color-scheme: light;
-  --page: #f9f9f7; --surface: #fcfcfb; --surface2: #f0efec; --ink: #0b0b0b; --ink2: #52514e; --muted: #898781;
+  --page: #f9f9f7; --surface: #fcfcfb; --surface2: #f0efec; --ink: #0b0b0b; --ink2: #52514e; --muted: #6b6964;
   --grid: #e1e0d9; --axis: #c3c2b7; --line: rgba(11, 11, 11, 0.1);
   --prot: #2a78d6; --carb: #eb6834; --fat: #1baf7a; --kcal: #6250d6;
   --good: #006300; --crit: #d03b3b;
@@ -12,23 +12,24 @@
   --k-turn: #52514e; --k-agent: #4a5bd4; --k-llm: #8a8f98; --k-tool: #b8860b; --k-judge: #0f8f86;
   /* Ejercicio: músculo principal, músculo de apoyo y silueta del mapa muscular. */
   --move: #d43d3d; --move2: #f2a59d; --body: #d9d6cd;
-  /* Mapa muscular: músculo sin trabajar y tres niveles de carga (poco, medio, mucho). */
-  --m0: #c8c4b8; --m1: #f3b6ae; --m2: #e4685f; --m3: #c42a2a;
-  /* Figura de las animaciones (lado cercano y lado de detrás) y velo de los paneles. */
-  --fig: #b7b2a5; --fig-far: #928d80; --scrim: rgba(11, 11, 11, 0.42);
+  /* Escala ÚNICA de intensidad de la sección Ejercicio (figura plana, visor 3D, miniaturas, barras y animaciones):
+     --m0 sin trabajar (neutro) y una rampa de un solo tono, Ligero · Medio · Intenso; --m3 es el rojo --move. */
+  --m0: #c8c4b8; --m1: #e9938a; --m2: #de6058; --m3: #d43d3d;
+  /* Velo de los paneles. */
+  --scrim: rgba(11, 11, 11, 0.42);
 }
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --page: #0d0d0d; --surface: #1a1a19; --surface2: #262624; --ink: #f0efec; --ink2: #c3c2b7; --muted: #898781;
+    --page: #0d0d0d; --surface: #1a1a19; --surface2: #262624; --ink: #f0efec; --ink2: #c3c2b7; --muted: #9a988f;
     --grid: #2c2c2a; --axis: #383835; --line: rgba(255, 255, 255, 0.1);
     --prot: #3987e5; --carb: #d95926; --fat: #199e70; --kcal: #9085e9;
     --good: #0ca30c; --crit: #e66767;
     --accent: #9085e9; --accent-ink: #0d0d0d; --bubble: #2b2944;
     --k-turn: #c3c2b7; --k-agent: #7f8cf0; --k-llm: #8a8f98; --k-tool: #d9a72b; --k-judge: #2bb5aa;
     --move: #f0655f; --move2: #8f3d38; --body: #3b3a36;
-    --m0: #4d4b45; --m1: #7a3834; --m2: #c04f49; --m3: #ff7a70;
-    --fig: #8d8a80; --fig-far: #5c5a53; --scrim: rgba(0, 0, 0, 0.6);
+    --m0: #4d4b45; --m1: #8a443f; --m2: #c24e48; --m3: #f0655f;
+    --scrim: rgba(0, 0, 0, 0.6);
   }
 }
 
@@ -71,6 +72,15 @@ button:disabled { cursor: default; opacity: 0.5; }
   .icon-btn { @apply inline-grid h-11 w-11 flex-none place-items-center rounded-full border border-line bg-surface2 text-[18px] font-bold leading-none; }
   .pill { @apply inline-flex min-h-11 items-center whitespace-nowrap rounded-full border border-line bg-surface px-3.5 text-[13.5px] font-semibold text-ink2; }
   .pill[aria-pressed="true"] { @apply border-transparent bg-accent text-accent-ink; }
+  /* Conmutador de dos o tres opciones con objetivo táctil de 44 px (3D / Plano, Este día / 7 días). */
+  .seg-lg { @apply inline-flex rounded-full bg-surface2 p-[3px]; }
+  .seg-lg > button { @apply min-h-11 rounded-full px-4 text-[13.5px] font-semibold text-ink2; }
+  .seg-lg > button[aria-pressed="true"] { @apply bg-surface text-ink shadow-[0_0_0_1px_var(--line)]; }
+  /* Hueco de carga con la forma de lo que va a llegar. */
+  .skel { @apply animate-pulse rounded-xl bg-surface2; }
+  /* Fila deslizable de chips sin barra de desplazamiento a la vista. */
+  .chip-row { @apply -mx-4 flex gap-1.5 overflow-x-auto px-4 pb-0.5; scrollbar-width: none; }
+  .chip-row::-webkit-scrollbar { display: none; }
 }
 .muscle { transition: fill 0.35s ease; cursor: pointer; }
 .sheet-scrim { animation: sheet-fade 0.18s ease-out both; }
@@ -86,5 +96,6 @@ button:disabled { cursor: default; opacity: 0.5; }
   .sheet-scrim, .sheet-panel, .toast { animation: none; }
   .muscle { transition: none; }
   .mv-anim, .mv-pause { display: none; }
+  .skel { animation: none; }
   .mv-still { display: block; }
 }

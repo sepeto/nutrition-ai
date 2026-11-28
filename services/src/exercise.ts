@@ -62,6 +62,33 @@ export function entryKcal(
   throw new RangeError('Indica minutos, o bien series y repeticiones');
 }
 
+/** Topes de duración equivalente: ningún ejercicio dura más de 8 h ni una sesión más de 12 h. */
+export const MAX_ENTRY_HOURS = 8;
+export const MAX_SESSION_HOURS = 12;
+const hoursText = (seconds: number) => `${(Math.round(seconds / 360) / 10).toLocaleString('es-ES')} h`;
+
+/** Duración equivalente de una entrada, en segundos: sus minutos, o series × reps × segundos por rep + descansos. */
+export function entrySeconds(exercise: { secondsPerRep: number }, amount: { minutes?: number | null; sets?: number | null; reps?: number | null }): number {
+  if (amount.minutes != null) return amount.minutes * 60;
+  if (amount.sets != null && amount.reps != null) return amount.sets * amount.reps * exercise.secondsPerRep + Math.max(0, amount.sets - 1) * REST_SECONDS_BETWEEN_SETS;
+  return 0;
+}
+
+/** Rechaza (RangeError → 400) una entrada que equivalga a más de 8 h. Devuelve sus segundos, para sumar la sesión. */
+export function assertEntryDuration(exercise: { name: string; secondsPerRep: number }, amount: { minutes?: number | null; sets?: number | null; reps?: number | null }): number {
+  const seconds = entrySeconds(exercise, amount);
+  if (seconds > MAX_ENTRY_HOURS * 3600) {
+    const what = amount.minutes != null ? `${amount.minutes} minutos` : `${amount.sets} series × ${amount.reps} repeticiones`;
+    throw new RangeError(`«${exercise.name}»: ${what} equivalen a ${hoursText(seconds)} seguidas; como mucho ${MAX_ENTRY_HOURS} h por ejercicio. Revisa la cantidad.`);
+  }
+  return seconds;
+}
+
+/** Rechaza (RangeError → 400) una sesión cuyos ejercicios sumen más de 12 h. */
+export function assertSessionDuration(totalSeconds: number): void {
+  if (totalSeconds > MAX_SESSION_HOURS * 3600) throw new RangeError(`La sesión sumaría ${hoursText(totalSeconds)} de ejercicio; como mucho ${MAX_SESSION_HOURS} h por sesión. Repártela en varias o revisa las cantidades.`);
+}
+
 /** Solo los ids de la lista cerrada, sin repetir y en el orden de MUSCLES. */
 export function cleanMuscles(list: readonly string[]): MuscleId[] {
   const set = new Set(list);

@@ -68,6 +68,19 @@ describe('herramientas de ejercicio', () => {
     expect((await run('update_workout_entry', { entry_id: entryId, minutes: 20, sets: 2 })).error).toMatch(/^ERROR/);
     expect((await run('log_workout', { entries: [{ name: 'sin estimación', minutes: 10 }] })).error).toMatch(/^ERROR/);
 
+    // La hora que da el modelo se acota como la sesión manual: nunca futuro, como mucho 6 días atrás. Y nada se guarda.
+    const entries = [{ exercise_id: found[0].id, sets: 2, reps: 10 }];
+    const iso = (days: number) => new Date(Date.now() + days * 86400_000).toISOString();
+    expect((await run('log_workout', { performed_at: iso(2), entries })).error).toMatch(/^ERROR: performed_at .* está en el futuro/);
+    expect((await run('log_workout', { performed_at: iso(-30), entries })).error).toMatch(/^ERROR: performed_at .* demasiado antiguo: solo se puede registrar ejercicio de los últimos 6 días/);
+    expect((await run('log_workout', { performed_at: 'ayer por la tarde', entries })).error).toMatch(/^ERROR: performed_at .* no es una fecha ISO 8601 válida/);
+    expect((await run('get_day')).exercise.workouts).toHaveLength(1);
+    const yesterday = await run('log_workout', { performed_at: iso(-1), entries });
+    expect(yesterday.workout.entries).toHaveLength(1);
+    expect(await run('delete_workout', { workout_id: yesterday.workout.workout_id })).toEqual({ deleted: yesterday.workout.workout_id });
+    // Y los topes de cantidad vuelven como error legible.
+    expect((await run('log_workout', { entries: [{ exercise_id: found[0].id, sets: 100, reps: 1000 }] })).error).toMatch(/Como mucho 30 series/);
+
     expect((await run('get_routine')).routine).toBeNull();
     const routine = await run('set_routine', { name: 'Semana', items: [{ weekday: 1, exercise_id: found[0].id, sets: 3, reps: 15 }, { weekday: 3, exercise_id: found[0].id, minutes: 10 }] });
     expect(routine.items.map((i: { day: string }) => i.day)).toEqual(['lunes', 'miércoles']);
@@ -75,5 +88,5 @@ describe('herramientas de ejercicio', () => {
 
     expect(await run('delete_workout', { workout_id: logged.workout.workout_id })).toEqual({ deleted: logged.workout.workout_id });
     expect((await run('get_day')).exercise.kcal).toBe(0);
-  });
+  }, 90_000); // muchas llamadas seguidas contra la base de datos real: con la máquina cargada pasa de los 20 s por defecto
 });

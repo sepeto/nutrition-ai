@@ -1,6 +1,8 @@
 'use client';
 // Aviso «no has anotado tu peso»: las kcal de ejercicio dependen del peso corporal y, sin él, el servidor supone 70 kg.
 // Permite anotarlo ahí mismo (POST /api/weights, el mismo registro de peso de la pestaña Hoy) sin salir de Ejercicio.
+// Anotarlo sirve al momento: el servidor recalcula con el peso real las sesiones de ese día guardadas con el supuesto.
+// Solo se enseña donde viene a cuento: con una sesión ya calculada con 70 kg, o en el paso de cantidades.
 import { useState } from 'react';
 import { revalidate, send } from '@/lib/api';
 import { friendlyError } from '@/lib/usePreview';
@@ -20,7 +22,8 @@ export function WeightNudge({ assumedKg, onSaved }: { assumedKg: number; onSaved
     try {
       await send('POST', '/api/weights', { weightKg: Math.round(kg * 10) / 10 });
       void revalidate('weights');
-      toast('Peso anotado. Las próximas sesiones se calculan con él.');
+      void revalidate('exercise');
+      toast('Peso anotado. Las kcal de hoy ya salen con tu peso.');
       onSaved?.();
     } catch (e) {
       setError(friendlyError(e, 'No se pudo anotar el peso'));
@@ -31,7 +34,7 @@ export function WeightNudge({ assumedKg, onSaved }: { assumedKg: number; onSaved
 
   return (
     <form className="rounded-2xl border border-dashed border-axis bg-surface2 p-3 text-[13px] text-ink2" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-      <p><b className="text-ink">No has anotado tu peso.</b> Las kcal se están calculando con {assumedKg} kg. Anótalo y saldrán a tu medida.</p>
+      <p><b className="text-ink">No has anotado tu peso.</b> Las kcal se están calculando con {assumedKg} kg. Anótalo y se recalculan a tu medida.</p>
       <div className="mt-2 flex items-center gap-2">
         <div className="relative min-w-0 flex-1">
           <input className="field h-11 w-full !pr-9 text-[16px] tabular-nums" inputMode="decimal" placeholder="Tu peso" value={text} onChange={(e) => setText(e.target.value)} aria-label="Tu peso en kilos" />

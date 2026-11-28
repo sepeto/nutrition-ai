@@ -1,7 +1,7 @@
 // Anatomía del cuerpo 3D como DATOS (sin three): los «lofts» de la base (torso, cabeza, brazos, piernas, pies) y los
 // músculos como parches que se apoyan sobre esos lofts. La geometría la genera `mesh.ts` a partir de esto.
 //
-// Sistema: metros, Y arriba, Z hacia delante (la figura mira a +Z), altura 1,80 (≈ 7,5 cabezas de 0,24).
+// Sistema: metros, Y arriba, Z hacia delante (la figura mira a +Z), altura 1,78.
 // Se modela el lado +X (el izquierdo de la figura) y se espeja. Ángulos alrededor de un loft, en grados:
 // 0 = hacia fuera (lateral), 90 = delante, 180 = hacia dentro (medial), -90 = detrás.
 import type { MuscleId } from '@nutrition/shared';
@@ -39,10 +39,15 @@ export interface PatchSpec {
   rows: PatchRow[];
   /** Grosor máximo en el vientre, en metros. */
   thick: number;
-  /** Dureza del borde a lo ancho (menor = borde más vertical, músculo más «lleno»). */
-  edge?: number;
-  /** Ídem a lo largo. */
-  edgeLong?: number;
+  /**
+   * Anchura del borde fundido a lo ancho, como fracción de la media anchura (0,15 = canto vivo; 1 = cúpula).
+   * Con dos valores, uno por borde: [lado del ángulo inicial, lado del ángulo final].
+   */
+  edge?: number | [number, number];
+  /** Ídem a lo largo: [primera fila, última fila]. */
+  edgeLong?: number | [number, number];
+  /** Cuánto sobresale el vientre sobre la meseta (0 = lámina plana; 1 = todo cúpula). Por defecto 0,4. */
+  crown?: number;
   /** Posición del vientre a lo largo (0-1; 0,5 = centrado). */
   belly?: number;
   /** Posición del vientre a lo ancho (0-1). */
@@ -54,43 +59,45 @@ export interface PatchSpec {
 }
 
 // ---------- Base ----------
+// Proporciones atléticas: hombros anchos (0,21 de semianchura), cintura 0,145, muslo y gemelo llenos, cabeza pequeña y lisa.
 
 const torso: LoftSpec = {
   id: 'torso', mode: 'vertical', mirror: false, squareness: 2.35, segA: 64, segS: 58, capStart: 0.05,
   keys: [
     //  y      x  y      z       rx     rx     delante detrás
-    [0.832, 0, 0.832, -0.004, 0.09, 0.09, 0.07, 0.09],
-    [0.88, 0, 0.88, -0.004, 0.15, 0.15, 0.094, 0.106],
-    [0.94, 0, 0.94, -0.004, 0.162, 0.162, 0.098, 0.112],
-    [1.02, 0, 1.02, 0.004, 0.152, 0.152, 0.1, 0.096],
-    [1.12, 0, 1.12, 0.014, 0.134, 0.134, 0.098, 0.086],
-    [1.22, 0, 1.22, 0.012, 0.148, 0.148, 0.108, 0.098],
-    [1.32, 0, 1.32, 0.006, 0.165, 0.165, 0.12, 0.112],
-    [1.4, 0, 1.4, 0.0, 0.166, 0.166, 0.11, 0.114],
-    [1.455, 0, 1.455, -0.006, 0.142, 0.142, 0.088, 0.1],
-    [1.5, 0, 1.5, -0.008, 0.09, 0.09, 0.06, 0.08],
-    [1.535, 0, 1.535, -0.004, 0.06, 0.06, 0.056, 0.062],
+    [0.832, 0, 0.832, -0.004, 0.095, 0.095, 0.074, 0.094],
+    [0.88, 0, 0.88, -0.004, 0.184, 0.184, 0.098, 0.112],
+    [0.94, 0, 0.94, -0.004, 0.186, 0.186, 0.102, 0.118],
+    [1.02, 0, 1.02, 0.004, 0.166, 0.166, 0.103, 0.1],
+    [1.12, 0, 1.12, 0.014, 0.145, 0.145, 0.1, 0.088],
+    [1.22, 0, 1.22, 0.012, 0.16, 0.16, 0.112, 0.1],
+    [1.32, 0, 1.32, 0.006, 0.186, 0.186, 0.126, 0.116],
+    [1.4, 0, 1.4, 0.0, 0.19, 0.19, 0.116, 0.118],
+    [1.455, 0, 1.455, -0.006, 0.16, 0.16, 0.09, 0.102],
+    [1.5, 0, 1.5, -0.008, 0.1, 0.1, 0.062, 0.082],
+    [1.535, 0, 1.535, -0.004, 0.068, 0.068, 0.058, 0.064],
   ],
 };
 
 const neck: LoftSpec = {
   id: 'cuello', mode: 'vertical', mirror: false, segA: 28, segS: 8,
   keys: [
-    [1.47, 0, 1.47, -0.008, 0.058, 0.058, 0.054, 0.06],
-    [1.55, 0, 1.55, 0.004, 0.051, 0.051, 0.051, 0.055],
-    [1.63, 0, 1.63, 0.014, 0.051, 0.051, 0.054, 0.058],
+    [1.47, 0, 1.47, -0.008, 0.066, 0.066, 0.058, 0.064],
+    [1.55, 0, 1.55, 0.004, 0.058, 0.058, 0.054, 0.058],
+    [1.63, 0, 1.63, 0.012, 0.056, 0.056, 0.055, 0.058],
   ],
 };
 
+// Cabeza lisa, sin rasgos (el visor luminoso lo pinta el shader de la piel).
 const head: LoftSpec = {
-  id: 'cabeza', mode: 'vertical', mirror: false, segA: 36, segS: 22, capStart: 0.03, capEnd: 0.085, squareness: 2.15,
+  id: 'cabeza', mode: 'vertical', mirror: false, segA: 36, segS: 22, capStart: 0.028, capEnd: 0.078, squareness: 2.15,
   keys: [
-    [1.556, 0, 1.556, 0.04, 0.042, 0.042, 0.056, 0.03],
-    [1.6, 0, 1.6, 0.028, 0.064, 0.064, 0.078, 0.058],
-    [1.655, 0, 1.655, 0.02, 0.077, 0.077, 0.088, 0.088],
-    [1.715, 0, 1.715, 0.014, 0.081, 0.081, 0.09, 0.104],
-    [1.765, 0, 1.765, 0.012, 0.078, 0.078, 0.086, 0.1],
-    [1.8, 0, 1.8, 0.01, 0.066, 0.066, 0.072, 0.086],
+    [1.556, 0, 1.556, 0.036, 0.039, 0.039, 0.052, 0.028],
+    [1.597, 0, 1.597, 0.026, 0.059, 0.059, 0.072, 0.053],
+    [1.647, 0, 1.647, 0.018, 0.071, 0.071, 0.081, 0.081],
+    [1.702, 0, 1.702, 0.013, 0.0745, 0.0745, 0.083, 0.096],
+    [1.748, 0, 1.748, 0.011, 0.072, 0.072, 0.079, 0.092],
+    [1.78, 0, 1.78, 0.009, 0.061, 0.061, 0.066, 0.079],
   ],
 };
 
@@ -101,28 +108,19 @@ const arm: LoftSpec = {
   keys: [
     //  s      x      y      z       fuera  dentro delante detrás
     [0.0, 0.07, 1.452, -0.012, 0.034, 0.04, 0.05, 0.054],
-    [0.07, 0.138, 1.45, -0.012, 0.04, 0.05, 0.058, 0.06],
-    [0.125, 0.188, 1.428, -0.01, 0.055, 0.056, 0.062, 0.064],
-    [0.19, 0.214, 1.37, -0.008, 0.054, 0.052, 0.058, 0.06],
-    [0.3, 0.24, 1.265, -0.004, 0.049, 0.048, 0.055, 0.055],
-    [0.4, 0.264, 1.165, 0.0, 0.043, 0.042, 0.045, 0.046],
-    [0.44, 0.274, 1.125, 0.003, 0.042, 0.04, 0.043, 0.045],
-    [0.5, 0.288, 1.068, 0.012, 0.047, 0.044, 0.045, 0.044],
-    [0.6, 0.308, 0.974, 0.03, 0.037, 0.036, 0.037, 0.035],
-    [0.7, 0.326, 0.884, 0.048, 0.024, 0.024, 0.032, 0.03],
-    [0.745, 0.334, 0.842, 0.057, 0.017, 0.021, 0.046, 0.039],
-    [0.8, 0.342, 0.79, 0.067, 0.016, 0.02, 0.048, 0.041],
-    [0.86, 0.347, 0.732, 0.082, 0.013, 0.017, 0.042, 0.035],
-    [0.9, 0.346, 0.696, 0.096, 0.011, 0.014, 0.034, 0.029],
-  ],
-};
-
-const thumb: LoftSpec = {
-  id: 'pulgar', mode: 'curved', mirror: true, segA: 10, segS: 8, capEnd: 0.02, capStart: 0.02,
-  keys: [
-    [0.0, 0.332, 0.85, 0.082, 0.014, 0.015, 0.017, 0.017],
-    [0.045, 0.335, 0.812, 0.106, 0.013, 0.014, 0.015, 0.015],
-    [0.095, 0.337, 0.768, 0.12, 0.01, 0.011, 0.012, 0.012],
+    [0.07, 0.15, 1.45, -0.012, 0.042, 0.05, 0.058, 0.06],
+    [0.125, 0.208, 1.428, -0.01, 0.057, 0.058, 0.064, 0.066],
+    [0.19, 0.234, 1.37, -0.008, 0.056, 0.054, 0.061, 0.063],
+    [0.3, 0.26, 1.265, -0.004, 0.052, 0.05, 0.058, 0.058],
+    [0.4, 0.284, 1.165, 0.0, 0.045, 0.044, 0.047, 0.048],
+    [0.44, 0.294, 1.125, 0.003, 0.043, 0.041, 0.044, 0.046],
+    [0.5, 0.308, 1.068, 0.012, 0.048, 0.045, 0.046, 0.045],
+    [0.6, 0.328, 0.974, 0.03, 0.038, 0.037, 0.038, 0.036],
+    [0.7, 0.346, 0.884, 0.048, 0.025, 0.025, 0.031, 0.029],
+    [0.75, 0.354, 0.838, 0.058, 0.018, 0.02, 0.04, 0.036],
+    [0.81, 0.361, 0.782, 0.07, 0.017, 0.019, 0.042, 0.037],
+    [0.86, 0.365, 0.734, 0.083, 0.015, 0.017, 0.038, 0.033],
+    [0.9, 0.365, 0.697, 0.096, 0.012, 0.014, 0.03, 0.026],
   ],
 };
 
@@ -130,18 +128,18 @@ const leg: LoftSpec = {
   id: 'pierna', mode: 'vertical', mirror: true, segA: 32, segS: 64,
   keys: [
     //  y      x      y     z       fuera  dentro delante detrás
-    [0.03, 0.078, 0.03, -0.01, 0.033, 0.031, 0.038, 0.042],
-    [0.08, 0.078, 0.08, -0.01, 0.031, 0.03, 0.035, 0.038],
-    [0.14, 0.079, 0.14, -0.01, 0.032, 0.031, 0.035, 0.037],
-    [0.25, 0.082, 0.25, -0.012, 0.044, 0.041, 0.041, 0.048],
-    [0.36, 0.085, 0.36, -0.012, 0.06, 0.055, 0.047, 0.062],
-    [0.44, 0.087, 0.44, -0.004, 0.054, 0.051, 0.05, 0.054],
-    [0.5, 0.089, 0.5, 0.006, 0.056, 0.053, 0.058, 0.05],
-    [0.58, 0.092, 0.58, 0.01, 0.061, 0.058, 0.066, 0.06],
-    [0.7, 0.097, 0.7, 0.014, 0.076, 0.074, 0.088, 0.08],
-    [0.84, 0.1, 0.84, 0.008, 0.086, 0.097, 0.094, 0.092],
-    [0.92, 0.098, 0.92, 0.0, 0.08, 0.09, 0.088, 0.09],
-    [1.0, 0.095, 1.0, 0.0, 0.058, 0.06, 0.06, 0.06],
+    [0.03, 0.082, 0.03, -0.01, 0.033, 0.031, 0.038, 0.042],
+    [0.08, 0.082, 0.08, -0.01, 0.032, 0.031, 0.036, 0.039],
+    [0.14, 0.083, 0.14, -0.01, 0.034, 0.033, 0.037, 0.039],
+    [0.25, 0.087, 0.25, -0.012, 0.049, 0.046, 0.045, 0.054],
+    [0.36, 0.091, 0.36, -0.012, 0.067, 0.061, 0.052, 0.07],
+    [0.44, 0.093, 0.44, -0.004, 0.06, 0.056, 0.055, 0.061],
+    [0.5, 0.095, 0.5, 0.006, 0.058, 0.055, 0.06, 0.052],
+    [0.58, 0.098, 0.58, 0.01, 0.068, 0.064, 0.073, 0.066],
+    [0.7, 0.104, 0.7, 0.014, 0.086, 0.083, 0.1, 0.09],
+    [0.84, 0.108, 0.84, 0.008, 0.097, 0.104, 0.107, 0.104],
+    [0.92, 0.106, 0.92, 0.0, 0.09, 0.098, 0.098, 0.1],
+    [1.0, 0.1, 1.0, 0.0, 0.06, 0.062, 0.062, 0.062],
   ],
 };
 
@@ -149,102 +147,105 @@ const leg: LoftSpec = {
 const foot: LoftSpec = {
   id: 'pie', mode: 'curved', ref: [0, 1, 0], mirror: true, segA: 18, segS: 18, capStart: 0.035, capEnd: 0.05, squareness: 2.4,
   keys: [
-    [-0.072, 0.077, 0.034, -0.072, 0.028, 0.027, 0.03, 0.03],
-    [-0.01, 0.078, 0.04, -0.01, 0.034, 0.032, 0.048, 0.037],
-    [0.07, 0.082, 0.032, 0.07, 0.042, 0.037, 0.036, 0.03],
-    [0.145, 0.087, 0.024, 0.145, 0.05, 0.042, 0.023, 0.022],
-    [0.215, 0.09, 0.018, 0.215, 0.044, 0.038, 0.016, 0.016],
+    [-0.08, 0.081, 0.034, -0.08, 0.029, 0.028, 0.03, 0.03],
+    [-0.01, 0.082, 0.04, -0.01, 0.035, 0.033, 0.05, 0.037],
+    [0.09, 0.086, 0.032, 0.09, 0.044, 0.038, 0.037, 0.03],
+    [0.175, 0.091, 0.025, 0.175, 0.051, 0.043, 0.026, 0.023],
+    [0.25, 0.094, 0.019, 0.25, 0.045, 0.039, 0.017, 0.017],
   ],
 };
 
-export const LOFTS: LoftSpec[] = [torso, neck, head, arm, thumb, leg, foot];
+export const LOFTS: LoftSpec[] = [torso, neck, head, arm, leg, foot];
 
 // ---------- Músculos ----------
+// Los parches vecinos se solapan 2-4° por el borde (que va hundido bajo la piel): entre dos músculos queda un surco,
+// no una franja de piel.
 
 export const PATCHES: PatchSpec[] = [
-  // Pecho: un abanico por lado, con el borde inferior curvo y el vientre bajo; encima, la porción clavicular.
-  { id: 'pectoral mayor', muscle: 'pecho', loft: 'torso', thick: 0.024, belly: 0.36, bellyAcross: 0.46, edge: 0.6, edgeLong: 0.55, fibres: 'across', res: [18, 20],
-    rows: [[1.24, 58, 78], [1.262, 45, 86], [1.3, 33, 87.6], [1.345, 23, 87.6], [1.385, 13, 87.6], [1.42, 9, 87], [1.444, 26, 84]] },
-  { id: 'pectoral clavicular', muscle: 'pecho', loft: 'torso', thick: 0.009, edge: 0.9, edgeLong: 0.9, belly: 0.6, fibres: 'across', res: [14, 8],
-    rows: [[1.365, 30, 84], [1.41, 26, 86.5], [1.446, 34, 85], [1.462, 48, 80]] },
+  // Pecho: un abanico por lado, del esternón (canto vivo) a la axila (se mete bajo el deltoides), con el borde inferior curvo.
+  { id: 'pectoral mayor', muscle: 'pecho', loft: 'torso', thick: 0.015, belly: 0.4, bellyAcross: 0.5, edge: [0.3, 0.09], edgeLong: [0.4, 0.3], fibres: 'across', res: [20, 22],
+    rows: [[1.236, 50, 80], [1.26, 34, 87.5], [1.3, 18, 89.3], [1.35, 6, 89.3], [1.4, -4, 89.3], [1.44, 0, 88.8], [1.468, 30, 85]] },
 
-  // Abdominales: recto en cuatro pisos por lado y oblicuo.
-  { id: 'recto abdominal 1', muscle: 'abdominales', loft: 'torso', thick: 0.012, edge: 0.45, edgeLong: 0.45, res: [8, 8],
-    rows: [[1.176, 67, 88.6], [1.232, 64, 88.6]] },
-  { id: 'recto abdominal 2', muscle: 'abdominales', loft: 'torso', thick: 0.012, edge: 0.45, edgeLong: 0.45, res: [8, 8],
-    rows: [[1.116, 69, 88.6], [1.172, 67, 88.6]] },
-  { id: 'recto abdominal 3', muscle: 'abdominales', loft: 'torso', thick: 0.012, edge: 0.45, edgeLong: 0.45, res: [8, 8],
-    rows: [[1.056, 71, 88.6], [1.112, 69, 88.6]] },
-  { id: 'recto abdominal 4', muscle: 'abdominales', loft: 'torso', thick: 0.011, edge: 0.45, edgeLong: 0.5, belly: 0.64, res: [8, 12],
-    rows: [[0.925, 79, 88.8], [0.98, 74, 88.6], [1.052, 71, 88.6]] },
-  { id: 'oblicuo', muscle: 'abdominales', loft: 'torso', thick: 0.009, edge: 0.8, edgeLong: 0.7, fibres: 'across', res: [12, 16],
-    rows: [[0.975, 36, 60], [1.03, 12, 66], [1.1, 2, 65], [1.17, 4, 62], [1.228, 16, 56]] },
+  // Abdominales: recto en cuatro pisos por lado (se tocan: surcos, no huecos) y oblicuo hasta el borde del pectoral.
+  { id: 'recto abdominal 1', muscle: 'abdominales', loft: 'torso', thick: 0.008, edge: [0.45, 0.2], edgeLong: 0.5, crown: 0.3, res: [12, 12],
+    rows: [[1.172, 63, 89.3], [1.238, 60, 89.3]] },
+  { id: 'recto abdominal 2', muscle: 'abdominales', loft: 'torso', thick: 0.008, edge: [0.45, 0.2], edgeLong: 0.5, crown: 0.3, res: [12, 12],
+    rows: [[1.112, 65, 89.3], [1.176, 63, 89.3]] },
+  { id: 'recto abdominal 3', muscle: 'abdominales', loft: 'torso', thick: 0.008, edge: [0.45, 0.2], edgeLong: 0.5, crown: 0.3, res: [12, 12],
+    rows: [[1.052, 67, 89.3], [1.116, 65, 89.3]] },
+  { id: 'recto abdominal 4', muscle: 'abdominales', loft: 'torso', thick: 0.0075, edge: [0.45, 0.2], edgeLong: [0.5, 0.3], belly: 0.62, crown: 0.3, res: [12, 14],
+    rows: [[0.925, 80, 89.3], [0.98, 72, 89.3], [1.056, 67, 89.3]] },
+  { id: 'oblicuo', muscle: 'abdominales', loft: 'torso', thick: 0.0055, edge: [0.6, 0.3], edgeLong: 0.5, crown: 0.6, fibres: 'across', res: [16, 18],
+    rows: [[0.975, 10, 66], [1.03, -34, 70], [1.1, -26, 69], [1.17, -10, 67], [1.235, 4, 64], [1.268, 20, 46]] },
 
-  // Espalda: trapecio (rombo sobre la columna + cresta hacia el hombro), dorsal en V y erectores.
-  { id: 'trapecio medio', muscle: 'trapecio', loft: 'torso', thick: 0.017, belly: 0.66, bellyAcross: 0.45, fibres: 'across', res: [14, 18],
-    rows: [[1.2, -89, -86], [1.28, -89, -77], [1.36, -89, -62], [1.42, -89, -38], [1.46, -89, -14], [1.5, -89, 12], [1.532, -89, 8]] },
-  { id: 'trapecio superior', muscle: 'trapecio', loft: 'brazo', thick: 0.015, res: [12, 10],
-    rows: [[0.0, -95, 38], [0.05, -95, 34], [0.095, -80, 20], [0.118, -55, 8]] },
-  { id: 'dorsal ancho', muscle: 'dorsales', loft: 'torso', thick: 0.026, belly: 0.62, bellyAcross: 0.55, fibres: 'across', res: [16, 20],
-    rows: [[1.06, -72, -58], [1.13, -76, -34], [1.21, -77, -8], [1.29, -74, 6], [1.36, -60, 13], [1.405, -36, 17]] },
-  { id: 'erector espinal', muscle: 'lumbares', loft: 'torso', thick: 0.015, res: [8, 16],
-    rows: [[0.975, -86, -78], [1.02, -88.6, -68], [1.1, -88.6, -72], [1.17, -88.6, -78], [1.215, -88.6, -84]] },
+  // Espalda: trapecio (rombo sobre la columna, cresta hacia el hombro y subida a la nuca), dorsal en abanico de la axila
+  // a la cresta ilíaca, redondo/infraespinoso tapando la escápula, y erectores cortos sobre el glúteo.
+  { id: 'trapecio medio', muscle: 'trapecio', loft: 'torso', thick: 0.012, belly: 0.66, bellyAcross: 0.45, edge: [0.07, 0.4], fibres: 'across', res: [14, 20],
+    rows: [[1.19, -89.4, -85], [1.27, -89.4, -74], [1.35, -89.4, -58], [1.41, -89.4, -34], [1.45, -89.4, -8], [1.492, -89.4, 14], [1.532, -89.4, 10]] },
+  { id: 'trapecio superior', muscle: 'trapecio', loft: 'brazo', thick: 0.011, res: [12, 10],
+    rows: [[0.0, -95, 38], [0.05, -95, 34], [0.095, -82, 22], [0.12, -58, 10]] },
+  { id: 'trapecio cervical', muscle: 'trapecio', loft: 'cuello', thick: 0.007, edge: [0.1, 0.6], res: [8, 8],
+    rows: [[1.47, -89.4, -16], [1.55, -89.4, -36], [1.625, -89.4, -60]] },
+  { id: 'dorsal ancho', muscle: 'dorsales', loft: 'torso', thick: 0.015, belly: 0.62, bellyAcross: 0.6, edge: 0.3, edgeLong: 0.3, fibres: 'across', res: [18, 22],
+    rows: [[1.03, -80, -66], [1.07, -83, -44], [1.13, -84, -22], [1.2, -85, -8], [1.28, -77, 2], [1.345, -60, 8], [1.41, -36, 12]] },
+  { id: 'redondo e infraespinoso', muscle: 'dorsales', loft: 'torso', thick: 0.01, edge: 0.5, fibres: 'across', res: [12, 10],
+    rows: [[1.34, -56, -20], [1.385, -48, 4], [1.425, -32, 8], [1.456, -10, 6]] },
+  { id: 'erector espinal', muscle: 'lumbares', loft: 'torso', thick: 0.009, edge: [0.12, 0.5], edgeLong: 0.4, res: [8, 14],
+    rows: [[1.0, -89.4, -74], [1.06, -89.4, -70], [1.14, -89.4, -74], [1.25, -89.4, -83]] },
 
-  // Glúteos.
-  { id: 'gluteo mayor', muscle: 'gluteos', loft: 'torso', thick: 0.026, belly: 0.45, bellyAcross: 0.5, fibres: 'across', res: [16, 16],
-    rows: [[0.852, -78, -44], [0.875, -88, -22], [0.93, -88.6, -10], [0.985, -86, -12], [1.02, -76, -24]] },
-  { id: 'gluteo medio', muscle: 'gluteos', loft: 'torso', thick: 0.013, edge: 0.75, res: [10, 10],
-    rows: [[0.925, -26, 10], [0.985, -34, 18], [1.035, -40, 6]] },
+  // Glúteos: el mayor, y el medio solo por la cara posterolateral (de frente no asoma).
+  { id: 'gluteo mayor', muscle: 'gluteos', loft: 'torso', thick: 0.02, belly: 0.45, bellyAcross: 0.5, edge: [0.12, 0.4], edgeLong: 0.4, fibres: 'across', res: [16, 16],
+    rows: [[0.85, -80, -40], [0.875, -89, -18], [0.93, -89.3, -8], [0.985, -87, -12], [1.025, -78, -28]] },
+  { id: 'gluteo medio', muscle: 'gluteos', loft: 'torso', thick: 0.006, edge: 0.8, edgeLong: 0.7, crown: 0.7, res: [10, 10],
+    rows: [[0.955, -50, -6], [1.0, -56, -4], [1.06, -62, -14]] },
 
   // Hombro: tres cabezas del deltoides, de la clavícula y la espina a la inserción lateral del brazo.
-  { id: 'deltoides medio', muscle: 'hombros', loft: 'brazo', thick: 0.02, belly: 0.4, res: [12, 16],
-    rows: [[0.08, -28, 28], [0.13, -35, 35], [0.2, -27, 27], [0.272, -7, 7]] },
-  { id: 'deltoides anterior', muscle: 'hombros', loft: 'brazo', thick: 0.021, belly: 0.4, res: [12, 16],
-    rows: [[0.078, 26, 86], [0.13, 29, 108], [0.2, 22, 84], [0.266, 6, 30]] },
-  { id: 'deltoides posterior', muscle: 'hombros', loft: 'brazo', thick: 0.021, belly: 0.4, res: [12, 16],
-    rows: [[0.088, -86, -26], [0.13, -108, -29], [0.2, -84, -22], [0.266, -30, -6]] },
+  { id: 'deltoides medio', muscle: 'hombros', loft: 'brazo', thick: 0.014, belly: 0.4, res: [12, 16],
+    rows: [[0.08, -32, 32], [0.13, -40, 40], [0.2, -33, 33], [0.276, -10, 10]] },
+  { id: 'deltoides anterior', muscle: 'hombros', loft: 'brazo', thick: 0.014, belly: 0.4, res: [12, 16],
+    rows: [[0.078, 22, 88], [0.13, 30, 112], [0.2, 24, 88], [0.27, 5, 34]] },
+  { id: 'deltoides posterior', muscle: 'hombros', loft: 'brazo', thick: 0.014, belly: 0.4, res: [12, 16],
+    rows: [[0.088, -88, -22], [0.13, -112, -30], [0.2, -88, -24], [0.27, -34, -5]] },
 
   // Brazo.
-  { id: 'biceps', muscle: 'biceps', loft: 'brazo', thick: 0.022, belly: 0.5, res: [12, 18],
-    rows: [[0.2, 78, 124], [0.26, 50, 146], [0.33, 50, 146], [0.395, 70, 128], [0.435, 88, 114]] },
-  { id: 'triceps lateral', muscle: 'triceps', loft: 'brazo', thick: 0.018, belly: 0.42, res: [10, 16],
-    rows: [[0.215, -72, -34], [0.27, -90, -12], [0.34, -88, -18], [0.41, -86, -50]] },
-  { id: 'triceps largo', muscle: 'triceps', loft: 'brazo', thick: 0.02, belly: 0.45, res: [10, 16],
-    rows: [[0.2, -146, -100], [0.27, -164, -88], [0.34, -156, -86], [0.41, -122, -86]] },
-  { id: 'extensores del antebrazo', muscle: 'antebrazos', loft: 'brazo', thick: 0.013, belly: 0.3, res: [12, 16],
-    rows: [[0.405, -30, 30], [0.47, -84, 56], [0.56, -78, 46], [0.675, -52, 22]] },
-  { id: 'flexores del antebrazo', muscle: 'antebrazos', loft: 'brazo', thick: 0.013, belly: 0.3, res: [12, 16],
-    rows: [[0.45, 130, 200], [0.49, 96, 236], [0.57, 104, 228], [0.675, 132, 200]] },
+  { id: 'biceps', muscle: 'biceps', loft: 'brazo', thick: 0.015, belly: 0.5, res: [14, 18],
+    rows: [[0.2, 66, 132], [0.26, 20, 164], [0.33, 16, 164], [0.395, 50, 142], [0.44, 84, 118]] },
+  { id: 'triceps lateral', muscle: 'triceps', loft: 'brazo', thick: 0.013, belly: 0.42, res: [10, 16],
+    rows: [[0.215, -80, -30], [0.27, -99, 10], [0.34, -98, 10], [0.415, -94, -40]] },
+  { id: 'triceps largo', muscle: 'triceps', loft: 'brazo', thick: 0.014, belly: 0.45, res: [10, 16],
+    rows: [[0.2, -150, -94], [0.27, -182, -85], [0.34, -178, -84], [0.415, -126, -82]] },
+  { id: 'extensores del antebrazo', muscle: 'antebrazos', loft: 'brazo', thick: 0.01, belly: 0.3, res: [12, 16],
+    rows: [[0.405, -34, 36], [0.47, -98, 76], [0.56, -94, 70], [0.68, -60, 34]] },
+  { id: 'flexores del antebrazo', muscle: 'antebrazos', loft: 'brazo', thick: 0.01, belly: 0.3, res: [12, 16],
+    rows: [[0.45, 124, 206], [0.49, 80, 256], [0.57, 80, 254], [0.68, 122, 212]] },
 
-  // Muslo: cuádriceps (vasto externo, recto femoral, vasto interno en lágrima) e isquiotibiales.
-  { id: 'recto femoral', muscle: 'cuadriceps', loft: 'pierna', thick: 0.018, belly: 0.5, res: [10, 20],
-    rows: [[0.905, 74, 98], [0.84, 64, 108], [0.72, 62, 112], [0.61, 70, 108], [0.55, 82, 100]] },
-  { id: 'vasto externo', muscle: 'cuadriceps', loft: 'pierna', thick: 0.018, belly: 0.5, res: [12, 20],
-    rows: [[0.87, 14, 60], [0.8, -2, 66], [0.7, -10, 66], [0.6, 4, 72], [0.535, 36, 80]] },
-  { id: 'vasto interno', muscle: 'cuadriceps', loft: 'pierna', thick: 0.02, belly: 0.68, res: [10, 16],
-    rows: [[0.8, 110, 128], [0.7, 108, 150], [0.6, 106, 160], [0.525, 110, 146]] },
-  { id: 'biceps femoral', muscle: 'isquios', loft: 'pierna', thick: 0.018, belly: 0.45, res: [10, 20],
-    rows: [[0.868, -80, -40], [0.8, -90, -18], [0.7, -90, -14], [0.6, -84, -24], [0.53, -58, -32]] },
-  { id: 'semitendinoso', muscle: 'isquios', loft: 'pierna', thick: 0.018, belly: 0.45, res: [10, 20],
-    rows: [[0.868, -140, -100], [0.8, -164, -90], [0.7, -166, -90], [0.6, -156, -96], [0.53, -144, -118]] },
+  // Muslo: cuádriceps (vasto externo, recto femoral, vasto interno en lágrima) e isquiotibiales, en lámina continua.
+  { id: 'recto femoral', muscle: 'cuadriceps', loft: 'pierna', thick: 0.011, belly: 0.5, res: [10, 20],
+    rows: [[0.945, 82, 94], [0.87, 60, 112], [0.72, 57, 114], [0.61, 62, 110], [0.535, 76, 102]] },
+  { id: 'vasto externo', muscle: 'cuadriceps', loft: 'pierna', thick: 0.011, belly: 0.5, res: [12, 20],
+    rows: [[0.935, 6, 40], [0.86, -20, 68], [0.7, -26, 67], [0.6, -16, 72], [0.525, 20, 84]] },
+  { id: 'vasto interno', muscle: 'cuadriceps', loft: 'pierna', thick: 0.012, belly: 0.66, res: [10, 16],
+    rows: [[0.86, 100, 142], [0.74, 103, 160], [0.62, 100, 166], [0.52, 94, 150]] },
+  { id: 'biceps femoral', muscle: 'isquios', loft: 'pierna', thick: 0.011, belly: 0.45, res: [10, 20],
+    rows: [[0.89, -96, -30], [0.8, -97, -22], [0.7, -97, -24], [0.6, -95, -28], [0.515, -68, -34]] },
+  { id: 'semitendinoso', muscle: 'isquios', loft: 'pierna', thick: 0.011, belly: 0.45, res: [10, 20],
+    rows: [[0.89, -154, -84], [0.8, -170, -83], [0.7, -172, -83], [0.6, -162, -85], [0.515, -146, -112]] },
 
-  // Pantorrilla: las dos cabezas del gemelo.
-  { id: 'gemelo externo', muscle: 'gemelos', loft: 'pierna', thick: 0.016, belly: 0.4, res: [10, 16],
-    rows: [[0.465, -78, -44], [0.41, -90, -10], [0.34, -90, -16], [0.275, -88, -58]] },
-  { id: 'gemelo interno', muscle: 'gemelos', loft: 'pierna', thick: 0.018, belly: 0.42, res: [10, 16],
-    rows: [[0.465, -136, -102], [0.41, -172, -90], [0.33, -168, -90], [0.255, -124, -92]] },
+  // Pantorrilla: las dos cabezas del gemelo y, debajo, el sóleo hacia el tendón.
+  { id: 'gemelo externo', muscle: 'gemelos', loft: 'pierna', thick: 0.01, belly: 0.4, res: [10, 16],
+    rows: [[0.49, -95, -30], [0.42, -96, 0], [0.34, -96, -4], [0.268, -94, -50]] },
+  { id: 'gemelo interno', muscle: 'gemelos', loft: 'pierna', thick: 0.011, belly: 0.42, res: [10, 16],
+    rows: [[0.49, -150, -85], [0.42, -182, -84], [0.33, -180, -84], [0.25, -134, -86]] },
+  { id: 'soleo', muscle: 'gemelos', loft: 'pierna', thick: 0.005, edge: 0.7, res: [8, 10],
+    rows: [[0.3, -150, -30], [0.23, -130, -50], [0.15, -106, -74]] },
 
   // Relieves de la base (no seleccionables): dan lectura anatómica a zonas que no están en la lista de 13 músculos.
-  { id: 'aductores', muscle: null, loft: 'pierna', thick: 0.011, edge: 0.8, res: [8, 12],
-    rows: [[0.875, 138, 204], [0.78, 152, 200], [0.68, 160, 198], [0.6, 166, 192]] },
-  { id: 'tibial anterior', muscle: null, loft: 'pierna', thick: 0.008, edge: 0.8, res: [6, 12],
-    rows: [[0.46, 36, 80], [0.38, 28, 82], [0.28, 46, 84], [0.17, 68, 88]] },
-  { id: 'esternocleidomastoideo', muscle: null, loft: 'cuello', thick: 0.007, edge: 0.8, res: [6, 10],
+  { id: 'aductores', muscle: null, loft: 'pierna', thick: 0.008, edge: 0.8, res: [8, 12],
+    rows: [[0.875, 144, 208], [0.78, 156, 202], [0.68, 162, 200], [0.6, 166, 194]] },
+  { id: 'tibial anterior', muscle: null, loft: 'pierna', thick: 0.006, edge: 0.8, res: [6, 12],
+    rows: [[0.46, 30, 80], [0.38, 24, 82], [0.28, 44, 84], [0.17, 68, 88]] },
+  { id: 'esternocleidomastoideo', muscle: null, loft: 'cuello', thick: 0.005, edge: 0.8, res: [6, 10],
     rows: [[1.492, 64, 84], [1.55, 30, 54], [1.612, -14, 16]] },
-  { id: 'rotula', muscle: null, loft: 'pierna', thick: 0.008, edge: 0.8, res: [6, 6],
+  { id: 'rotula', muscle: null, loft: 'pierna', thick: 0.006, edge: 0.8, res: [6, 6],
     rows: [[0.538, 72, 108], [0.5, 62, 118], [0.462, 76, 104]] },
-  { id: 'nariz', muscle: null, loft: 'cabeza', thick: 0.017, edge: 0.9, belly: 0.3, res: [6, 8],
-    rows: [[1.628, 80, 100], [1.65, 83, 97], [1.7, 87, 93]] },
-  { id: 'oreja', muscle: null, loft: 'cabeza', thick: 0.008, edge: 0.95, edgeLong: 0.8, res: [6, 6],
-    rows: [[1.642, -14, -2], [1.672, -20, 2], [1.702, -16, -2]] },
 ];

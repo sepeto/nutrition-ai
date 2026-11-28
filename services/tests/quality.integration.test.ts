@@ -75,4 +75,36 @@ describe('calidad de la semana (base de datos)', () => {
     expect(await quality.tagCatalog(undefined, where)).toMatchObject({ reviewed: 3, unrecognized: 1, alcoholFilled: 0 });
     expect(await row('ginebra')).toMatchObject({ tags: ['ALCOHOL'], alcoholVol: 41.8 });
   });
+
+  it('`--rehacer`: vuelve a etiquetar lo ya revisado por una pasada anterior, pero no el catálogo base (semilla)', async () => {
+    const kcal = { protein100: 0, carbs100: 0, fat100: 0 };
+    await prisma.foodCatalog.createMany({ data: [
+      // Como los dejaban las reglas viejas: «cóctel» era alcohol (con la graduación deducida de sus kcal) y «Fanta naranja», fruta.
+      { ...kcal, source: 'ESTIMATED', name: 'Calidad de prueba cóctel de gambas', normalizedName: `${PREFIX} coctel de gambas`, kcal100: 231, tags: ['ALCOHOL'], tagsReviewed: true, alcoholVol: 41.8 },
+      { ...kcal, source: 'OPEN_FOOD_FACTS', name: 'Calidad de prueba Fanta naranja', normalizedName: `${PREFIX} fanta naranja`, kcal100: 40, tags: ['FRUIT_VEG'], plants: ['naranja'], tagsReviewed: true },
+      // Bien etiquetado ya: no se escribe. No reconocible: se deja como estaba.
+      { ...kcal, source: 'ESTIMATED', name: 'Calidad de prueba lentejas', normalizedName: `${PREFIX} lentejas`, kcal100: 100, tags: ['LEGUME'], plants: ['lenteja'], tagsReviewed: true },
+      { ...kcal, source: 'ESTIMATED', name: 'Calidad de prueba plugh', normalizedName: `${PREFIX} plugh`, kcal100: 100, tags: ['OILY_FISH'], tagsReviewed: true },
+      // Del catálogo base, etiquetado a mano con algo que las palabras clave no dirían: intocable.
+      { ...kcal, source: 'CATALOG', name: 'Calidad de prueba vino de la casa', normalizedName: `${PREFIX} vino de la casa`, kcal100: 0, tags: [], plants: ['a mano'], tagsReviewed: true },
+    ] });
+    const where = { normalizedName: { startsWith: PREFIX }, source: { in: ['ESTIMATED', 'OPEN_FOOD_FACTS', 'CATALOG'] as ('ESTIMATED' | 'OPEN_FOOD_FACTS' | 'CATALOG')[] } };
+    const row = (name: string) => prisma.foodCatalog.findUniqueOrThrow({ where: { normalizedName: `${PREFIX} ${name}` } });
+
+    // Sin la opción, lo revisado no se toca.
+    expect(await quality.tagCatalog(undefined, where)).toMatchObject({ retagged: 0 });
+    expect(await row('coctel de gambas')).toMatchObject({ tags: ['ALCOHOL'] });
+
+    const lines: string[] = [];
+    expect(await quality.tagCatalog((l) => lines.push(l), where, { redo: true })).toMatchObject({ retagged: 2, unrecognized: 0 });
+    expect(await row('coctel de gambas')).toMatchObject({ tags: [], plants: [], tagsReviewed: true, alcoholVol: null }); // y pierde la graduación deducida
+    expect(await row('fanta naranja')).toMatchObject({ tags: [], plants: [], tagsReviewed: true });
+    expect(await row('lentejas')).toMatchObject({ tags: ['LEGUME'], plants: ['lenteja'] });
+    expect(await row('plugh')).toMatchObject({ tags: ['OILY_FISH'], tagsReviewed: true });
+    expect(await row('vino de la casa')).toMatchObject({ tags: [], plants: ['a mano'], alcoholVol: null });
+    expect(lines.filter((l) => l.startsWith('↻'))).toHaveLength(2);
+    expect(lines.join('\n')).toContain('ALCOHOL  →  sin etiquetas · graduación quitada');
+    // Repetirlo no cambia nada.
+    expect(await quality.tagCatalog(undefined, where, { redo: true })).toMatchObject({ retagged: 0, alcoholFilled: 0 });
+  });
 });

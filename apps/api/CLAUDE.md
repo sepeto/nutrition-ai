@@ -11,9 +11,9 @@ Capa fina: valida la entrada, llama a `services/` o al `harness/` y devuelve DTO
 - `src/routes/exercise.ts` — sección «Ejercicio» (sin LLM), todo bajo `/api/exercise`: `day`, `week`, `catalog`, `routine`
   (GET/PUT), `routine/confirm` (POST idempotente por día; deja en el chat el par de mensajes con la tarjeta `workout`),
   `workouts/:id` (GET/DELETE) y `entries/:id` (PATCH, admite carga). Para apuntar desde la web: `recent` (GET, lo que sueles
-  hacer), `preview` (POST, kcal y niveles por músculo de una lista sin guardar), `workouts` (POST, sesión MANUAL idempotente
+  hacer), `preview` (POST, kcal y niveles por músculo de una lista sin guardar; `workoutId` opcional = con el peso de esa sesión), `workouts` (POST, sesión MANUAL idempotente
   por `clientRequestId`, `date` opcional de hoy a 6 días atrás), `workouts/:id/entries` (POST), `workouts/:id/restore` (POST,
-  deshacer un borrado), `entries/:id` (DELETE; la última borra la sesión y devuelve `workout: null`) y `routine` (DELETE).
+  deshacer un borrado; 409 si es una rutina y ese día ya hay otra confirmada), `entries/:id` (DELETE; la última borra la sesión y devuelve `workout: null`) y `routine` (DELETE).
   `day`, `week` y `preview` llevan `levels` (0-3 por músculo) y `muscles` (series equivalentes).
 - `src/routes/chat.ts` — historial, `POST /api/chat` (multipart → respuesta SSE) y validación de aprendizajes.
 - `src/routes/agents.ts` — configuración de modelos, eficacia, ejecuciones, mapa de turnos (`/api/turns`), inventario del harness, logs y
@@ -33,9 +33,11 @@ Capa fina: valida la entrada, llama a `services/` o al `harness/` y devuelve DTO
   merece un `req.log.warn` con los datos para entenderlo (no solo el mensaje de error).
 
 - Entrada siempre validada con zod (los esquemas viven en `shared/`).
-- Errores: `ZodError` → 400, `NotFoundError` → 404, lo demás → 500 y al log. No se filtran trazas al cliente.
+- Errores: `ZodError` → 400 (`{ error: 'Datos no válidos', details }`), `RangeError` → 400 (`{ error }` con el mensaje para la
+  persona), `NotFoundError` → 404, `ConflictError` → 409, lo demás → 500 y al log. No se filtran trazas al cliente.
 - Una corrección desde el dashboard llama a `maybeRunLearningPass` en segundo plano.
 - Toda ruta nueva queda protegida sola; si es de configuración u observabilidad global, añade su prefijo a
   `ADMIN` en `src/lib/auth.ts`. Ver `docs/DECISIONES.md` §15.
 
-Tests: `tests/api.integration.test.ts` (agente simulado + PostgreSQL real).
+Tests: `tests/api.integration.test.ts` (agente simulado + PostgreSQL real) y `tests/carreras.integration.test.ts` (peticiones
+gemelas a la vez, fechas imposibles, topes y 409).

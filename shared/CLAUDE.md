@@ -8,7 +8,9 @@ Tipos y esquemas sin lógica ni dependencias de Node: los importan el backend y 
   `RecentExerciseDTO`). Carga por músculo: `MuscleLevels = Partial<Record<MuscleId, 0 | 1 | 2 | 3>>` (`levels` en día, semana
   y vista previa) y `MuscleLoadDTO`. `MOVE_ANIMATIONS` / `animationFor(nombre)` asocian un ejercicio del catálogo con su
   animación (`ExerciseDTO.animation`); un movimiento nuevo es una línea ahí y su pose en `apps/web/lib/moveFrames.ts`.
-  Entradas en `inputs.ts`: `CatalogEntryInputSchema`, `ExercisePreviewInputSchema`, `ManualWorkoutInputSchema`.
+  Entradas en `inputs.ts`: `CatalogEntryInputSchema`, `ExercisePreviewInputSchema` (`workoutId` opcional), `ManualWorkoutInputSchema`.
+  Topes gruesos de cantidad en `AMOUNT_LIMITS` (480 min, 30 series, 300 reps); el fino por duración está en `services/exercise.ts`.
+  `DateSchema` comprueba además que la fecha existe (`isRealDate`).
 - `quality.ts` — calidad de la dieta: lista cerrada de etiquetas (`FOOD_TAGS`), micronutrientes (`MICRO_KEYS`, con su
   referencia UE `MICRO_REFERENCE`, nombre y unidad) y `WeeklyQualityDTO`. Cada indicador es `Covered`: `coverage` y
   `atLeast` (la cifra es un mínimo y se pinta «≥»).

@@ -1,11 +1,12 @@
-// Cuerpo 3D: lo que se puede comprobar sin WebGL — rampa de color por nivel, límites y encuadres de cámara, toque
+// Cuerpo 3D: lo que se puede comprobar sin WebGL — rampa de un solo tono por nivel, límites y encuadres de cámara, toque
 // frente a arrastre, textos accesibles, y que la anatomía generada cubre los 13 músculos sin pasarse de triángulos.
 import { describe, expect, it } from 'vitest';
 import { MUSCLES, MUSCLE_LABEL } from '@nutrition/shared';
 import { LOFTS, PATCHES } from '../lib/body3d/anatomy';
 import {
-  ariaSummary, CAMERA_LIMITS, clampOrbit, fitRadius, focusAzimuth, focusView, fullLevels, hexToRgb, homeView, isTap, labelText,
-  lerpOrbit, levelColor, levelGlow, levelSwell, MUSCLE_AZIMUTH, normalizeLevel, ONE_SIDED, shortestAngle,
+  ariaSummary, CAMERA_LIMITS, clampOrbit, fitRadius, focusAzimuth, focusView, FOV_DEG, fullLevels, hexToRgb, homeView, isTap,
+  labelText, lerpOrbit, LEVEL_RAMP, LEVEL_WORD, levelColor, levelContour, levelGlow, levelSwell, MUSCLE_AZIMUTH, normalizeLevel,
+  ONE_SIDED, parseCssColor, rampFromTokens, shortestAngle, SKIN_RGB, START_AZIMUTH,
 } from '../lib/body3d/logic';
 import { buildBase, buildMuscleParts, triangleCount } from '../lib/body3d/mesh';
 
@@ -19,14 +20,21 @@ describe('niveles y color', () => {
     expect(fullLevels(null).pecho).toBe(0);
   });
 
-  it('rampa: neutro frío → ámbar → naranja → rojo, cada nivel distinguible del anterior', () => {
+  const dist = (x: number[], y: number[]) => Math.hypot(x[0]! - y[0]!, x[1]! - y[1]!, x[2]! - y[2]!);
+  const saturation = (c: number[]) => (Math.max(...c) - Math.min(...c)) / Math.max(...c);
+
+  it('rampa de un solo tono: el nivel 0 es casi la piel y los trabajados son rojos, cada vez más saturados', () => {
     const [c0, c1, c2, c3] = [0, 1, 2, 3].map((l) => levelColor(l));
-    expect(c0![2]).toBeGreaterThan(c0![0]); // el neutro es frío (más azul que rojo)
-    for (const c of [c1!, c2!, c3!]) expect(c[0]).toBeGreaterThan(0.9); // los trabajados son cálidos
-    expect(c1![1]).toBeGreaterThan(c2![1] + 0.2); // de ámbar a naranja baja el verde…
-    expect(c2![1]).toBeGreaterThan(c3![1] + 0.2); // …y de naranja a rojo, más
-    const dist = (a: number[], b: number[]) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);
+    expect(dist(c0!, SKIN_RGB)).toBeLessThan(0.08); // solo se intuye
+    for (const c of [c1!, c2!, c3!]) {
+      expect(c[0]).toBeGreaterThan(c[1]); // rojo: ni ámbar ni naranja
+      expect(c[0]).toBeGreaterThan(c[2]);
+      expect(Math.abs(c[1] - c[2])).toBeLessThan(0.06); // mismo tono en los tres
+    }
+    expect(saturation(c2!)).toBeGreaterThan(saturation(c1!) + 0.15);
+    expect(saturation(c3!)).toBeGreaterThan(saturation(c2!) + 0.15);
     expect(Math.min(dist(c0!, c1!), dist(c1!, c2!), dist(c2!, c3!))).toBeGreaterThan(0.25);
+    expect([LEVEL_WORD[1], LEVEL_WORD[2], LEVEL_WORD[3]]).toEqual(['Ligero', 'Medio', 'Intenso']);
   });
 
   it('niveles fraccionarios interpolan (transición animada) y los de fuera de rango se acotan', () => {
@@ -37,16 +45,36 @@ describe('niveles y color', () => {
     expect(levelColor(7)).toEqual(levelColor(3));
   });
 
-  it('el rojo del nivel 3 se puede sustituir por el token --move sin tocar los demás', () => {
-    const move = hexToRgb('#d43d3d')!;
-    expect(levelColor(3, move)).toEqual(move);
-    expect(levelColor(2, move)).toEqual(levelColor(2));
+  it('los niveles 1-3 salen de los tokens --m1…--m3; el 0 es siempre la piel del visor', () => {
+    const tokens = { m1: hexToRgb('#7a3834'), m2: hexToRgb('#c04f49'), m3: hexToRgb('#ff7a70') }; // tema oscuro de la app
+    const ramp = rampFromTokens(tokens);
+    expect(ramp[0]).toEqual(LEVEL_RAMP[0]);
+    expect(ramp[3]).toEqual(tokens.m3); // el intenso va pleno
+    // Ligero y medio se funden algo con la piel: quedan entre la piel y el token, más cerca del token.
+    for (const [i, t] of [[1, tokens.m1!], [2, tokens.m2!]] as const) {
+      expect(dist(ramp[i], t)).toBeLessThan(dist(ramp[i], SKIN_RGB));
+      expect(dist(ramp[i], t)).toBeGreaterThan(0);
+    }
+    expect(dist(ramp[2], tokens.m2!)).toBeLessThan(dist(ramp[1], tokens.m1!) + 0.2);
+    // Sin tokens (o con alguno que falte), los de reserva.
+    expect(rampFromTokens(null)).toEqual(rampFromTokens({}));
+    expect(rampFromTokens({ m3: tokens.m3 })[1]).toEqual(rampFromTokens(null)[1]);
+    expect(levelColor(3, ramp)).toEqual(tokens.m3);
+  });
+
+  it('entiende los colores que devuelve el navegador', () => {
     expect(hexToRgb('#fff')).toEqual([1, 1, 1]);
     expect(hexToRgb('rojo')).toBeNull();
     expect(hexToRgb('')).toBeNull();
+    expect(parseCssColor(' #d43d3d ')).toEqual(hexToRgb('#d43d3d'));
+    expect(parseCssColor('rgb(255, 0, 51)')).toEqual([1, 0, 0.2]);
+    expect(parseCssColor('rgba(255 0 51 / 0.5)')).toEqual([1, 0, 0.2]);
+    expect(parseCssColor('color(srgb 1 0.5 0.25)')).toEqual([1, 0.5, 0.25]);
+    expect(parseCssColor('var(--m1)')).toBeNull();
+    expect(parseCssColor('')).toBeNull();
   });
 
-  it('brillo e hinchazón crecen con el nivel y el 0 no brilla ni se hincha', () => {
+  it('brillo e hinchazón crecen con el nivel, el 0 no brilla ni se hincha y solo el intenso lleva contorno', () => {
     expect(levelGlow(0)).toBe(0);
     expect(levelSwell(0)).toBe(0);
     for (const l of [1, 2, 3]) {
@@ -54,6 +82,9 @@ describe('niveles y color', () => {
       expect(levelSwell(l)).toBeGreaterThan(levelSwell(l - 1));
     }
     expect(levelSwell(3)).toBeLessThanOrEqual(0.008); // unos milímetros: se nota sin deformar
+    expect(levelGlow(3)).toBeLessThanOrEqual(0.25); // poco emisivo: el rojo intenso no se lava
+    expect([0, 1, 2, 3].map(levelContour)).toEqual([0, 0, 0, 1]);
+    expect(levelContour(2.5)).toBeCloseTo(0.5, 6);
   });
 });
 
@@ -61,6 +92,25 @@ describe('cámara', () => {
   it('el encuadre completo se aleja en visores estrechos para que quepa el ancho', () => {
     expect(homeView(0.45).radius).toBeGreaterThan(homeView(1.6).radius);
     expect(fitRadius(1, 0.5, 2)).toBeCloseTo(1 / Math.tan((15 * Math.PI) / 180), 6);
+  });
+
+  it('el encuadre deja libres las franjas del cromo: los pies quedan por encima de la barra de botones', () => {
+    const t = Math.tan((FOV_DEG * Math.PI) / 360);
+    // Posición vertical en pantalla (0 arriba, 1 abajo) de una altura del cuerpo, con la cámara a la altura del objetivo.
+    const screenY = (v: { radius: number; target: number[] }, y: number) => 0.5 - (y - v.target[1]!) / (2 * v.radius * t);
+    for (const aspect of [0.45, 0.8, 1.6]) {
+      const plain = homeView(aspect);
+      const framed = homeView(aspect, 0, { top: 0.08, bottom: 0.15 });
+      expect(framed.radius).toBeGreaterThanOrEqual(plain.radius);
+      expect(screenY(framed, 0)).toBeLessThanOrEqual(1 - 0.15 + 1e-9); // suelo, sobre la barra
+      expect(screenY(framed, 1.78)).toBeGreaterThanOrEqual(0.08 - 1e-9); // coronilla, bajo la leyenda
+      expect(screenY(plain, 0)).toBeGreaterThan(screenY(framed, 0));
+    }
+    // En un visor alto el cuerpo llena casi todo el alto libre.
+    const tall = homeView(1.6);
+    expect(screenY(tall, 0) - screenY(tall, 1.78)).toBeGreaterThan(0.9);
+    expect(START_AZIMUTH).toBeGreaterThan(0.3); // arranca de frente a tres cuartos…
+    expect(START_AZIMUTH).toBeLessThan(0.9); // …no de perfil
   });
 
   it('límites de inclinación, zoom y desplazamiento; el giro es libre', () => {
@@ -181,6 +231,12 @@ describe('anatomía generada', () => {
       expect(Math.min(...p.bulge)).toBeGreaterThanOrEqual(0);
       expect(Math.max(...p.bulge)).toBeLessThanOrEqual(1.0001);
       expect(Math.max(...p.bulge)).toBeGreaterThan(0.8); // hay vientre
+      // Contorno: el músculo asoma de la piel (rise pasa de negativo a 1) y cada vértice trae la dirección de su fibra.
+      expect(p.rise.length).toBe(p.bulge.length);
+      expect(Math.min(...p.rise)).toBeLessThan(0);
+      expect(Math.max(...p.rise)).toBeGreaterThan(0.8);
+      expect(p.tangents.length).toBe(p.positions.length);
+      for (let i = 0; i < p.tangents.length; i += 3 * 7) expect(Math.hypot(p.tangents[i]!, p.tangents[i + 1]!, p.tangents[i + 2]!)).toBeCloseTo(1, 4);
     }
     let minY = Infinity;
     let maxY = -Infinity;
@@ -190,10 +246,42 @@ describe('anatomía generada', () => {
       minY = Math.min(minY, base.positions[i + 1]!);
       maxY = Math.max(maxY, base.positions[i + 1]!);
     }
-    expect(maxY).toBeCloseTo(1.8, 1); // 1,80 m ≈ 7,5 cabezas
+    expect(maxY).toBeCloseTo(1.78, 2); // 1,78 m, con la cabeza pequeña (≈ 8 cabezas: figura atlética)
     expect(minY).toBeGreaterThan(-0.02);
     expect(minY).toBeLessThan(0.02);
     expect(maxX).toBeLessThan(0.45);
+  });
+
+  it('proporciones atléticas: hombros anchos, cintura estrecha, muslo y gemelo llenos', () => {
+    const torso = LOFTS.find((l) => l.id === 'torso')!;
+    const rx = (y: number) => torso.keys.reduce((best, k) => (Math.abs(k[0] - y) < Math.abs(best[0] - y) ? k : best))[4];
+    expect(rx(1.36)).toBeGreaterThanOrEqual(0.185);
+    expect(rx(1.12)).toBeLessThan(rx(1.36) * 0.8); // talle en V
+    const shoulder = LOFTS.find((l) => l.id === 'brazo')!.keys.find((k) => k[0] === 0.125)!;
+    expect(shoulder[1]).toBeGreaterThanOrEqual(0.205);
+    const leg = LOFTS.find((l) => l.id === 'pierna')!;
+    expect(Math.max(...leg.keys.map((k) => k[4]))).toBeGreaterThan(0.095); // muslo
+    expect(LOFTS.find((l) => l.id === 'cuello')!.keys[0]![4]).toBeGreaterThanOrEqual(0.066);
+  });
+
+  it('musculatura continua: láminas finas (no almohadillas) y cabezas vecinas que se solapan en el surco', () => {
+    for (const p of PATCHES) expect(p.thick, p.id).toBeLessThanOrEqual(0.02);
+    const mid = (id: string) => {
+      const rows = PATCHES.find((p) => p.id === id)!.rows;
+      return rows[Math.floor(rows.length / 2)]!;
+    };
+    // Cuádriceps: externo → recto → interno sin franja de piel entre ellos.
+    expect(mid('vasto externo')[2]).toBeGreaterThan(mid('recto femoral')[1]);
+    expect(mid('recto femoral')[2]).toBeGreaterThan(mid('vasto interno')[1]);
+    // Gemelos e isquios: las dos cabezas se tocan por detrás (-90°).
+    expect(mid('gemelo interno')[2]).toBeGreaterThan(mid('gemelo externo')[1]);
+    expect(mid('semitendinoso')[2]).toBeGreaterThan(mid('biceps femoral')[1]);
+    // El glúteo medio no asoma de frente, y los lumbares acaban sobre el glúteo.
+    for (const row of PATCHES.find((p) => p.id === 'gluteo medio')!.rows) expect(row[2]).toBeLessThan(0);
+    expect(Math.min(...PATCHES.find((p) => p.id === 'erector espinal')!.rows.map((r) => r[0]))).toBeGreaterThanOrEqual(0.98);
+    // El trapecio sube a la nuca y la escápula queda cubierta.
+    expect(PATCHES.some((p) => p.muscle === 'trapecio' && p.loft === 'cuello')).toBe(true);
+    expect(PATCHES.filter((p) => p.muscle === 'dorsales').length).toBe(2);
   });
 
   it('cabe en el presupuesto de un móvil medio (≤ 60 000 triángulos)', () => {

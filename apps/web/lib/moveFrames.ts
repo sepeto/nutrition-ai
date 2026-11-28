@@ -20,7 +20,7 @@ export interface LimbAngles { upperArm: number; forearm: number; thigh: number; 
 /** Fotograma: dónde está la cadera y el ángulo ABSOLUTO (grados) de cada hueso; 0 = apunta hacia abajo. */
 export interface Frame { root: P; lowTorso: number; upTorso: number; neck: number; near: LimbAngles; far: LimbAngles }
 
-export type Prop = 'floor' | 'mat' | 'bar' | 'bench' | 'dumbbell' | 'gloves';
+export type Prop = 'floor' | 'mat' | 'bench' | 'dumbbell' | 'gloves';
 
 export interface Move {
   /** Nombre del gesto, para la etiqueta accesible. */
@@ -86,26 +86,27 @@ const ANKLE_Y = FLOOR - 5;
 
 // ── Movimientos ──────────────────────────────────────────────────────────────
 
-/** Cuerpo en tabla entre los tobillos y los hombros (flexión y plancha): rodilla, cadera y cintura sobre la línea. */
+/**
+ * Cuerpo en tabla entre los tobillos y los hombros (flexión y plancha): rodilla, cadera y cintura van EXACTAMENTE sobre
+ * la recta (cadera y rodilla a 180° todo el ciclo), sin cinemática inversa, que con un milímetro de holgura doblaba la
+ * rodilla y la cintura. `sag` hunde un poco el centro (la respiración de la plancha).
+ */
+const BOARD = B.shin + B.thigh + B.lowTorso + B.upTorso;
 function board(ankle: P, shoulder: P, sag = 0) {
-  const total = B.shin + B.thigh + B.lowTorso + B.upTorso;
-  const at = (len: number): P => add(mix(ankle, shoulder, len / total), [0, -sag * Math.sin((Math.PI * len) / total)]);
-  const hip = at(B.shin + B.thigh);
-  const knee = ik(hip, ankle, B.thigh, B.shin, [0, 1]).mid;
-  const waist = ik(hip, shoulder, B.lowTorso, B.upTorso, [0, -1]).mid;
-  return { hip, knee, waist };
+  const at = (len: number): P => add(mix(ankle, shoulder, len / BOARD), [0, sag * Math.sin((Math.PI * len) / BOARD)]);
+  return { knee: at(B.shin), hip: at(B.shin + B.thigh), waist: at(B.shin + B.thigh + B.lowTorso) };
 }
 
 function pushup(p: number): Pose {
   const t = wave(p);
+  // El cuerpo gira rígido sobre las puntas de los pies: el hombro recorre un arco de radio fijo.
   const ankle: P = [50, FLOOR - 11];
   const sy = lerp(FLOOR - 50, FLOOR - 21, t);
-  const span = B.shin + B.thigh + B.lowTorso + B.upTorso - 0.5;
-  const shoulder: P = [ankle[0] + Math.sqrt(span * span - (ankle[1] - sy) ** 2), sy];
+  const shoulder: P = [ankle[0] + Math.sqrt(BOARD * BOARD - (ankle[1] - sy) ** 2), sy];
   const { hip, knee, waist } = board(ankle, shoulder);
   const dir = Math.atan2(shoulder[1] - ankle[1], shoulder[0] - ankle[0]) / RAD;
-  const head = polar(shoulder, dir - 14, B.neck);
-  const hand: P = [159, FLOOR - 4.5];
+  const head = polar(shoulder, dir - 8, B.neck);
+  const hand: P = [161, FLOOR - 4.5];
   const limb = (dx: number): Limb => ({ ...arm(shoulder, add(hand, [dx, 0]), [-1, -1]), knee, ankle, toe: polar(ankle, 100, B.foot) });
   return { hip, waist, shoulder, head, near: limb(0), far: limb(7) };
 }
@@ -114,7 +115,7 @@ function plank(p: number): Pose {
   const t = wave(p);
   const ankle: P = [46, FLOOR - 11];
   const shoulder: P = [163.5, FLOOR - 4.5 - B.upperArm];
-  const { hip, knee, waist } = board(ankle, shoulder, 1.6 * t);
+  const { hip, knee, waist } = board(ankle, shoulder, 1.2 * t);
   const dir = Math.atan2(shoulder[1] - ankle[1], shoulder[0] - ankle[0]) / RAD;
   const head = polar(shoulder, dir - 10, B.neck);
   const limb = (dx: number): Limb => {
@@ -127,8 +128,9 @@ function plank(p: number): Pose {
 function squat(p: number): Pose {
   const t = wave(p);
   const ankle: P = [124, ANKLE_Y];
-  const hip: P = [lerp(121, 96, t), lerp(ANKLE_Y - 71.5, ANKLE_Y - 30, t)];
-  const body = spine(hip, lerp(3, 36, t), lerp(3, 14, t));
+  // Arriba, de pie del todo: cadera en la vertical del tobillo y a la altura justa de la pierna estirada (rodilla a 180°).
+  const hip: P = [lerp(124, 96, t), lerp(ANKLE_Y - (B.thigh + B.shin), ANKLE_Y - 30, t)];
+  const body = spine(hip, lerp(1, 36, t), lerp(1, 14, t));
   const hand = polar(body.shoulder, lerp(86, 4, t), 46);
   const limb = (dx: number): Limb => ({ ...arm(body.shoulder, add(hand, [dx, 0]), [-0.3, 1]), ...leg(hip, add(ankle, [dx, 0]), [1, 0], 8) });
   return { ...body, near: limb(0), far: limb(5) };
@@ -143,22 +145,6 @@ function lunge(p: number): Pose {
   const front = leg(hip, [143, ANKLE_Y], [1, -0.2], 8);
   const back = leg(hip, [86, FLOOR - 11], [1, 0.6], 95);
   return { ...body, near: { ...hands(0), ...front }, far: { ...hands(4), ...back } };
-}
-
-export const BAR: P = [124, 20];
-
-function pullup(p: number): Pose {
-  const t = wave(p);
-  const shoulder: P = [lerp(121, 111, t), lerp(BAR[1] + 47, BAR[1] + 15, t)];
-  const waist = polar(shoulder, 90 - 9 * t, B.upTorso);
-  const hip = polar(waist, 90 - 13 * t, B.lowTorso);
-  const head = polar(shoulder, -90 + 6 - 10 * t, B.neck);
-  const limb = (dx: number): Limb => {
-    const knee = polar(hip, 72 - dx, B.thigh);
-    const ankle = polar(knee, 160, B.shin);
-    return { ...arm(shoulder, add(BAR, [dx * 0.5, 0]), [0.5, 1]), knee, ankle, toe: polar(ankle, 150, B.foot) };
-  };
-  return { hip, waist, shoulder, head, near: limb(0), far: limb(6) };
 }
 
 /** Sentado en un banco (press de hombros): cadera, muslos horizontales y pies en el suelo. */
@@ -176,61 +162,13 @@ function press(p: number): Pose {
 function curl(p: number): Pose {
   const t = wave(p);
   const ankle: P = [116, ANKLE_Y];
-  const hip: P = [115, ANKLE_Y - 72.5];
+  const hip: P = [115.5, ANKLE_Y - 72.9];
   const body = spine(hip, 2);
   const limb = (dx: number): Limb => {
     const elbow = polar(body.shoulder, 93, B.upperArm);
     return { elbow, hand: polar(elbow, lerp(84, -62, t), B.forearm), ...leg(hip, add(ankle, [dx, 0]), [1, 0], 8) };
   };
   return { ...body, near: limb(0), far: limb(5) };
-}
-
-function row(p: number): Pose {
-  const t = wave(p);
-  const hip: P = [92, ANKLE_Y - 62];
-  const body = spine(hip, 62, 70);
-  const hang = add(body.shoulder, [1, B.upperArm + B.forearm - 0.8]);
-  const pulled = add(body.shoulder, [-17, 13]);
-  const legs = (dx: number) => leg(hip, [108 + dx, ANKLE_Y], [1, 0], 8);
-  const farLeg = legs(6);
-  return {
-    ...body,
-    near: { ...arm(body.shoulder, mix(hang, pulled, t), [-1, -0.6]), ...legs(0) },
-    // La mano libre se apoya en el muslo de delante.
-    far: { ...arm(body.shoulder, add(farLeg.knee, [-3, -9]), [-1, 0.2]), ...farLeg },
-  };
-}
-
-/** Altura del eje del cuerpo cuando se está tumbado en la esterilla. */
-const LYING_Y = FLOOR - 11;
-
-function bridge(p: number): Pose {
-  const t = wave(p);
-  const shoulder: P = [72, LYING_Y];
-  const up = 27 * t;
-  const waist = polar(shoulder, -up * 0.85, B.upTorso);
-  const hip = polar(waist, -up, B.lowTorso);
-  const head = polar(shoulder, 180, B.neck);
-  const limb = (dx: number): Limb => {
-    const elbow = polar(shoulder, 15, B.upperArm);
-    return { elbow, hand: [elbow[0] + B.forearm, elbow[1]], ...leg(hip, [160 + dx, ANKLE_Y], [0, -1], 6) };
-  };
-  return { hip, waist, shoulder, head, near: limb(0), far: limb(5) };
-}
-
-function crunch(p: number): Pose {
-  const t = wave(p);
-  const hip: P = [120, LYING_Y];
-  const waist = polar(hip, 180, B.lowTorso);
-  const lift = 36 * t;
-  const shoulder = polar(waist, 180 + lift, B.upTorso);
-  const head = polar(shoulder, 180 + lift * 1.3, B.neck);
-  const limb = (dx: number): Limb => {
-    const reach = -8 - lift * 0.7;
-    const elbow = polar(shoulder, reach, B.upperArm);
-    return { elbow, hand: polar(elbow, reach + 4, B.forearm), ...leg(hip, [170 + dx, ANKLE_Y], [0, -1], 6) };
-  };
-  return { hip, waist, shoulder, head, near: limb(0), far: limb(5) };
 }
 
 function boxing(p: number): Pose {
@@ -267,10 +205,6 @@ export const MOVES: Record<MoveAnimationId, Move> = {
     title: 'Zancada', seconds: 3, pose: lunge, still: [0, 0.5], stillLabels: ['Arriba', 'Abajo'], props: ['floor'], planted: ['near.ankle', 'far.ankle'],
     cues: ['Paso largo: baja recto hasta que la rodilla de atrás casi toque el suelo.', 'La rodilla de delante no se va hacia dentro.', 'Tronco erguido; empuja con el talón de delante.'],
   },
-  pullup: {
-    title: 'Dominada', seconds: 3, pose: pullup, still: [0, 0.5], stillLabels: ['Colgado', 'Arriba'], props: ['bar'], planted: ['near.hand', 'far.hand'],
-    cues: ['Empieza colgado con los brazos estirados.', 'Lleva los codos hacia las costillas hasta pasar la barbilla de la barra.', 'Baja despacio, sin dejarte caer ni balancearte.'],
-  },
   press: {
     title: 'Press de hombros', seconds: 2.8, pose: press, still: [0, 0.5], stillLabels: ['Abajo', 'Arriba'], props: ['floor', 'bench', 'dumbbell'], planted: ['near.ankle', 'far.ankle'],
     cues: ['Mancuernas a la altura de las orejas, antebrazos verticales.', 'Empuja hacia arriba sin arquear la zona lumbar.', 'Baja controlando hasta la altura de los hombros.'],
@@ -279,23 +213,37 @@ export const MOVES: Record<MoveAnimationId, Move> = {
     title: 'Curl de bíceps', seconds: 2.6, pose: curl, still: [0, 0.5], stillLabels: ['Abajo', 'Arriba'], props: ['floor', 'dumbbell'], planted: ['near.ankle', 'far.ankle'],
     cues: ['Codos pegados al costado: solo se mueve el antebrazo.', 'Sube sin balancear el cuerpo.', 'Baja despacio hasta estirar casi del todo.'],
   },
-  row: {
-    title: 'Remo con mancuerna', seconds: 2.6, pose: row, still: [0, 0.5], stillLabels: ['Abajo', 'Arriba'], props: ['floor', 'dumbbell'], planted: ['near.ankle', 'far.ankle'],
-    cues: ['Espalda plana e inclinada, la mano libre apoyada.', 'Lleva el codo hacia atrás, pegado al cuerpo, hasta la cadera.', 'No gires el tronco al subir la mancuerna.'],
-  },
-  bridge: {
-    title: 'Puente de glúteo', seconds: 3.2, pose: bridge, still: [0, 0.5], stillLabels: ['Abajo', 'Arriba'], props: ['mat'], planted: ['near.ankle', 'far.ankle', 'near.hand'],
-    cues: ['Pies apoyados cerca de los glúteos.', 'Sube la cadera apretando los glúteos hasta alinear rodillas, cadera y hombros.', 'Arriba, un segundo de pausa; no arquees la zona lumbar.'],
-  },
-  crunch: {
-    title: 'Abdominal', seconds: 2.8, pose: crunch, still: [0, 0.5], stillLabels: ['Tumbado', 'Arriba'], props: ['mat'], planted: ['near.ankle', 'far.ankle'],
-    cues: ['Despega solo los hombros: la zona lumbar sigue en el suelo.', 'Mirada arriba, sin tirar del cuello.', 'Suelta el aire al subir y baja despacio.'],
-  },
   boxing: {
     title: 'Jab y cross', seconds: 2, pose: boxing, still: [0.19, 0.67], stillLabels: ['Jab', 'Cross'], props: ['floor', 'gloves'], planted: ['far.ankle'],
     cues: ['Guardia alta: puños junto a la barbilla, codos cerrados.', 'El jab sale recto y vuelve a la guardia.', 'El cross nace del giro de la cadera y del pie de atrás.'],
   },
 };
+
+/**
+ * El movimiento de una clave de animación, o null si no hay (también si la API manda una clave ya retirada: dominada,
+ * remo, puente y abdominal se quitaron por no quedar creíbles; esos ejercicios enseñan solo sus músculos).
+ */
+export const moveFor = (id: string | null | undefined): Move | null => (id && Object.hasOwn(MOVES, id) ? MOVES[id as MoveAnimationId] : null);
+
+/**
+ * Encuadre de un movimiento: la caja mínima (con margen para el grosor de la figura) que contiene todo el ciclo y el
+ * suelo, ampliada a la proporción 4:3 del marco. Así la figura llena el cuadro en vez de flotar en un lienzo fijo.
+ */
+export function moveViewBox(move: Move, pad = 15): { x: number; y: number; width: number; height: number } {
+  let x0 = Infinity; let x1 = -Infinity; let y0 = Infinity;
+  for (let i = 0; i < 48; i++) {
+    const p = move.pose(i / 48);
+    for (const [x, y] of [p.hip, p.waist, p.shoulder, p.head, ...[p.near, p.far].flatMap((l) => [l.elbow, l.hand, l.knee, l.ankle, l.toe])]) {
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y);
+    }
+  }
+  const bottom = STAGE.floor + 10;
+  let width = x1 - x0 + pad * 2;
+  let height = bottom - (y0 - pad);
+  if (width / height < 4 / 3) width = (height * 4) / 3; else height = (width * 3) / 4;
+  const r = (n: number) => Math.round(n * 10) / 10;
+  return { x: r((x0 + x1) / 2 - width / 2), y: r(bottom - height), width: r(width), height: r(height) };
+}
 
 // ── De posturas a fotogramas ─────────────────────────────────────────────────
 

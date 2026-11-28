@@ -10,8 +10,9 @@ const stack: symbol[] = [];
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-export function Sheet({ title, subtitle, onClose, onBack, footer, children }: {
-  title: string; subtitle?: ReactNode; onClose: () => void; onBack?: () => void; footer?: ReactNode; children: ReactNode;
+/** `tall`: alto mínimo estable en el móvil (~85 % de la pantalla), para que el panel no salte al cargar su contenido. */
+export function Sheet({ title, subtitle, onClose, onBack, footer, tall = false, children }: {
+  title: string; subtitle?: ReactNode; onClose: () => void; onBack?: () => void; footer?: ReactNode; tall?: boolean; children: ReactNode;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -55,14 +56,14 @@ export function Sheet({ title, subtitle, onClose, onBack, footer, children }: {
     <div className="ex-scope fixed inset-0 z-40 flex items-end justify-center md:items-center md:p-6">
       <div className="sheet-scrim absolute inset-0 bg-[var(--scrim)]" onClick={onClose} aria-hidden="true" />
       <div ref={panel} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
-        className="sheet-panel relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-line bg-page shadow-2xl outline-none md:max-h-[86dvh] md:max-w-[560px] md:rounded-3xl">
+        className={`sheet-panel relative flex max-h-[92dvh] w-full flex-col ${tall ? 'min-h-[85dvh] md:min-h-[min(640px,80dvh)]' : ''} overflow-hidden rounded-t-3xl border border-line bg-page shadow-2xl outline-none md:max-h-[86dvh] md:max-w-[560px] md:rounded-3xl`}>
         <div className="flex flex-none items-center gap-2 border-b border-line bg-surface px-3 py-2">
           {onBack
             ? <button type="button" className="icon-btn" onClick={onBack} aria-label="Volver al paso anterior"><span aria-hidden>‹</span></button>
             : <span className="w-1" />}
           <div className="min-w-0 flex-1">
             <h2 id={titleId} className="truncate text-[16px] font-bold leading-tight">{title}</h2>
-            {subtitle && <div className="truncate text-[12.5px] text-muted">{subtitle}</div>}
+            {subtitle && <div className="truncate text-[12.5px] text-ink2">{subtitle}</div>}
           </div>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Cerrar"><span aria-hidden>×</span></button>
         </div>

@@ -2,7 +2,7 @@
 // está apoyado no resbala, la figura no se sale del lienzo, el ciclo cierra y cada animación del contrato existe.
 import { describe, expect, it } from 'vitest';
 import { MOVE_ANIMATIONS, animationFor } from '@nutrition/shared';
-import { BONES, MOVES, SAMPLES, STAGE, dist, ik, sampleFrames, type P, type Pose } from '../lib/moveFrames';
+import { BONES, MOVES, SAMPLES, STAGE, dist, ik, moveFor, moveViewBox, sampleFrames, type P, type Pose } from '../lib/moveFrames';
 
 const steps = Array.from({ length: 48 }, (_, i) => i / 48);
 const bones = (p: Pose): [string, number, number][] => [
@@ -32,7 +32,7 @@ describe('animaciones de movimientos', () => {
         expect(x).toBeGreaterThan(8);
         expect(x).toBeLessThan(STAGE.width - 8);
         expect(y).toBeGreaterThan(8);
-        expect(y).toBeLessThanOrEqual(move.props.includes('bar') ? STAGE.height - 6 : STAGE.floor + 0.5);
+        expect(y).toBeLessThanOrEqual(STAGE.floor + 0.5);
       }
     }
   });
@@ -62,9 +62,51 @@ describe('animaciones de movimientos', () => {
 
   it('cada ejercicio del catálogo con animación apunta a una que existe', () => {
     expect(animationFor('Flexiones')).toBe('pushup');
-    expect(animationFor('  puente de GLÚTEO ')).toBe('bridge');
+    expect(animationFor('  SENTADILLAS ')).toBe('squat');
     expect(animationFor('Curl de bíceps con mancuernas')).toBe('curl');
     expect(animationFor('Yoga')).toBeNull();
     expect(animationFor('Press de banca')).toBeNull();
+  });
+
+  it('las animaciones retiradas (dominada, remo, puente y abdominal) ya no existen: esos ejercicios enseñan solo músculos', () => {
+    for (const name of ['Dominadas', 'Remo con mancuerna', 'Puente de glúteo', 'Abdominales']) expect(animationFor(name), name).toBeNull();
+    // La API puede seguir mandando una clave antigua hasta reiniciarse: la web no debe romperse.
+    for (const id of ['pullup', 'row', 'bridge', 'crunch', 'toString', '', null, undefined]) expect(moveFor(id)).toBeNull();
+    expect(moveFor('pushup')).toBe(MOVES.pushup);
+    expect(Object.keys(MOVES)).toHaveLength(7);
+  });
+
+  // Ángulo interior en `b` (grados): 180 = los tres puntos en línea.
+  const angle = (a: P, b: P, c: P) => {
+    const v1 = [a[0] - b[0], a[1] - b[1]] as const; const v2 = [c[0] - b[0], c[1] - b[1]] as const;
+    return (Math.acos(Math.max(-1, Math.min(1, (v1[0] * v2[0] + v1[1] * v2[1]) / (Math.hypot(...v1) * Math.hypot(...v2))))) * 180) / Math.PI;
+  };
+
+  it('flexión: rodilla, cadera y cintura a 180° durante todo el ciclo (cuerpo en línea)', () => {
+    for (const t of steps) {
+      const p = MOVES.pushup.pose(t);
+      expect(angle(p.near.ankle, p.near.knee, p.hip), `rodilla en t=${t}`).toBeGreaterThan(179);
+      expect(angle(p.near.knee, p.hip, p.waist), `cadera en t=${t}`).toBeGreaterThan(179);
+      expect(angle(p.hip, p.waist, p.shoulder), `cintura en t=${t}`).toBeGreaterThan(179);
+    }
+  });
+
+  it('sentadilla: empieza de pie con la pierna estirada del todo y abajo dobla la rodilla', () => {
+    const top = MOVES.squat.pose(0);
+    expect(angle(top.near.ankle, top.near.knee, top.hip)).toBeGreaterThan(178);
+    const bottom = MOVES.squat.pose(0.5);
+    expect(angle(bottom.near.ankle, bottom.near.knee, bottom.hip)).toBeLessThan(100);
+  });
+
+  it.each(Object.entries(MOVES))('%s: el encuadre contiene todo el ciclo, es 4:3 y aprovecha el marco', (_id, move) => {
+    const box = moveViewBox(move);
+    expect(box.width / box.height).toBeCloseTo(4 / 3, 1);
+    for (const t of steps) for (const [x, y] of points(move.pose(t))) {
+      expect(x).toBeGreaterThan(box.x + 9);
+      expect(x).toBeLessThan(box.x + box.width - 9);
+      expect(y).toBeGreaterThan(box.y + 9);
+    }
+    expect(box.y + box.height).toBeGreaterThan(STAGE.floor + 4);
+    expect(box.width).toBeLessThanOrEqual(STAGE.width);
   });
 });

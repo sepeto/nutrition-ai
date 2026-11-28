@@ -89,22 +89,37 @@ export async function getWeekQuality(userId: string, endDate: string): Promise<W
  * Etiqueta por palabras clave los alimentos del catálogo que nadie ha revisado (lo ya etiquetado, a mano o por una
  * pasada anterior, no se toca) y rellena la graduación de las bebidas con alcohol que no la tengan: la de sus fuentes
  * si es un alimento investigado, o la que explican sus kcal. Se puede relanzar. `where` lo limita a parte del catálogo (tests).
+ *
+ * `redo` (`--rehacer`, para cuando cambian las reglas de `foodTags.ts`): vuelve a etiquetar también lo ya revisado, salvo
+ * el catálogo base (`source: CATALOG`), que se etiqueta a mano en la semilla. Solo escribe lo que cambia; lo que el
+ * etiquetador no reconoce se deja como estaba. Si una bebida deja de ser «con alcohol» y su graduación era la deducida
+ * de las kcal (no declarada), se quita.
  */
-export async function tagCatalog(log: (line: string) => void = () => undefined, where: Prisma.FoodCatalogWhereInput = {}): Promise<{ total: number; reviewed: number; tagged: number; unrecognized: number; alcoholFilled: number; withMicros: number }> {
+export async function tagCatalog(log: (line: string) => void = () => undefined, where: Prisma.FoodCatalogWhereInput = {}, opts: { redo?: boolean } = {}): Promise<{ total: number; reviewed: number; tagged: number; unrecognized: number; alcoholFilled: number; withMicros: number; retagged: number }> {
   const rows = await prisma.foodCatalog.findMany({ where, orderBy: { normalizedName: 'asc' } });
   let alcoholFilled = 0;
+  let retagged = 0;
   const unrecognized: string[] = [];
+  const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+  const label = (tags: readonly string[], plants: readonly string[]) => [tags.join(', ') || 'sin etiquetas', ...(plants.length ? [`plantas: ${plants.join(', ')}`] : [])].join(' · ');
   for (const f of rows) {
-    const t = f.tagsReviewed ? null : tagFood(f.name);
-    if (t && !t.recognized) unrecognized.push(f.name);
-    const tags = t?.recognized ? t.tags : f.tags;
+    const again = Boolean(opts.redo) && f.tagsReviewed && f.source !== 'CATALOG';
+    const t = f.tagsReviewed && !again ? null : tagFood(f.name);
+    if (t && !t.recognized && !again) unrecognized.push(f.name);
+    // En una repasada solo cuenta lo que de verdad cambia.
+    const relabel = t?.recognized && !(again && same(t.tags, f.tags) && same(t.plants, f.plants)) ? t : null;
+    const tags = relabel ? relabel.tags : f.tags;
+    const per100 = toFoodDTO(f).per100;
     const declared = Array.isArray(f.sources) ? sourcesAlcoholVol(f.sources as { per100?: { alcoholVol?: number | null } }[]) : null;
-    const alcoholVol = f.alcoholVol ?? alcoholVolFor(tags, toFoodDTO(f).per100, declared);
-    const data = { ...(t?.recognized ? { tags: t.tags, plants: t.plants, tagsReviewed: true } : {}), ...(alcoholVol !== f.alcoholVol ? { alcoholVol } : {}) };
+    // Graduación deducida de las kcal por una etiqueta ALCOHOL que ya no lleva: fuera.
+    const stale = again && relabel !== null && f.alcoholVol !== null && f.tags.includes('ALCOHOL') && !tags.includes('ALCOHOL') && declared === null && f.alcoholVol === alcoholVolFor(['ALCOHOL'], per100, null);
+    const alcoholVol = stale ? null : f.alcoholVol ?? alcoholVolFor(tags, per100, declared);
+    const data = { ...(relabel ? { tags: relabel.tags, plants: relabel.plants, tagsReviewed: true } : {}), ...(alcoholVol !== f.alcoholVol ? { alcoholVol } : {}) };
     if (!Object.keys(data).length) continue;
     await prisma.foodCatalog.update({ where: { id: f.id }, data });
-    if ('alcoholVol' in data) alcoholFilled++;
-    log(`✓  ${f.name}: ${[...(t?.recognized ? [t.tags.join(', ') || 'sin etiquetas', ...(t.plants.length ? [`plantas: ${t.plants.join(', ')}`] : [])] : []), ...('alcoholVol' in data ? [`${alcoholVol} % vol`] : [])].join(' · ')}`);
+    if ('alcoholVol' in data && alcoholVol !== null) alcoholFilled++;
+    if (again && relabel) retagged++;
+    log(`${again && relabel ? '↻' : '✓'}  ${f.name}: ${[...(again && relabel ? [`${label(f.tags, f.plants)}  →  ${label(relabel.tags, relabel.plants)}`] : relabel ? [label(relabel.tags, relabel.plants)] : []), ...('alcoholVol' in data ? [alcoholVol === null ? 'graduación quitada' : `${alcoholVol} % vol`] : [])].join(' · ')}`);
   }
   for (const name of unrecognized) log(`?  ${name}: no se reconoce por el nombre, queda sin revisar`);
   const after = await prisma.foodCatalog.findMany({ where, select: { tags: true, plants: true, tagsReviewed: true, iron100: true, calcium100: true, vitB12100: true, vitD100: true, potassium100: true, magnesium100: true } });
@@ -114,6 +129,7 @@ export async function tagCatalog(log: (line: string) => void = () => undefined, 
     tagged: after.filter((f) => f.tags.length > 0 || f.plants.length > 0).length,
     unrecognized: unrecognized.length,
     alcoholFilled,
+    retagged,
     withMicros: after.filter((f) => Object.values(microsOf(f)).some((v) => v !== null)).length,
   };
 }

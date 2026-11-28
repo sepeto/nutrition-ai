@@ -50,6 +50,57 @@ describe('etiquetado por palabras clave', () => {
     expect(tags('Clara de huevo')).toEqual([]);
   });
 
+  it('límite de palabra en los derivados: «aguacate» no es «agua» ni «nectarina» es «néctar»', () => {
+    expect(tagFood('Aguacate')).toEqual({ tags: ['FRUIT_VEG'], plants: ['aguacate'], recognized: true });
+    expect(tagFood('Nectarina')).toEqual({ tags: ['FRUIT_VEG'], plants: ['nectarina'], recognized: true });
+    expect(tagFood('Tostada con aguacate')).toMatchObject({ tags: [], plants: ['aguacate'] });
+    expect(tagFood('Néctar de melocotón')).toMatchObject({ tags: [], plants: [] }); // el néctar sí es un derivado
+    expect(tagFood('Agua con limón')).toMatchObject({ tags: [] });
+  });
+
+  it('refrescos de marca o «sabor»: no son la fruta de su nombre', () => {
+    for (const name of ['Fanta Naranja', 'Fanta limón zero', 'Kas naranja', 'Aquarius limón', 'Schweppes limón', 'Trina manzana', 'Refresco de naranja', 'Refresco sabor naranja', 'Gaseosa sabor manzana']) {
+      expect(tagFood(name), name).toEqual({ tags: [], plants: [], recognized: true });
+    }
+    expect(tags('Naranja')).toEqual(['FRUIT_VEG']);
+  });
+
+  it('«integral» solo cuenta junto a un cereal o algo hecho de cereal', () => {
+    expect(tagFood('Azúcar moreno integral de caña')).toEqual({ tags: [], plants: [], recognized: true });
+    expect(tags('Yogur integral')).toEqual(['FERMENTED']);
+    expect(tagFood('Pan integral')).toMatchObject({ tags: ['WHOLE_GRAIN'], plants: ['trigo integral'] });
+    expect(tagFood('Macarrones integrales')).toMatchObject({ tags: ['WHOLE_GRAIN'], plants: ['trigo integral'] });
+    expect(tagFood('Harina integral de trigo')).toMatchObject({ tags: ['WHOLE_GRAIN'], plants: ['trigo integral'] });
+    expect(tagFood('Arroz basmati integral')).toMatchObject({ tags: ['WHOLE_GRAIN'], plants: ['arroz integral'] });
+    expect(tagFood('Cereales integrales')).toMatchObject({ tags: ['WHOLE_GRAIN'] });
+    expect(tagFood('Avena integral')).toMatchObject({ tags: ['WHOLE_GRAIN'], plants: ['avena'] });
+  });
+
+  it('alcohol y fermentado como ingrediente de un elaborado no cuentan', () => {
+    for (const name of ['Cóctel de gambas', 'Levadura de cerveza', 'Carrillera en salsa de vino tinto', 'Solomillo con salsa de oporto', 'Helado de ron con pasas', 'Tarta al whisky', 'Helado de yogur', 'Salsa de yogur', 'Caña de lomo', 'Miel de caña', 'Tercio de pizza']) {
+      expect(tagFood(name), name).toMatchObject({ tags: [], recognized: true });
+    }
+    expect(tagFood('Cóctel de frutos secos')).toEqual({ tags: ['NUTS_SEEDS'], plants: [], recognized: true });
+    expect(tags('Cóctel de ron')).toEqual(['ALCOHOL']); // ahí cuenta el ron
+    expect(tags('Mojito')).toEqual(['ALCOHOL']);
+    expect(tags('Té kombucha')).toEqual(['FERMENTED']); // una bebida no es un elaborado: sigue siendo kombucha
+    expect(tags('Yogur con fresas')).toEqual(['FERMENTED']);
+  });
+
+  it('la nuez moscada es una especia, no un fruto seco', () => {
+    expect(tagFood('Nuez moscada')).toEqual({ tags: [], plants: ['nuez moscada'], recognized: true });
+    expect(tags('Nueces peladas')).toEqual(['NUTS_SEEDS']);
+  });
+
+  it('bebidas con alcohol por su nombre de bar', () => {
+    for (const name of ['Clara con limón', 'Caña', 'Caña de cerveza', 'Tercio', 'Tercio de cerveza', 'Quinto', 'Tinto de verano', 'Sidra', 'Vermut', 'Cava', 'Licor café', 'Licor de hierbas', 'Orujo', 'Gin tonic', 'Ron', 'Whisky', 'Chupito', 'Vino tinto', 'Cerveza sin gluten']) {
+      expect(tags(name), name).toEqual(['ALCOHOL']);
+    }
+    for (const name of ['Cerveza sin', 'Cerveza 0,0', 'Cerveza sin alcohol', 'Cerveza tostada 0,0', 'Tinto de verano sin alcohol', 'Clara de huevo']) {
+      expect(tags(name), name).toEqual([]);
+    }
+  });
+
   it('en un plato manda el ingrediente principal: la planta de después cuenta como variedad, no como ración', () => {
     expect(tagFood('Pollo con verduras')).toEqual({ tags: [], plants: [], recognized: true });
     expect(tagFood('Arroz con tomate')).toEqual({ tags: [], plants: ['tomate'], recognized: true });

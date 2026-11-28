@@ -32,39 +32,82 @@ export function hexToRgb(hex: string): RGB | null {
   return [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16) / 255) as RGB;
 }
 
-/** Rampa por nivel en sRGB: neutro acero → ámbar → naranja → rojo (el rojo es el `--move` de la app). */
-export const LEVEL_RAMP: [RGB, RGB, RGB, RGB] = [
-  [0.33, 0.41, 0.53], // 0 · neutro frío: se separa de la piel holograma sin competir con los trabajados
-  [0.98, 0.76, 0.24], // 1 · ámbar
-  [0.98, 0.47, 0.13], // 2 · naranja
-  [0.95, 0.2, 0.2], // 3 · rojo intenso
-];
+/** `#hex`, `rgb(r g b)`, `rgba(r, g, b, a)` o `color(srgb r g b)` → componentes sRGB 0-1. Null si no se entiende. */
+export function parseCssColor(value: string): RGB | null {
+  const v = value.trim();
+  if (v.startsWith('#')) return hexToRgb(v);
+  const rgb = /^rgba?\(([^)]+)\)$/i.exec(v);
+  const srgb = /^color\(\s*srgb\s+([^)]+)\)$/i.exec(v);
+  const body = rgb?.[1] ?? srgb?.[1];
+  if (!body) return null;
+  const parts = body.split('/')[0]!.split(/[\s,]+/).filter(Boolean).slice(0, 3);
+  if (parts.length < 3) return null;
+  const out = parts.map((part) => {
+    const n = parseFloat(part);
+    return part.endsWith('%') ? n / 100 : rgb ? n / 255 : n;
+  });
+  if (out.some((n) => !Number.isFinite(n))) return null;
+  return out.map((n) => Math.min(1, Math.max(0, n))) as RGB;
+}
+
+/** Color de la piel holograma del visor (sRGB). */
+export const SKIN_RGB: RGB = [0.086, 0.188, 0.29];
 
 /**
- * Color (sRGB 0-1) de un nivel, admitiendo niveles fraccionarios para la transición animada.
- * `top` sustituye al rojo del nivel 3 (el token `--move` leído del CSS).
+ * Rampa por nivel en sRGB, de UN solo tono: el nivel 0 es casi la piel (solo se intuye el surco) y los trabajados van de
+ * rosa claro a rojo intenso. Los niveles 1-3 son valores de reserva: en la app se sustituyen por los tokens `--m1`…`--m3`.
  */
-export function levelColor(level: number, top?: RGB | null): RGB {
+export const LEVEL_RAMP: [RGB, RGB, RGB, RGB] = [
+  [0.105, 0.222, 0.335], // 0 · casi piel
+  [0.953, 0.714, 0.682], // 1 · rosa claro (#f3b6ae)
+  [0.894, 0.408, 0.373], // 2 · rojo medio (#e4685f)
+  [0.769, 0.165, 0.165], // 3 · rojo intenso (#c42a2a)
+];
+
+/** Cuánto del color del token se ve sobre la piel en cada nivel: lo ligero es un tinte, lo intenso va pleno. */
+export const LEVEL_COVER = [0, 0.66, 0.88, 1] as const;
+
+/**
+ * Rampa del visor a partir de los tokens `--m1`…`--m3` (los que falten, de reserva). El nivel 0 es siempre la piel del
+ * visor, y los niveles 1 y 2 se funden un poco con ella (`LEVEL_COVER`): sobre fondo oscuro un rosa claro sin fundir
+ * llamaría más la atención que el rojo intenso, justo al revés de lo que se quiere contar.
+ */
+export function rampFromTokens(tokens: { m1?: RGB | null; m2?: RGB | null; m3?: RGB | null } | null | undefined): [RGB, RGB, RGB, RGB] {
+  const src = [LEVEL_RAMP[0], tokens?.m1 ?? LEVEL_RAMP[1], tokens?.m2 ?? LEVEL_RAMP[2], tokens?.m3 ?? LEVEL_RAMP[3]];
+  return src.map((c, i) => {
+    const k = LEVEL_COVER[i]!;
+    return i === 0 ? c : (c.map((x, j) => SKIN_RGB[j]! + (x - SKIN_RGB[j]!) * k) as RGB);
+  }) as [RGB, RGB, RGB, RGB];
+}
+
+export const rgbCss = (c: RGB): string => `rgb(${c.map((x) => Math.round(x * 255)).join(' ')})`;
+
+/** Color (sRGB 0-1) de un nivel, admitiendo niveles fraccionarios para la transición animada. */
+export function levelColor(level: number, ramp: readonly RGB[] = LEVEL_RAMP): RGB {
   const l = Math.min(3, Math.max(0, level));
   const i = Math.min(2, Math.floor(l));
   const f = l - i;
-  const stop = (k: number): RGB => (k === 3 && top ? top : LEVEL_RAMP[k as 0 | 1 | 2 | 3]);
-  const a = stop(i);
-  const b = stop(i + 1);
+  const a = ramp[i]!;
+  const b = ramp[i + 1]!;
   return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
 }
 
-/** Emisivo por nivel (0-1): crece con el nivel para que 1, 2 y 3 se distingan también por brillo. */
+/** Emisivo por nivel (0-1): poco, para que el rojo no se lave; crece con el nivel. */
 export function levelGlow(level: number): number {
   const l = Math.min(3, Math.max(0, level));
-  const stops = [0, 0.1, 0.24, 0.5];
+  const stops = [0, 0.06, 0.12, 0.2];
   const i = Math.min(2, Math.floor(l));
   return stops[i]! + (stops[i + 1]! - stops[i]!) * (l - i);
 }
 
+/** Contorno luminoso (0-1): solo el nivel intenso; entra progresivamente entre 2 y 3. */
+export function levelContour(level: number): number {
+  return Math.min(1, Math.max(0, level - 2));
+}
+
 /** Hinchazón por nivel, en metros sobre la normal en el vientre del músculo (≈ +2-5 % de grosor aparente). */
 export function levelSwell(level: number): number {
-  return (Math.min(3, Math.max(0, level)) / 3) * 0.006;
+  return (Math.min(3, Math.max(0, level)) / 3) * 0.004;
 }
 
 // ---------- Cámara ----------
@@ -87,7 +130,7 @@ export const CAMERA_LIMITS = {
   maxPolar: (115 * Math.PI) / 180,
   minRadius: 0.55,
   /** El máximo real es el encuadre completo × este margen (depende del aspecto del visor). */
-  maxRadiusFactor: 1.2,
+  maxRadiusFactor: 1.3,
   target: { x: [-0.42, 0.42], y: [0.02, 1.82], z: [-0.2, 0.2] },
 } as const;
 
@@ -99,14 +142,33 @@ export function fitRadius(halfH: number, halfW: number, aspect: number, fovDeg =
   return Math.max(halfH / t, halfW / (t * Math.max(0.1, aspect)));
 }
 
-/** Vista completa del cuerpo para un aspecto dado. */
-export function homeView(aspect: number, azimuth = 0): OrbitState {
-  return { azimuth, polar: (84 * Math.PI) / 180, radius: fitRadius(1.0, 0.5, aspect) + 0.15, target: [0, 0.9, 0] };
+/** Giro con el que arranca el visor: de frente a tres cuartos. */
+export const START_AZIMUTH = 0.5;
+
+/** Franjas del visor ocupadas por el cromo (leyenda arriba, botones abajo), como fracción de su alto. */
+export interface ViewInsets {
+  top?: number;
+  bottom?: number;
+}
+
+/**
+ * Vista completa del cuerpo para un aspecto dado. Con `insets`, el cuerpo se encaja en la franja libre: la barra de
+ * botones no tapa los pies ni la plataforma, y la leyenda no pisa la cabeza.
+ */
+export function homeView(aspect: number, azimuth = 0, insets: ViewInsets = {}): OrbitState {
+  const top = clamp(insets.top ?? 0, 0, 0.3);
+  const bottom = clamp(insets.bottom ?? 0, 0, 0.3);
+  const free = 1 - top - bottom;
+  const t = Math.tan((FOV_DEG * Math.PI) / 360);
+  const radius = Math.max(0.95 / (t * free), 0.44 / (t * Math.max(0.1, aspect)));
+  // Alto visible a la distancia del objetivo: el centro del cuerpo se sube lo que haga falta para centrarlo en lo libre.
+  const visible = 2 * radius * t;
+  return { azimuth, polar: (84 * Math.PI) / 180, radius, target: [0, 0.885 - ((bottom - top) / 2) * visible, 0] };
 }
 
 /** Aplica los límites de inclinación, zoom y desplazamiento. El giro horizontal es libre. */
-export function clampOrbit(s: OrbitState, aspect: number): OrbitState {
-  const maxRadius = homeView(aspect).radius * CAMERA_LIMITS.maxRadiusFactor;
+export function clampOrbit(s: OrbitState, aspect: number, insets: ViewInsets = {}): OrbitState {
+  const maxRadius = homeView(aspect, 0, insets).radius * CAMERA_LIMITS.maxRadiusFactor;
   const t = CAMERA_LIMITS.target;
   return {
     azimuth: s.azimuth,

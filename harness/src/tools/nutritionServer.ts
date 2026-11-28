@@ -266,6 +266,7 @@ export function createNutritionServer(ctx: ToolContext) {
         entries: z.array(z.object({ ...exerciseShape, ...amountShape })).min(1),
       },
       safe(async (a) => {
+        workouts.assertPerformedAt(a.performed_at, ctx.timezone); // como la sesión manual: nunca futuro, como mucho 6 días atrás
         const key = a.entries.map((e) => catalog.normalizeFoodName(e.exercise_id ?? e.name ?? '')).join('+').slice(0, 120);
         return workoutChanged(await workouts.logWorkout(ctx.userId, {
           source: 'TEXT', performedAt: a.performed_at, note: a.note, entries: a.entries.map((e) => toExerciseEntry(fixExercise(e))),

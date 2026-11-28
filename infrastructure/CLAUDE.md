@@ -29,7 +29,7 @@ un PostgreSQL (`DATABASE_URL`), un sitio para las fotos (nuevo driver de `ImageS
 | `prod/Dockerfile` | Imagen única: API (127.0.0.1:4200, interna) + web (3200). Al arrancar aplica migraciones |
 | `prod/docker-compose.yml` | Proyecto `nutrition`: `db` (PostgreSQL, sin puertos), `app`, `caddy` (único con puertos: 80/443) |
 | `prod/Caddyfile` | HTTPS automático (Let's Encrypt) y proxy con SSE sin búfer |
-| `prod/deploy.sh` | `npm run deploy`: `git archive HEAD` → SSH → `docker compose up -d --build`. **Solo sube lo que tiene commit** |
+| `prod/deploy.sh` | `npm run deploy`: `git archive HEAD` → SSH → `docker compose up -d --build` → espera a `/api/health` → dentro del contenedor, `npm run db:seed` y `npm run catalogo:etiquetas` (idempotentes; enseña su última línea y aborta con error si fallan). **Solo sube lo que tiene commit** |
 | `prod/juez-externo.sh` | Juez externo desde el portátil: `exportar` trae casos y fotos a `data/juez-externo/`, `importar` sube las notas (skill `juez-externo`) |
 | `prod/backup.sh` | Copia diaria a `~/nutrition-ai/backups/`: `pg_dump` (14 días) y un `tar` de fotos y reglas aprendidas (3 días). Lo lanza el timer de systemd `nutrition-backup.timer` (04:30 UTC) |
 | `prod/traer-copias.sh` | `npm run backup:traer [-- --nueva]`: trae la última copia al portátil (`data/backups-prod/`). Es la única copia fuera del servidor |
@@ -49,5 +49,6 @@ alias dc='sudo docker compose --env-file ~/nutrition-ai/.env'
 dc ps                                   # estado
 dc logs -f --tail 100 app               # logs en vivo
 dc exec app npm run user -- lista       # usuarios (crear, password… igual que en local)
+dc exec -T app npm run catalogo:etiquetas -- --rehacer   # tras cambiar las reglas de etiquetado: repasa lo ya etiquetado (el despliegue NO lo hace)
 dc restart app
 ```

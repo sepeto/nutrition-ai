@@ -15,7 +15,12 @@ function toLogin() {
 async function parse(res: Response) {
   if (res.status === 401) toLogin();
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((body as { error?: string }).error ?? `Error ${res.status}`);
+  if (!res.ok) {
+    // Un 400 de validación trae `details` («entries.0.sets: Como mucho 30»): se enseña el primero, que dice qué corregir.
+    const { error, details } = body as { error?: string; details?: string[] };
+    const detail = Array.isArray(details) && details[0] ? String(details[0]).replace(/^[\w.]*:\s*/, '') : '';
+    throw new Error(error ? (detail ? `${error}: ${detail}` : error) : `Error ${res.status}`);
+  }
   return body;
 }
 

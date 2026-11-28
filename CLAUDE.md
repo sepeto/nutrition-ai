@@ -51,7 +51,7 @@ npm run smoke -w @nutrition/harness -- "he comido..." [foto]   # un turno real d
 npm run eval           # fotos de referencia contra Food Vision (gasta API)
 npm run db:reset-data  # borra comidas, chat y ejecuciones; conserva usuario y catálogo
 npm run catalogo:off   # rellena fibra, sal, ingredientes, alérgenos y NOVA de los envasados ya importados (Open Food Facts)
-npm run catalogo:etiquetas   # etiqueta por palabras clave los alimentos sin revisar (calidad de la dieta); va DESPUÉS de db:seed
+npm run catalogo:etiquetas   # etiqueta por palabras clave los alimentos sin revisar (calidad de la dieta); va DESPUÉS de db:seed. Con `-- --rehacer` repasa también lo ya etiquetado (menos el catálogo base), tras cambiar las reglas
 npm run stt:modelo     # descarga el modelo de voz (Parakeet v3, ~490 MB) a data/models; `npm run stt -- nota.webm` lo prueba
 npm run user -- lista  # usuarios: lista · crear --email E [--admin] · password <usuario> · email · admin · cerrar-sesiones
 npm run juez -- exportar|importar   # juez externo (Claude Code); contra prod: infrastructure/prod/juez-externo.sh (skill juez-externo)

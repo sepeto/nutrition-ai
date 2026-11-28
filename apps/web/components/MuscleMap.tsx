@@ -1,6 +1,6 @@
 'use client';
 // Mapa muscular: figura anatómica de frente y de espaldas en SVG (trazados propios, en lib/muscleShapes.ts). Cada
-// músculo se pinta según su NIVEL de carga (0 sin trabajar · 1 poco · 2 medio · 3 mucho), que viene de la API; aquí no
+// músculo se pinta según su NIVEL de carga (0 sin trabajar · 1 ligero · 2 medio · 3 intenso), que viene de la API; aquí no
 // se calcula nada. Los colores son tokens de globals.css (--m0…--m3), así que sirve en claro y oscuro. Con `onSelect`
 // cada músculo es tocable (con un margen invisible alrededor). `MuscleMini` es la versión pequeña para las listas.
 import { MUSCLE_LABEL, MUSCLES, type MuscleId, type MuscleLevel, type MuscleLevels } from '@nutrition/shared';
@@ -36,7 +36,7 @@ function Muscles({ parts, levels, selected, onSelect }: { parts: MusclePart[]; l
   );
 }
 
-/** Frases del estilo «Pecho: mucho» para el lector de pantalla (la figura es decorativa). */
+/** Frases del estilo «Pecho: intenso» para el lector de pantalla (la figura es decorativa). */
 function summary(levels: MuscleLevels): string {
   const worked = MUSCLES.filter((m) => (levels[m] ?? 0) > 0);
   return worked.length ? worked.map((m) => `${MUSCLE_LABEL[m]}: ${LEVEL_LABEL[levels[m] ?? 0].toLowerCase()}`).join('. ') : 'Ningún músculo trabajado';
@@ -69,12 +69,12 @@ export function MuscleMap({ levels, selected, onSelect, size = 300 }: {
   );
 }
 
-/** Leyenda mínima de los tres niveles. */
+/** Leyenda de los tres niveles (Ligero · Medio · Intenso), con la rampa única de la sección. */
 export function MuscleLegend({ className = '' }: { className?: string }) {
   return (
     <div className={`flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5 text-[12px] text-ink2 ${className}`} aria-hidden="true">
       {([1, 2, 3] as const).map((l) => (
-        <span key={l} className="inline-flex items-center gap-1"><i className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: FILL[l] }} />{LEVEL_LABEL[l]}</span>
+        <span key={l} className="inline-flex items-center gap-1"><i className="inline-block h-2.5 w-2.5 rounded-full shadow-[inset_0_0_0_1px_var(--line)]" style={{ background: FILL[l] }} />{LEVEL_LABEL[l]}</span>
       ))}
     </div>
   );

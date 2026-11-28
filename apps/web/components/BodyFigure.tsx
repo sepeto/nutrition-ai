@@ -2,11 +2,13 @@
 // El cuerpo con los músculos pintados según su nivel de carga. Es el ÚNICO punto por el que la pestaña Ejercicio y el
 // panel «Añadir ejercicio» colocan el cuerpo. Con `viewer` pinta el cuerpo 3D (`Body3D`, three.js cargado en diferido),
 // que se puede girar y ampliar, y deja elegir la figura plana 2D (`MuscleMap`); sin `viewer`, o sin WebGL, siempre la 2D.
-// Los niveles vienen de la API (`levels` de /api/exercise/day, /week y /preview); el selector Hoy/Semana va fuera.
+// Los niveles vienen de la API (`levels` de /api/exercise/day, /week y /preview). Debajo va UNA sola leyenda: el visor
+// 3D trae la suya dentro, así que la de aquí solo se pinta con la figura plana; el «?» explica qué significa cada nivel.
 import { useEffect, useState } from 'react';
 import type { MuscleId, MuscleLevels } from '@nutrition/shared';
+import { levelHelp } from '@/lib/exerciseLogic';
 import { Body3D } from './Body3D';
-import { MuscleMap } from './MuscleMap';
+import { MuscleLegend, MuscleMap } from './MuscleMap';
 
 export interface BodyFigureProps {
   /** Nivel 0-3 por músculo (los que falten, 0). */
@@ -18,14 +20,19 @@ export interface BodyFigureProps {
   size?: number;
   /** Visor 3D con ese alto en px. Sin él, figura 2D. */
   viewer?: number;
+  /** Visor 3D compacto (≈ 240 px, sin leyenda ni conmutador), para que el panel de añadir refleje el cuerpo mientras se ajusta. */
+  compact?: boolean;
+  /** De qué periodo son los niveles: decide el texto de la explicación de la leyenda. */
+  scope?: 'day' | 'week';
 }
 
 const MODE_KEY = 'ejercicio.cuerpo';
 
-export function BodyFigure({ levels, selected = null, onSelect, size = 300, viewer }: BodyFigureProps) {
+export function BodyFigure({ levels, selected = null, onSelect, size = 300, viewer, compact = false, scope = 'day' }: BodyFigureProps) {
   // La preferencia 3D/2D es una comodidad de este navegador; si no se puede leer, 3D.
   const [flat, setFlat] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
+  const [help, setHelp] = useState(false);
   useEffect(() => {
     try { setFlat(window.localStorage.getItem(MODE_KEY) === '2d'); } catch { /* sin almacenamiento: 3D */ }
   }, []);
@@ -41,21 +48,29 @@ export function BodyFigure({ levels, selected = null, onSelect, size = 300, view
   return (
     <div>
       {show3d
-        ? <Body3D levels={levels} selected={selected} onSelect={(m) => onSelect?.(m)} height={viewer}
-            fallback={map} onUnavailable={() => setUnavailable(true)} />
+        ? <Body3D levels={levels} selected={selected} onSelect={(m) => onSelect?.(m)} height={viewer} compact={compact}
+            // Mientras llega el modelo se ve ya la figura plana con sus niveles, no un hueco vacío.
+            placeholder={map} fallback={map} onUnavailable={() => setUnavailable(true)} />
         : map}
-      {!unavailable && (
-        <div className="mt-2 flex justify-center">
-          <div role="group" aria-label="Cómo ver el cuerpo" className="inline-flex rounded-full bg-surface2 p-0.5 text-[12px] font-semibold">
+      {/* En compacto (panel de añadir) no hay controles: se respeta la preferencia guardada y la leyenda la pone quien lo usa. */}
+      {!compact && (<>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+        {!unavailable ? (
+          <div role="group" aria-label="Cómo ver el cuerpo" className="seg-lg">
             {([['3D', false], ['Plano', true]] as const).map(([label, value]) => (
-              <button key={label} type="button" aria-pressed={flat === value} onClick={() => choose(value)}
-                className={`min-h-[32px] rounded-full px-3.5 ${flat === value ? 'bg-surface text-ink shadow-sm' : 'text-muted'}`}>
-                {label}
-              </button>
+              <button key={label} type="button" aria-pressed={flat === value} onClick={() => choose(value)}>{label}</button>
             ))}
           </div>
+        ) : <span />}
+        <div className="flex items-center gap-1">
+          {!show3d && <MuscleLegend />}
+          <button type="button" className="grid h-11 w-11 flex-none place-items-center" aria-expanded={help} aria-label="Qué significan Ligero, Medio e Intenso" onClick={() => setHelp(!help)}>
+            <span className="grid h-7 w-7 place-items-center rounded-full border border-line bg-surface2 text-[13px] font-bold text-ink2" aria-hidden>?</span>
+          </button>
         </div>
-      )}
+      </div>
+      {help && <p className="mt-1 rounded-xl bg-surface2 px-3 py-2 text-[12.5px] text-ink2" role="note">{levelHelp(scope)}</p>}
+      </>)}
     </div>
   );
 }

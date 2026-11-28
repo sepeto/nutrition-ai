@@ -9,6 +9,13 @@ import { recomputeDailySummary } from './summaries';
 import { mealTypeAt, nutritionDay } from './time';
 
 export class NotFoundError extends Error {}
+/** Lo pedido choca con lo que ya hay (la API lo devuelve como 409 por su `statusCode`). */
+export class ConflictError extends Error {
+  readonly statusCode = 409;
+}
+
+/** ¿Es el choque de clave única de Prisma (P2002)? Dos peticiones gemelas a la vez: una crea y la otra choca. */
+export const isUniqueViolation = (e: unknown): boolean => typeof e === 'object' && e !== null && (e as { code?: unknown }).code === 'P2002';
 
 export const mealInclude = {
   items: { where: { removedAt: null }, include: { food: true }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }, // el id desempata: los ingredientes de una comida nacen en el mismo instante
@@ -45,11 +52,32 @@ async function buildItem(tx: Tx, input: MealItemInput) {
 
 /** Registra una comida. Idempotente por clientRequestId: repetir la llamada devuelve la ya creada. */
 export async function logMeal(userId: string, raw: LogMealInput): Promise<MealDTO> {
+  return (await logMealResult(userId, raw)).meal;
+}
+
+/**
+ * Como `logMeal`, pero dice además si ESTA llamada creó la comida (`created`). Con varias llamadas gemelas a la vez
+ * solo una crea: las demás chocan con la clave única de `clientRequestId` y devuelven la ya creada (`created: false`).
+ */
+export async function logMealResult(userId: string, raw: LogMealInput): Promise<{ meal: MealDTO; created: boolean }> {
   const input = LogMealInputSchema.parse(raw);
-  const id = await prisma.$transaction(async (tx) => {
+  try {
+    const r = await createMeal(userId, input);
+    if (r.created) emitChange('meals');
+    return { meal: await getMeal(userId, r.id), created: r.created };
+  } catch (e) {
+    if (!input.clientRequestId || !isUniqueViolation(e)) throw e;
+    const dup = await prisma.meal.findUnique({ where: { clientRequestId: input.clientRequestId }, select: { id: true } });
+    if (!dup) throw e; // el choque era de otra cosa
+    return { meal: await getMeal(userId, dup.id), created: false };
+  }
+}
+
+async function createMeal(userId: string, input: ReturnType<typeof LogMealInputSchema.parse>): Promise<{ id: string; created: boolean }> {
+  return prisma.$transaction(async (tx) => {
     if (input.clientRequestId) {
       const dup = await tx.meal.findUnique({ where: { clientRequestId: input.clientRequestId } });
-      if (dup) return dup.id;
+      if (dup) return { id: dup.id, created: false };
     }
     const user = await tx.user.findUniqueOrThrow({ where: { id: userId } });
     const eatenAt = input.eatenAt ? new Date(input.eatenAt) : new Date();
@@ -65,10 +93,8 @@ export async function logMeal(userId: string, raw: LogMealInput): Promise<MealDT
       },
     });
     await recomputeDailySummary(tx, userId, date);
-    return meal.id;
+    return { id: meal.id, created: true };
   });
-  emitChange('meals');
-  return getMeal(userId, id);
 }
 
 export async function getMeal(userId: string, mealId: string): Promise<MealDTO> {

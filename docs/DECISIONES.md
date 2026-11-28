@@ -439,3 +439,55 @@ calcula `services/quality.ts`, sin LLM; la web solo pinta `GET /api/quality/week
   el aviso llegaba a veces tarde y la pantalla tardaba en reflejar el cambio. Anotar el peso refresca también el día de ejercicio.
 - Limitaciones conocidas: las sesiones ya guardadas no se recalculan al anotar el peso después; las animaciones son
   esquemáticas (un muñeco, no una persona); el editor de rutina no reordena ejercicios.
+
+## 2026-11-28 · Ejercicio: correcciones tras los jueces de uso y visual
+
+- **El botón de añadir no se esconde nunca**, ni en el primer uso, y el panel abre sin teclado (sin foco en táctil), con el
+  catálogo ya pedido y de alto estable. Flexiones 3 × 15 son 4 toques; repetir lo último, 3.
+- **Una sola escala de intensidad**: Sin trabajar · Ligero · Medio · Intenso, la misma rampa `--m0…--m3` en el cuerpo 3D, el
+  plano, las barras de la semana y las animaciones. Los niveles los sigue decidiendo la API.
+- **Anotar el peso recalcula las sesiones de ESE día hechas con los 70 kg supuestos** (`users.recalcAssumedWorkouts`). Las de
+  otros días y las calculadas con un peso anotado no se tocan: corregir sigue usando el peso de la sesión.
+- **Animaciones: menos y creíbles.** Quedan 7; se retiran dominadas, remo, puente y abdominales (`animationFor` → `null`),
+  que no se sostenían con un muñeco de perfil. Mejor ninguna animación que una que enseña mal el gesto.
+- **El día de la pestaña es el más reciente entre `/api/meta` y lo que devuelve el servidor** (`effectiveToday`): tras las
+  7:00 la cabecera y la rutina no pueden hablar de días distintos. Se arregla en la web para no tocar servicios.
+- **«Error interno» no llega a la persona**: vista previa y catálogo reintentan solos y el mensaje dice qué no se pudo hacer.
+  El origen visto en pruebas era la base de datos sin responder con la máquina cargada, no la pestaña.
+
+## 2026-11-28 · Rigor del backend: carreras, topes, fechas y etiquetado
+
+Arreglos tras la pasada de un juez de rigor (peticiones gemelas lanzadas a la vez y valores límite).
+
+- **La idempotencia aguanta llamadas simultáneas.** Mirar si ya existe el `clientRequestId` y crear después no basta: cinco
+  peticiones a la vez no se ven entre sí y cuatro chocaban con la clave única (500). Ahora la que choca (P2002) devuelve la
+  ya creada. `logWorkoutResult` / `logMealResult` dicen si ESA llamada creó (`created`), y de ese dato —no de una lectura
+  previa— depende que los dos mensajes del chat de la rutina y de «lo de siempre» se guarden una sola vez.
+- **Las escrituras sobre una sesión van de una en una.** Añadir, corregir y quitar una entrada leen y escriben en una
+  transacción con la fila de la sesión bloqueada (`SELECT … FOR UPDATE`): dos correcciones a la vez se aplican las dos y
+  dos borrados a la vez no dejan una sesión viva sin ejercicios (el segundo ve que solo queda uno y borra la sesión con
+  él dentro, para poder deshacer). Por si quedaran datos antiguos, ninguna lectura devuelve una sesión sin entradas.
+- **Transacciones con más margen** (`maxWait` 10 s, `timeout` 15 s en el cliente Prisma): con los 2 s por defecto, una
+  ráfaga con el pool de conexiones frío fallaba con «Unable to start a transaction» antes de llegar a la base de datos.
+- **Topes de cantidad en dos capas.** El esquema acota lo grueso (480 min, 30 series, 300 repeticiones). Lo fino va en
+  `services/exercise.ts` porque depende de los segundos por repetición de cada ejercicio: duración equivalente ≤ 8 h por
+  ejercicio y ≤ 12 h por sesión, también al añadir o alargar (acortar siempre se puede). Se aplica igual a la vista
+  previa y a los ejercicios de la rutina. Es un `RangeError` → 400 con el mensaje para la persona.
+- **La vista previa al añadir a una sesión usa el peso de esa sesión** (`workoutId` opcional), que es con el que se
+  guarda: antes enseñaba 450 kcal y guardaba 315.
+- **Recuperar una rutina borrada da 409** si ese día ya hay otra rutina confirmada viva (se volvió a confirmar tras
+  borrarla): si no, el día contaría la rutina dos veces. Las sesiones manuales o contadas se recuperan siempre.
+- **Una fecha tiene que existir**, no solo tener el formato: `DateSchema` rechaza «2026-02-31» con un 400 en español.
+- **`log_workout` acota `performed_at` como la sesión manual** (nunca futuro, como mucho 6 días atrás), con un error
+  escrito para que el modelo rectifique. Se comprueba en la herramienta y no en `logWorkout`, que sigue sirviendo a scripts y tests.
+- **Etiquetado.** Límite de palabra también por la derecha en los derivados («aguacate» ≠ «agua»); los refrescos de marca
+  no son su fruta; «integral» solo cuenta junto a un cereal; el alcohol y el fermentado que son ingrediente de un
+  elaborado no cuentan («salsa de vino», «levadura de cerveza», «cóctel de gambas», «helado de yogur») —las bebidas no
+  son elaborados: «té kombucha» sigue siendo kombucha—; y entran los nombres de bar («caña», «tercio», «quinto», «clara
+  con limón»). «Caña» no cuenta si es «de algo» o «algo de caña» (lomo, azúcar, miel).
+- **`npm run catalogo:etiquetas -- --rehacer`** repasa lo ya etiquetado cuando cambian las reglas. No toca el catálogo
+  base (`source: CATALOG`, etiquetado a mano en la semilla), solo escribe lo que cambia y deja como estaba lo que no
+  reconoce. Límite conocido: un alimento base que alguien corrigió (pasa a `USER`/`RESEARCHED`) conserva las etiquetas de
+  la semilla solo mientras el etiquetador diga lo mismo; no hay columna que distinga «a mano» de «automático».
+- **El despliegue relanza la semilla y el etiquetado** (sin `--rehacer`): los dos son idempotentes y así no hay pasos
+  manuales que olvidar tras una migración.

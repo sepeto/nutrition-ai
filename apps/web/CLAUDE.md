@@ -13,27 +13,41 @@ Móvil primero. Una sola página con cuatro pestañas (Chat · Hoy · Ejercicio 
 - `components/AccountMenu.tsx` — menú de cuenta (cambiar contraseña, cerrar sesión).
 - `components/SettingsView.tsx` — Ajustes: lista → sección → volver. Para todos: «Mi ficha y objetivos» (`ProfileCard`), «Mi rutina»
   (`RoutineEditor`), «Mis comidas habituales» (con «Registrar ahora») y «Mis raciones habituales» (solo lectura). Solo admin (`useMe`): Modelos y Monitor.
-- `components/ExerciseView.tsx` — pestaña «Ejercicio», en este orden: kcal y cuerpo (conmutador Hoy/Semana fuera de la figura),
-  aviso de peso sin anotar (`WeightNudge`), sesiones del día, rutina de hoy («Hecho» → `POST /api/exercise/routine/confirm`;
-  «Editar rutina» / «Crear mi rutina» abren `RoutineEditor` en un panel), semana, y el único botón principal fijo abajo
-  («+ Añadir ejercicio»). Tocar un músculo enseña su carga y «Ver ejercicios» abre el panel filtrado por él.
-- `components/BodyFigure.tsx` — **único punto por el que se pinta el cuerpo** (`{ levels, selected, onSelect, size? }`). Hoy
-  delega en `MuscleMap`; el cuerpo 3D (`Body3D.tsx`, `lib/body3d/`) se enchufa aquí sin tocar las vistas.
+- `components/ExerciseView.tsx` — pestaña «Ejercicio», en este orden: kcal y cuerpo (conmutador «Este día / 7 días» fuera de
+  la figura), aviso de peso sin anotar (`WeightNudge`, solo si ese día hay sesiones calculadas con el peso supuesto), sesiones
+  del día, rutina de hoy («Hecho» → `POST /api/exercise/routine/confirm`; «Editar rutina» / «Crear mi rutina» abren
+  `RoutineEditor` en un panel), semana (plegada si no hay series), y el único botón principal, **siempre** fijo abajo
+  («+ Añadir ejercicio», también en el primer uso; en otro día dice a cuál: «· ayer, viernes 27»). Mientras carga pinta
+  esqueletos (`.skel`), no un texto. En escritorio (`lg`) son dos columnas con el cuerpo fijo a la izquierda. «Hoy» es el día
+  nutricional (cambia a las 7:00): `effectiveToday` evita que la cabecera y la rutina discrepen si `/api/meta` quedó viejo,
+  y de madrugada `lateNightNote` lo explica. Tocar un músculo enseña su carga y «Ver ejercicios» abre el panel filtrado.
+- `components/BodyFigure.tsx` — **único punto por el que se pinta el cuerpo**. Conmutador 3D / Plano (`.seg-lg`), una sola
+  leyenda (la del 3D va dentro de su marco; la plana solo con la figura plana) y un «?» que explica los niveles
+  (`levelHelp`). `compact` es la versión pequeña del panel de añadir; pasa el mapa plano a `Body3D` como `placeholder`.
 - `components/MuscleMap.tsx` — figura 2D de frente y de espaldas (trazados en `lib/muscleShapes.ts`, medio cuerpo espejado).
   Pinta los niveles 0-3 que da la API (`--m0`…`--m3`); también `MuscleMini` (listas), `MuscleLegend` y `LevelDot`.
-- `components/AddExerciseSheet.tsx` — panel «Añadir ejercicio» en dos pasos: `ExercisePicker` (buscador con foco, filtros
-  En casa · Mancuernas · Gimnasio · Cardio y por músculo, «lo que sueles hacer» de `/api/exercise/recent`) y cantidades
-  (`AmountControls`: atajos, − / + grandes, carga opcional). Cuerpo y kcal en vivo con `usePreview` (`POST /api/exercise/preview`,
-  220 ms de espera). Encadena varios («Añadir otro»). Lo reutilizan la pestaña, la tarjeta de sesión y el editor de rutina
-  (cada uno pasa su `submit`).
+- `components/AddExerciseSheet.tsx` — panel «Añadir ejercicio» en dos pasos, de alto estable (`Sheet tall`, resumen y texto
+  de músculos con sitio reservado: nada salta): `ExercisePicker` (buscador **sin foco en táctil**, filtros de sitio y de músculo
+  como chips, «lo que sueles hacer» con un chip que añade lo último de un toque, «Para empezar» si no hay historial,
+  esqueleto y «Reintentar» si el catálogo falla) y cantidades (`AmountControls`: atajos, − / + grandes con los topes de
+  `AMOUNT_LIMITS`, carga opcional). Cuerpo y kcal en vivo con `usePreview` (`POST /api/exercise/preview`, 220 ms de espera,
+  con `workoutId` al añadir a una sesión que ya existe, y dos reintentos callados). El subtítulo dice dónde se guarda
+  («Añadir a: hoy, sábado 28»). El `clientRequestId` es uno por contenido del panel, no por intento: reintentar no duplica.
+  Encadena varios («Añadir otro»). Lo reutilizan la pestaña, la tarjeta de sesión y el editor de rutina (cada uno su `submit`).
+- `lib/useCatalog.ts` — catálogo de ejercicios con SWR: copia en `sessionStorage`, una hora sin repetir la petición, dos
+  reintentos y `retry`. `ExerciseView` lo pide (y los recientes) al montar: el panel abre con la lista ya puesta.
 - `components/Sheet.tsx` — panel modal (hoja inferior en móvil, ventana en escritorio): foco atrapado, Esc, pila de paneles.
 - `components/Toast.tsx` — avisos con «Deshacer» (`toast`, `toastError`, `ToastHost` montado en `page.tsx`). Sustituyen a `confirm()`.
 - `components/MoveAnimation.tsx` + `lib/moveFrames.ts` — «vídeos» propios: figura articulada de perfil en SVG, poses resueltas
-  con cinemática inversa y emitidas como `@keyframes` CSS; músculos que trabajan en rojo, pausa, y con
-  `prefers-reduced-motion` dos posiciones fijas. Se asocian por `ExerciseDTO.animation` (11 movimientos). `ExerciseInfo.tsx` es
-  el panel «Cómo se hace» (animación, claves de técnica y músculos); sin animación enseña solo los músculos.
+  con cinemática inversa y emitidas como `@keyframes` CSS, sobre el mismo marco oscuro que el cuerpo 3D; músculos principales
+  en `--m3` y de apoyo en `--m1`, pausa, y con `prefers-reduced-motion` dos posiciones fijas. Se asocian por
+  `ExerciseDTO.animation`: **7 movimientos** (flexión, sentadilla, plancha, zancada, press, curl, boxeo); dominadas, remo,
+  puente y abdominales se retiraron por no ser creíbles, y `moveFor` devuelve `null` con cualquier clave que no conozca.
+  `moveViewBox` encuadra cada figura. `ExerciseInfo.tsx` es el panel «Cómo se hace» (animación, claves de técnica y músculos);
+  sin animación enseña solo los músculos. `InfoIcon` es el único icono de información (con un ▶ si hay animación).
 - `components/WorkoutCard.tsx` — tarjeta de sesión, **la misma** en el chat (`WorkoutCardById`) y en Ejercicio: corregir en
-  línea (PATCH agrupado), quitar un ejercicio, añadir otro y eliminar; todo con «Deshacer», sin confirmaciones.
+  línea (PATCH agrupado; `correctedAmount` deja pasar de minutos a series y al revés), quitar un ejercicio, añadir otro y
+  «Eliminar sesión» como enlace discreto al final; todo con «Deshacer» (10 s), sin confirmaciones.
 - `components/EnergyCard.tsx` — «Balance del día» en Hoy (`DayDTO.energy`); con `energy.missing`, aviso con enlace a la ficha.
 - `components/RoutineEditor.tsx` — rutina semanal (Ajustes → Mi rutina y panel desde Ejercicio): por día, ejercicios con el
   mismo panel de añadir, kcal y músculos del día por `/preview`; guarda entera con PUT y puede borrarse (con «Deshacer»).

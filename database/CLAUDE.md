@@ -4,12 +4,14 @@
 - `prisma/migrations/` — historial de cambios. No se editan migraciones ya aplicadas.
 - `prisma/seed.ts` — usuario inicial, objetivos, catálogo base de alimentos y de ejercicios (`prisma/exercises.ts`: ~48
   ejercicios con MET orientativo del Compendium of Physical Activities 2011 y sus músculos). Se puede relanzar: no pisa
-  lo que ya no sea `CATALOG`. **Tras desplegar la migración de ejercicio hay que relanzarla** para tener el catálogo.
+  lo que ya no sea `CATALOG`. En producción la relanza cada despliegue.
   Cada alimento base lleva también su calidad a mano (`QUALITY`: NOVA, etiquetas, plantas y seis micronutrientes de
   tablas, `null` si no hay valor fiable); en los ya corregidos solo rellena lo que esté a null y etiqueta si nadie lo
-  ha revisado. **Tras desplegar la migración `food_quality`: `npm run db:seed` y después `npm run catalogo:etiquetas`.**
+  ha revisado. `npm run db:seed` y después `npm run catalogo:etiquetas` los lanza ya el despliegue (`infrastructure/prod/deploy.sh`),
+  en ese orden; en local, a mano tras cambiar la semilla.
 - `scripts/reset-data.ts` — vacía los datos de uso y conserva usuario y catálogo.
-- `src/index.ts` — exporta el cliente `prisma`. Solo `services/` (y los tests) deberían importarlo.
+- `src/index.ts` — exporta el cliente `prisma` (transacciones: hasta 10 s para conseguir conexión y 15 s para terminar).
+  Solo `services/` (y los tests) deberían importarlo.
 
 ## Tablas por grupo
 

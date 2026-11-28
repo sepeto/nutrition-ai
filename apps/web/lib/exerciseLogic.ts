@@ -2,7 +2,7 @@
 // borrador del editor de rutina (filas ↔ cuerpo del PUT) y lo del panel «Añadir ejercicio» (filtros del selector,
 // atajos, cantidad de partida, pasos de − y +). Sin React, con tests.
 // Aquí no se calcula ni una kcal: eso lo hace `services/` y la web lo pinta.
-import { MUSCLE_LABEL, type ExerciseAmount, type ExerciseDTO, type MuscleId, type MuscleLevels, type RoutineDTO, type RoutineInput, type WorkoutDTO } from '@nutrition/shared';
+import { AMOUNT_LIMITS, MUSCLE_LABEL, type ExerciseAmount, type ExerciseDTO, type MuscleId, type MuscleLevels, type RoutineDTO, type RoutineInput, type WorkoutDTO } from '@nutrition/shared';
 
 const es = (n: number, digits = 1) => n.toLocaleString('es-ES', { maximumFractionDigits: digits });
 
@@ -183,8 +183,8 @@ export function defaultAmount(exercise: ExerciseDTO, last?: ExerciseAmount | nul
   return { minutes: null, sets: 3, reps: mode === 'hold' ? 30 : 12, weightKg: null };
 }
 
-/** Topes de cada campo (dentro de los que valida el servidor) y su paso al tocar − o +. */
-const LIMITS = { minutes: { min: 1, max: 600, step: 5 }, sets: { min: 1, max: 30, step: 1 }, reps: { min: 1, max: 300, step: 1 }, weightKg: { min: 0, max: 400, step: 2.5 } } as const;
+/** Topes de cada campo (los mismos que valida el servidor, `AMOUNT_LIMITS`: 480 min, 30 series, 300 repeticiones) y su paso al tocar − o +. */
+const LIMITS = { minutes: { min: 1, max: AMOUNT_LIMITS.minutes, step: 5 }, sets: { min: 1, max: AMOUNT_LIMITS.sets, step: 1 }, reps: { min: 1, max: AMOUNT_LIMITS.reps, step: 1 }, weightKg: { min: 0, max: 400, step: 2.5 } } as const;
 export type AmountField = keyof typeof LIMITS;
 
 /**
@@ -233,11 +233,89 @@ export function loadText(load: { sets: number; cardioMinutes: number }, scope: '
   return parts.length ? `${parts.join(' y ')} ${when}` : `Sin trabajar ${when}`;
 }
 
-export const LEVEL_LABEL = ['Sin trabajar', 'Poco', 'Medio', 'Mucho'] as const;
+/** Vocabulario ÚNICO de la escala de intensidad en toda la sección (figura plana, visor 3D, leyendas y lector de pantalla). */
+export const LEVEL_LABEL = ['Sin trabajar', 'Ligero', 'Medio', 'Intenso'] as const;
+
+/**
+ * Qué significa cada nivel, en palabras. El nivel lo decide el backend (`LOAD_LEVELS` en `services/src/exercise.ts`:
+ * día 3 / 6 y semana 5 / 10 series equivalentes; 10 min de cardio pintan como una serie); esto solo lo explica.
+ */
+export function levelHelp(scope: 'day' | 'week'): string {
+  const [mid, high, when] = scope === 'day' ? [3, 6, 'ese día'] : [5, 10, 'en 7 días'];
+  return `Ligero: menos de ${mid} series ${when} en ese músculo. Medio: de ${mid} a ${high - 1}. Intenso: ${high} o más. Una serie cuenta entera para el músculo principal y media para los de apoyo; 10 min de cardio pintan como una serie.`;
+}
 /** Niveles para la mini figura de un ejercicio suelto: principales fuerte, de apoyo suave. Solo es cómo se pinta. */
 export function exerciseLevels(e: Pick<ExerciseDTO, 'primaryMuscles' | 'secondaryMuscles'>): MuscleLevels {
   const out: MuscleLevels = {};
   for (const m of e.secondaryMuscles) out[m] = 1;
   for (const m of e.primaryMuscles) out[m] = 3;
   return out;
+}
+
+// ── Textos y reglas de la pestaña ────────────────────────────────────────────
+
+/** kcal siempre en enteros («9», nunca «8,5»); lo que no llega a media kcal, «<1». Miles con punto a partir de 10.000. */
+export const kcalText = (n: number) => (n > 0 && n < 0.5 ? '<1' : Math.round(n).toLocaleString('es-ES'));
+
+const asLocalNoon = (date: string) => new Date(`${date}T12:00:00`);
+const dayDiff = (a: string, b: string) => Math.round((Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86400_000);
+/** «viernes» de una fecha AAAA-MM-DD. */
+export const weekdayWord = (date: string) => asLocalNoon(date).toLocaleDateString('es-ES', { weekday: 'long' });
+
+/** A qué día se añade, dicho claro: «hoy, sábado 28», «ayer, viernes 27», «el martes 24». */
+export function dayPhrase(date: string, today: string): string {
+  const name = `${weekdayWord(date)} ${asLocalNoon(date).getDate()}`;
+  const diff = dayDiff(today, date);
+  return diff === 0 ? `hoy, ${name}` : diff === 1 ? `ayer, ${name}` : `el ${name}`;
+}
+
+/**
+ * El «hoy» que manda en la pestaña. `/api/meta` se pide una vez y se queda viejo si la app sigue abierta al cambiar el
+ * día (a las 7:00); la rutina de `/api/exercise/day` trae siempre el día en curso del servidor. Gana el más reciente:
+ * así la cabecera y la rutina de «hoy» hablan del mismo día.
+ */
+export function effectiveToday(metaToday: string | undefined, serverToday: string | undefined): string | undefined {
+  if (!metaToday || !serverToday) return metaToday ?? serverToday;
+  return serverToday > metaToday ? serverToday : metaToday;
+}
+
+/**
+ * De madrugada (antes de las 7:00) el día en curso sigue siendo el de ayer: la frase que lo explica, o null si no
+ * hace falta. `nowMinutes` viene de `nowMinutesIn` (≥ 1440 = madrugada).
+ */
+export const lateNightNote = (today: string, nowMinutes: number) => (nowMinutes >= 1440 ? `Hasta las 7:00 cuenta como ${weekdayWord(today)}.` : null);
+
+/** «Trabajas pecho y tríceps; de apoyo, hombros.» (sin la parte que no haya). */
+export function workedText(primary: readonly MuscleId[], secondary: readonly MuscleId[]): string {
+  if (!primary.length && !secondary.length) return '';
+  if (!primary.length) return `De apoyo: ${muscleNames(secondary)}.`;
+  return `Trabajas ${muscleNames(primary)}${secondary.length ? `; de apoyo, ${muscleNames(secondary)}` : ''}.`;
+}
+
+/** Tipo de una sesión para su icono: todo cardio, todo fuerza o mezcla. */
+export function sessionKind(entries: readonly { exercise: Pick<ExerciseDTO, 'kind'> }[]): 'cardio' | 'strength' | 'mixed' {
+  const cardio = entries.filter((e) => e.exercise.kind === 'CARDIO').length;
+  return cardio === 0 ? 'strength' : cardio === entries.length ? 'cardio' : 'mixed';
+}
+
+/**
+ * Cantidad corregida en la tarjeta de sesión. Una entrada de fuerza guardada en minutos (la apuntó el chat así) pasa a
+ * series × repeticiones en cuanto se toca una de las dos: se quitan los minutos y lo que falte se rellena con 3 × 12
+ * (3 × 30 s en isométricos), porque la API exige las dos.
+ */
+export function correctedAmount(exercise: Pick<ExerciseDTO, 'kind' | 'secondsPerRep'>, prev: ExerciseAmount, next: ExerciseAmount): ExerciseAmount {
+  const mode = amountMode(exercise);
+  if (mode === 'minutes' || (next.sets === prev.sets && next.reps === prev.reps)) return next;
+  return { minutes: null, sets: next.sets ?? 3, reps: next.reps ?? (mode === 'hold' ? 30 : 12), weightKg: next.weightKg };
+}
+
+/** Cuerpo del PATCH de una entrada: minutos, o series × repeticiones con su carga. */
+export const entryPatch = (a: ExerciseAmount) => (a.minutes != null ? { minutes: a.minutes } : { sets: a.sets, reps: a.reps, weightKg: a.weightKg });
+
+/** Ejercicios que se proponen arriba del selector a quien aún no ha apuntado nada (los que existan en el catálogo, en este orden). */
+export const STARTER_NAMES = ['Caminar', 'Correr suave', 'Flexiones', 'Sentadillas', 'Plancha', 'Bicicleta'] as const;
+export function starterExercises(catalog: readonly ExerciseDTO[]): ExerciseDTO[] {
+  const key = (s: string) => normalize(s);
+  return STARTER_NAMES.flatMap((n) => { const hit = catalog.find((e) => key(e.name) === key(n)) ?? catalog.find((e) => key(e.name).startsWith(key(n))); return hit ? [hit] : []; })
+    .filter((e, i, all) => all.indexOf(e) === i);
 }
