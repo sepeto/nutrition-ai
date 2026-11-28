@@ -1,0 +1,605 @@
+<!doctype html>
+<!-- Propuesta de evolución de Nutrition AI hacia salud integral (28-11-2026): ejercicio, calidad de la dieta, micronutrientes, atajos y navegación. Página de trabajo con demos interactivas; todos los datos son de ejemplo. -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nutrition AI · Salud integral</title>
+<style>
+  :root {
+    --bg: #f7f6f2; --surface: #ffffff; --surface2: #f0eee8; --ink: #14130f; --soft: #5d5b55; --line: #e3e0d8;
+    --food: #1a9d6f; --food-bg: #e2f4ec; --move: #d43d3d; --move-bg: #fbe6e4; --move2: #f2a59d;
+    --micro: #6250d6; --micro-bg: #eceafb; --time: #b7791f; --time-bg: #faf0db;
+    --prot: #2a78d6; --carb: #eb6834; --fat: #1baf7a; --body: #d9d6cd; --phone: #14130f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f0f0e; --surface: #1a1a18; --surface2: #252522; --ink: #f1efea; --soft: #aaa79f; --line: #33322e;
+      --food: #35c796; --food-bg: #12332a; --move: #f0655f; --move-bg: #3c1b19; --move2: #8f3d38;
+      --micro: #9d90f2; --micro-bg: #25223f; --time: #e3b55c; --time-bg: #3a2f15;
+      --prot: #4b93ea; --carb: #ee7a48; --fat: #2cc48f; --body: #3b3a36; --phone: #000000;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0f0f0e; --surface: #1a1a18; --surface2: #252522; --ink: #f1efea; --soft: #aaa79f; --line: #33322e;
+    --food: #35c796; --food-bg: #12332a; --move: #f0655f; --move-bg: #3c1b19; --move2: #8f3d38;
+    --micro: #9d90f2; --micro-bg: #25223f; --time: #e3b55c; --time-bg: #3a2f15;
+    --prot: #4b93ea; --carb: #ee7a48; --fat: #2cc48f; --body: #3b3a36; --phone: #000000;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 0 16px 90px; }
+  h1 { font-size: clamp(30px, 5.2vw, 52px); line-height: 1.05; letter-spacing: -0.03em; margin: 0 0 14px; }
+  h2 { font-size: clamp(22px, 3vw, 30px); line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 8px; }
+  h3 { font-size: 17px; margin: 0 0 6px; }
+  p { margin: 0 0 10px; }
+  .soft { color: var(--soft); }
+  .small { font-size: 13.5px; }
+  .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+  .c-food { color: var(--food); } .c-move { color: var(--move); } .c-micro { color: var(--micro); } .c-time { color: var(--time); }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  section { padding-top: 72px; }
+  .lead { font-size: 18px; color: var(--soft); max-width: 66ch; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 20px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 2px 10px; background: var(--surface2); }
+  .tag.food { background: var(--food-bg); color: var(--food); } .tag.move { background: var(--move-bg); color: var(--move); }
+  .tag.micro { background: var(--micro-bg); color: var(--micro); } .tag.time { background: var(--time-bg); color: var(--time); }
+
+  /* Cabecera */
+  nav.top { position: sticky; top: 0; z-index: 9; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  nav.top div { max-width: 1080px; margin: 0 auto; padding: 10px 16px; display: flex; gap: 6px; align-items: center; overflow-x: auto; }
+  nav.top a { color: var(--soft); text-decoration: none; font-size: 14px; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+  nav.top a:hover { background: var(--surface2); color: var(--ink); }
+  nav.top b { margin-right: 8px; white-space: nowrap; }
+  nav.top button { margin-left: auto; background: none; border: 1px solid var(--line); border-radius: 999px; padding: 3px 12px; font-size: 13px; white-space: nowrap; }
+  .hero { padding: 64px 0 8px; display: grid; grid-template-columns: 1.15fr .85fr; gap: 32px; align-items: center; }
+  .hero h1 span { background: linear-gradient(90deg, var(--food), var(--micro) 55%, var(--move)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+  /* Ecuación del balance */
+  .eq { display: grid; gap: 10px; }
+  .eq .row { display: grid; grid-template-columns: 110px 1fr 74px; gap: 10px; align-items: center; font-size: 14px; }
+  .eq .track { height: 26px; border-radius: 8px; background: var(--surface2); overflow: hidden; display: flex; gap: 2px; }
+  .eq .track i { display: block; height: 100%; border-radius: 4px; }
+  .eq b { font-variant-numeric: tabular-nums; text-align: right; }
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 13px; color: var(--soft); margin-top: 8px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+  .hatch { background-image: repeating-linear-gradient(45deg, transparent 0 5px, color-mix(in srgb, var(--surface) 55%, transparent) 5px 8px); }
+
+  /* Pilares */
+  .pillar { border-top: 4px solid var(--line); }
+  .pillar.food { border-top-color: var(--food); } .pillar.move { border-top-color: var(--move); } .pillar.micro { border-top-color: var(--micro); }
+  .pillar ul { margin: 8px 0 0; padding-left: 18px; font-size: 14.5px; color: var(--soft); }
+
+  /* Móvil de muestra */
+  .phonewrap { display: grid; grid-template-columns: 330px 1fr; gap: 32px; align-items: start; }
+  .phone { width: 330px; background: var(--phone); border-radius: 40px; padding: 10px; box-shadow: 0 24px 60px -24px rgba(0,0,0,.45); }
+  .screen { background: var(--bg); border-radius: 31px; height: 600px; display: flex; flex-direction: column; overflow: hidden; }
+  .scr { flex: 1; overflow: auto; padding: 16px 14px; display: none; }
+  .scr.on { display: block; }
+  .scr h4 { margin: 0 0 10px; font-size: 20px; letter-spacing: -0.01em; }
+  .tabbar { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); background: var(--surface); padding: 6px 6px 10px; }
+  .tabbar button { background: none; border: 0; border-radius: 12px; padding: 5px 0; font-size: 11.5px; font-weight: 600; color: var(--soft); display: grid; gap: 1px; justify-items: center; }
+  .tabbar button span { font-size: 18px; }
+  .tabbar button[aria-current="true"] { background: var(--surface2); color: var(--ink); }
+  .mini { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin-bottom: 10px; font-size: 13.5px; }
+  .mini b.big { font-size: 22px; font-variant-numeric: tabular-nums; }
+  .bub { max-width: 84%; padding: 8px 12px; border-radius: 16px; font-size: 13.5px; margin-bottom: 8px; }
+  .bub.u { margin-left: auto; background: var(--micro-bg); border-bottom-right-radius: 4px; }
+  .bub.a { background: var(--surface); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+  .meter { height: 7px; border-radius: 4px; background: var(--surface2); overflow: hidden; margin-top: 4px; }
+  .meter i { display: block; height: 100%; border-radius: 4px; }
+  .setrow { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+  .setrow:last-child { border: 0; }
+  .navcmp { display: grid; gap: 10px; margin-top: 14px; }
+  .navcmp .bar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 14px; }
+  .navcmp .pill { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 5px 10px; }
+  .navcmp .pill.new { border-color: var(--move); color: var(--move); font-weight: 600; }
+  .navcmp .pill.gone { text-decoration: line-through; color: var(--soft); }
+
+  /* Mapa muscular */
+  .lab { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 5px 13px; font-size: 14px; }
+  .chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .bodies { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .bodies figure { margin: 0; text-align: center; }
+  .bodies figcaption { font-size: 12px; color: var(--soft); text-transform: uppercase; letter-spacing: .08em; }
+  .bodies svg { width: 100%; max-height: 380px; }
+  .base { fill: var(--body); stroke: var(--body); stroke-width: 9; stroke-linejoin: round; }
+  .m { fill: color-mix(in srgb, var(--body) 70%, var(--ink)); opacity: .5; transition: fill .35s, opacity .35s; }
+  .m.s { fill: var(--move2); opacity: 1; }
+  .m.p { fill: var(--move); opacity: 1; animation: pulse 1.5s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .55; } }
+  @media (prefers-reduced-motion: reduce) { .m.p { animation: none; } html { scroll-behavior: auto; } }
+  .calc label { display: block; font-size: 13px; color: var(--soft); margin-top: 12px; }
+  .calc input[type=range] { width: 100%; accent-color: var(--move); }
+  .result { display: flex; align-items: baseline; gap: 10px; margin-top: 14px; }
+  .result b { font-size: 44px; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .formula { font: 13px/1.5 ui-monospace, Consolas, monospace; background: var(--surface2); border-radius: 10px; padding: 10px 12px; margin-top: 10px; }
+
+  /* Barras horizontales */
+  .hb { display: grid; grid-template-columns: 96px 1fr 34px; gap: 8px; align-items: center; font-size: 13.5px; margin-bottom: 7px; }
+  .hb .t { position: relative; height: 16px; background: var(--surface2); border-radius: 4px; }
+  .hb .t i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0 4px 4px 0; background: var(--move); }
+  .hb .t i.low { background: var(--move2); }
+  .hb .t u { position: absolute; top: -3px; bottom: -3px; border-left: 2px dashed var(--soft); border-right: 2px dashed var(--soft); opacity: .55; }
+  .hb b { text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* Diagrama de flujo */
+  .flow svg { width: 100%; height: auto; }
+  .flow text { fill: var(--ink); font: 600 13px system-ui, sans-serif; }
+  .flow text.sub { fill: var(--soft); font-weight: 400; font-size: 11.5px; }
+  .flow .box { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; }
+  .flow .arrow { stroke: var(--soft); stroke-width: 1.6; fill: none; }
+
+  /* Escalera de fiabilidad */
+  .ladder { display: grid; gap: 10px; }
+  .step { display: grid; grid-template-columns: 150px 1fr; gap: 16px; border-radius: 14px; padding: 14px 16px; border: 1px solid var(--line); background: var(--surface); align-items: center; }
+  .step .lvl b { display: block; font-size: 15px; }
+  .step .lvl span { font-size: 12.5px; color: var(--soft); }
+  .step .items { display: flex; flex-wrap: wrap; gap: 6px; }
+  .step:nth-child(1) { border-left: 5px solid var(--food); }
+  .step:nth-child(2) { border-left: 5px solid var(--micro); margin-left: 18px; }
+  .step:nth-child(3) { border-left: 5px solid var(--time); margin-left: 36px; }
+  .step:nth-child(4) { border-left: 5px solid var(--soft); margin-left: 54px; opacity: .8; }
+
+  /* Hoja de ruta */
+  .road { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+  .ph { border-radius: 14px; padding: 12px; background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--line); font-size: 13.5px; }
+  .ph b { display: block; font-size: 14.5px; margin: 2px 0 4px; }
+  .ph .d { font-size: 12px; color: var(--soft); }
+  .cmp { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .cmp th, .cmp td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .cmp th { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--soft); }
+  .cmp tr.rec td { background: var(--move-bg); }
+  .q { counter-reset: q; display: grid; gap: 10px; }
+  .q div { counter-increment: q; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px 14px 54px; position: relative; }
+  .q div::before { content: counter(q); position: absolute; left: 16px; top: 13px; width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: var(--bg); display: grid; place-items: center; font-weight: 700; font-size: 13px; }
+
+  @media (max-width: 860px) {
+    .hero, .phonewrap, .lab, .grid2, .grid3 { grid-template-columns: 1fr; }
+    .grid4 { grid-template-columns: 1fr 1fr; }
+    .road { grid-template-columns: 1fr 1fr; }
+    .phone { margin: 0 auto; max-width: 100%; }
+    .step { grid-template-columns: 1fr; margin-left: 0 !important; }
+    section { padding-top: 52px; }
+  }
+</style>
+</head>
+<body>
+<nav class="top"><div>
+  <b>Nutrition AI · salud integral</b>
+  <a href="#idea">Idea</a><a href="#app">La app</a><a href="#ejercicio">Ejercicio</a><a href="#calidad">Calidad y micros</a><a href="#atajos">Eficacia</a><a href="#ruta">Hoja de ruta</a><a href="#decidir">Decisiones</a>
+  <button id="theme">Claro / oscuro</button>
+</div></nav>
+
+<main>
+  <!-- ───────── Idea ───────── -->
+  <div class="hero" id="idea">
+    <div>
+      <div class="eyebrow soft">Propuesta · 28-11-2026</div>
+      <h1>De diario de comidas a <span>cuidado de salud integral</span></h1>
+      <p class="lead">Hoy la app sabe lo que comes. Le falta la otra mitad: lo que gastas y cómo entrenas. Con esa mitad, cada día cierra con un balance real, y la dieta se puede juzgar por su calidad además de por sus calorías.</p>
+      <p class="soft small">Todo lo que sigue reutiliza lo que ya funciona: hablas por el chat, un agente identifica, el código calcula y el panel lo enseña. Las cifras de esta página son de ejemplo.</p>
+    </div>
+    <div class="card">
+      <div class="eyebrow soft" style="margin-bottom:12px">Un día, visto entero</div>
+      <div class="eq">
+        <div class="row"><span>Comes</span><div class="track"><i style="width:68%;background:var(--food)" title="Comido: 1.850 kcal"></i></div><b>1.850</b></div>
+        <div class="row"><span>Gastas</span><div class="track">
+          <i style="width:63%;background:var(--soft)" title="Metabolismo basal: 1.720 kcal"></i>
+          <i style="width:12%;background:var(--time)" title="Movimiento diario: 333 kcal"></i>
+          <i class="hatch" style="width:18%;background:var(--move)" title="Ejercicio registrado: 487 kcal (nuevo)"></i>
+        </div><b>2.540</b></div>
+        <div class="row"><span>Balance</span><div class="soft small">déficit de 690 kcal · proteína 128 de 150 g</div><b class="c-move">−690</b></div>
+      </div>
+      <div class="legend">
+        <span><i style="background:var(--food)"></i>Comido</span>
+        <span><i style="background:var(--soft)"></i>Basal</span>
+        <span><i style="background:var(--time)"></i>Movimiento diario</span>
+        <span><i class="hatch" style="background:var(--move)"></i>Ejercicio (lo nuevo)</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid3" style="margin-top:28px">
+    <div class="card pillar food"><span class="tag food">Ya funciona</span><h3 style="margin-top:8px">Nutrición</h3><p class="soft small">Fotos, texto y voz. Macros calculados por código. Desde ayer, también fibra, azúcares, saturadas, sal y alcohol.</p></div>
+    <div class="card pillar move"><span class="tag move">Nuevo</span><h3 style="margin-top:8px">Ejercicio</h3><p class="soft small">Sesiones y rutinas por chat. Calorías gastadas y músculos trabajados cada día, con un mapa del cuerpo.</p></div>
+    <div class="card pillar micro"><span class="tag micro">Ampliación</span><h3 style="margin-top:8px">Calidad de la dieta</h3><p class="soft small">Variedad vegetal, fermentados, ultraprocesados, alcohol semanal y un puñado de vitaminas y minerales, solo donde el dato es fiable.</p></div>
+  </div>
+
+  <!-- ───────── La app ───────── -->
+  <section id="app">
+    <div class="eyebrow c-micro">Interfaz</div>
+    <h2>Cuatro pestañas, ni una más</h2>
+    <p class="lead">Modelos y Monitor pasan a Ajustes. El hueco lo ocupa Ejercicio. El número de pestañas no cambia, así que la app no se ensucia. Toca las pestañas del móvil para ver cada pantalla.</p>
+    <div class="phonewrap" style="margin-top:20px">
+      <div class="phone"><div class="screen">
+        <div class="scr" data-s="chat">
+          <h4>Chat</h4>
+          <div class="bub u">Esta mañana 1 h de boxeo, y ahora 3 series de 15 flexiones y 3 de 20 sentadillas</div>
+          <div class="bub a">Apuntado. Hoy has trabajado sobre todo hombros, pecho y piernas.</div>
+          <div class="mini">
+            <div class="eyebrow c-move">Ejercicio de hoy</div>
+            <div class="setrow"><span>🥊 Boxeo · 60 min</span><b>429 kcal</b></div>
+            <div class="setrow"><span>Flexiones · 3 × 15</span><b>29 kcal</b></div>
+            <div class="setrow"><span>Sentadillas · 3 × 20</span><b>29 kcal</b></div>
+            <div class="setrow"><b>Total</b><b>487 kcal</b></div>
+          </div>
+          <div class="bub a">Te quedan 690 kcal de margen y 22 g de proteína para llegar a tu objetivo.</div>
+        </div>
+        <div class="scr" data-s="hoy">
+          <h4>Hoy</h4>
+          <div class="mini" style="display:grid;grid-template-columns:104px 1fr;gap:12px;align-items:center">
+            <svg viewBox="0 0 120 120" role="img" aria-label="Comido 1.850 de 2.540 kcal gastadas">
+              <circle cx="60" cy="60" r="50" fill="none" stroke="var(--surface2)" stroke-width="12"/>
+              <circle cx="60" cy="60" r="50" fill="none" stroke="var(--food)" stroke-width="12" stroke-linecap="round" stroke-dasharray="229 314" transform="rotate(-90 60 60)"/>
+              <text x="60" y="57" text-anchor="middle" style="font:700 22px system-ui;fill:var(--ink)">−690</text>
+              <text x="60" y="75" text-anchor="middle" style="font:11px system-ui;fill:var(--soft)">kcal de balance</text>
+            </svg>
+            <div>
+              <div class="setrow"><span>Comido</span><b>1.850</b></div>
+              <div class="setrow"><span>Gastado</span><b>2.540</b></div>
+              <div class="setrow"><span class="c-move">de ello, ejercicio</span><b class="c-move">487</b></div>
+            </div>
+          </div>
+          <div class="mini">
+            <div>Proteína <b style="float:right">128 / 150 g</b><div class="meter"><i style="width:85%;background:var(--prot)"></i></div></div>
+            <div style="margin-top:8px">Hidratos <b style="float:right">190 / 230 g</b><div class="meter"><i style="width:83%;background:var(--carb)"></i></div></div>
+            <div style="margin-top:8px">Grasa <b style="float:right">58 / 70 g</b><div class="meter"><i style="width:83%;background:var(--fat)"></i></div></div>
+          </div>
+          <div class="mini">
+            <div class="eyebrow c-micro">Calidad de la semana</div>
+            <div class="setrow"><span>🌱 Plantas distintas</span><b>19 de 30</b></div>
+            <div class="setrow"><span>🥛 Fermentados</span><b>4 raciones</b></div>
+            <div class="setrow"><span>🍺 Alcohol</span><b>6 unidades</b></div>
+          </div>
+        </div>
+        <div class="scr" data-s="ejercicio">
+          <h4>Ejercicio</h4>
+          <div class="mini">
+            <div class="eyebrow c-move">Rutina de hoy · sábado</div>
+            <div class="setrow"><span>🥊 Boxeo</span><b>60 min ✓</b></div>
+            <div class="setrow"><span>Flexiones</span><b>3 × 15 ✓</b></div>
+            <div class="setrow"><span>Sentadillas</span><b>3 × 20 ✓</b></div>
+            <div class="setrow"><span>Plancha</span><b>3 × 45 s</b></div>
+          </div>
+          <div class="mini" style="display:grid;grid-template-columns:90px 1fr;gap:10px;align-items:center">
+            <svg id="miniBody" viewBox="0 0 200 400" aria-hidden="true"></svg>
+            <div><b class="big c-move">487</b> kcal<div class="soft">hombros, pecho, tríceps, cuádriceps y glúteos</div></div>
+          </div>
+          <div class="mini">
+            <div class="eyebrow soft">Esta semana</div>
+            <div class="setrow"><span>Sesiones</span><b>4 de 5</b></div>
+            <div class="setrow"><span>Menos trabajado</span><b>espalda</b></div>
+          </div>
+        </div>
+        <div class="scr" data-s="ajustes">
+          <h4>Ajustes</h4>
+          <div class="mini"><div class="setrow"><span>👤 Mi ficha y objetivos</span><span>›</span></div><div class="setrow"><span>🏋️ Mis rutinas</span><span>›</span></div><div class="setrow"><span>⭐ Mis comidas habituales</span><span>›</span></div><div class="setrow"><span>📓 Reglas aprendidas</span><span>›</span></div></div>
+          <div class="eyebrow soft" style="margin:12px 0 6px">Solo administrador</div>
+          <div class="mini"><div class="setrow"><span>⚙️ Modelos</span><span>›</span></div><div class="setrow"><span>🔭 Monitor y evaluaciones</span><span>›</span></div><div class="setrow"><span>💶 Gasto y topes</span><span>›</span></div></div>
+        </div>
+        <div class="tabbar" id="tabbar">
+          <button data-t="chat"><span>💬</span>Chat</button>
+          <button data-t="hoy"><span>📊</span>Hoy</button>
+          <button data-t="ejercicio"><span>🏋️</span>Ejercicio</button>
+          <button data-t="ajustes"><span>⚙️</span>Ajustes</button>
+        </div>
+      </div></div>
+      <div>
+        <div class="card">
+          <h3>Qué cambia en la barra</h3>
+          <div class="navcmp">
+            <div class="bar"><span class="soft small" style="width:54px">Hoy</span><span class="pill">Chat</span><span class="pill">Dashboard</span><span class="pill gone">Modelos</span><span class="pill gone">Monitor</span></div>
+            <div class="bar"><span class="soft small" style="width:54px">Nuevo</span><span class="pill">Chat</span><span class="pill">Hoy</span><span class="pill new">Ejercicio</span><span class="pill">Ajustes</span></div>
+          </div>
+          <p class="soft small" style="margin-top:12px">Un usuario normal hoy ve dos pestañas y pasaría a ver cuatro útiles. El administrador sigue teniéndolo todo, un nivel más adentro.</p>
+        </div>
+        <div class="grid2" style="margin-top:16px">
+          <div class="card"><span class="tag">Chat</span><p class="small soft" style="margin-top:8px">Sigue siendo la entrada única. Comida y ejercicio se cuentan igual: escribiendo, hablando o con una foto.</p></div>
+          <div class="card"><span class="tag">Hoy</span><p class="small soft" style="margin-top:8px">El panel actual, con el balance arriba y la calidad de la semana abajo. Responde a «¿cómo voy?» de un vistazo.</p></div>
+          <div class="card"><span class="tag move">Ejercicio</span><p class="small soft" style="margin-top:8px">La rutina del día, lo ya hecho, el mapa de músculos y el reparto de la semana.</p></div>
+          <div class="card"><span class="tag">Ajustes</span><p class="small soft" style="margin-top:8px">Ficha, rutinas y comidas habituales para todos. Modelos, Monitor y gasto, solo para el administrador.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────── Ejercicio ───────── -->
+  <section id="ejercicio">
+    <div class="eyebrow c-move">Ejercicio</div>
+    <h2>Qué músculos trabajas y cuánto gastas</h2>
+    <p class="lead">Elige un ejercicio y mira qué se enciende. Este mapa es un boceto hecho con dibujo vectorial: pesa unos pocos kilobytes y funciona sin conexión. Así se vería dentro de la app.</p>
+    <div class="lab" style="margin-top:20px">
+      <div class="card">
+        <div class="chips" id="exChips"></div>
+        <div class="bodies">
+          <figure><svg id="front" viewBox="0 0 200 400" role="img" aria-label="Cuerpo de frente"></svg><figcaption>Frente</figcaption></figure>
+          <figure><svg id="back" viewBox="0 0 200 400" role="img" aria-label="Cuerpo de espaldas"></svg><figcaption>Espalda</figcaption></figure>
+        </div>
+        <div class="legend"><span><i style="background:var(--move)"></i>Músculo principal</span><span><i style="background:var(--move2)"></i>Músculo de apoyo</span></div>
+        <p class="small soft" id="exNote" style="margin-top:8px"></p>
+      </div>
+      <div class="card calc">
+        <h3>Calorías: las calcula el código</h3>
+        <p class="small soft">Misma regla que con la comida: el agente entiende qué has hecho y cuánto; la cuenta la hace una fórmula fija, igual para todos.</p>
+        <label>Tu peso: <b id="wOut"></b> kg<input type="range" id="w" min="45" max="120" value="78"></label>
+        <label id="aLbl"></label><input type="range" id="a" min="1" max="120" value="60">
+        <div class="result"><b id="kcal" class="c-move"></b><span class="soft">kcal estimadas</span></div>
+        <div class="formula" id="formula"></div>
+        <p class="small soft" style="margin-top:10px">Una hora de boxeo gasta unas quince veces más que tres series de flexiones. Las series cuentan para el músculo; el cardio, para las calorías. La app enseñaría las dos cosas por separado.</p>
+        <p class="small soft">Los valores de intensidad (MET) son orientativos y se contrastarán con la tabla de referencia al implementarlo.</p>
+      </div>
+    </div>
+
+    <div class="grid2" style="margin-top:16px">
+      <div class="card">
+        <h3>Reparto de la semana por grupo muscular</h3>
+        <p class="small soft">Series hechas esta semana (ejemplo). La franja punteada es la zona orientativa de 10 a 20 series semanales.</p>
+        <div id="weekBars" style="margin-top:12px"></div>
+        <p class="small soft" style="margin-top:8px">De aquí sale el aviso útil: «llevas dos semanas sin trabajar la espalda».</p>
+      </div>
+      <div class="card">
+        <h3>Rutinas</h3>
+        <p class="small soft">Una rutina es una plantilla por día de la semana. La dictas una vez por chat («lunes y jueves boxeo, martes fuerza en casa con mancuernas…») y cada día:</p>
+        <div class="setrow"><span>1 · La app te enseña lo que toca</span><span class="tag move">Ejercicio</span></div>
+        <div class="setrow"><span>2 · Confirmas con un toque, o corriges</span><span class="tag">sin modelo</span></div>
+        <div class="setrow"><span>3 · Se calculan músculos y calorías</span><span class="tag">código</span></div>
+        <div class="setrow"><span>4 · El balance del día se actualiza</span><span class="tag food">Hoy</span></div>
+        <p class="small soft" style="margin-top:10px">Confirmar una rutina no llama a ningún modelo: cuesta 0 $ y es instantáneo. Solo se usa el agente cuando cuentas algo distinto.</p>
+      </div>
+    </div>
+
+    <div class="card flow" style="margin-top:16px">
+      <h3>Cómo encaja: el mismo camino que la comida</h3>
+      <p class="small soft">No hace falta una arquitectura nueva. El ejercicio recorre las mismas cuatro estaciones, con su propio catálogo.</p>
+      <svg viewBox="0 0 980 250" role="img" aria-label="Diagrama: comida y ejercicio siguen el mismo camino de chat, agente, código y base de datos hasta el panel">
+        <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--soft)"/></marker></defs>
+        <text x="20" y="24" class="sub">TÚ</text><text x="230" y="24" class="sub">EL AGENTE IDENTIFICA</text><text x="470" y="24" class="sub">EL CÓDIGO CALCULA</text><text x="710" y="24" class="sub">SE GUARDA Y SE ENSEÑA</text>
+        <rect class="box" x="20" y="100" width="150" height="60" rx="12"/><text x="95" y="126" text-anchor="middle">Chat</text><text x="95" y="144" text-anchor="middle" class="sub">foto · texto · voz</text>
+        <rect class="box" x="230" y="44" width="180" height="60" rx="12" style="stroke:var(--food)"/><text x="320" y="70" text-anchor="middle">Qué alimento, cuántos g</text><text x="320" y="88" text-anchor="middle" class="sub">ya existe</text>
+        <rect class="box" x="230" y="156" width="180" height="60" rx="12" style="stroke:var(--move)"/><text x="320" y="182" text-anchor="middle">Qué ejercicio, cuánto</text><text x="320" y="200" text-anchor="middle" class="sub">series × repeticiones o minutos</text>
+        <rect class="box" x="470" y="44" width="180" height="60" rx="12" style="stroke:var(--food)"/><text x="560" y="70" text-anchor="middle">Macros y extras</text><text x="560" y="88" text-anchor="middle" class="sub">catálogo de alimentos</text>
+        <rect class="box" x="470" y="156" width="180" height="60" rx="12" style="stroke:var(--move)"/><text x="560" y="182" text-anchor="middle">Calorías y músculos</text><text x="560" y="200" text-anchor="middle" class="sub">catálogo de ejercicios</text>
+        <rect class="box" x="710" y="100" width="110" height="60" rx="12"/><text x="765" y="126" text-anchor="middle">PostgreSQL</text><text x="765" y="144" text-anchor="middle" class="sub">fuente de verdad</text>
+        <rect class="box" x="860" y="100" width="100" height="60" rx="12"/><text x="910" y="126" text-anchor="middle">Hoy</text><text x="910" y="144" text-anchor="middle" class="sub">balance</text>
+        <path class="arrow" marker-end="url(#ah)" d="M170,118 C200,118 200,74 228,74"/><path class="arrow" marker-end="url(#ah)" d="M170,142 C200,142 200,186 228,186"/>
+        <path class="arrow" marker-end="url(#ah)" d="M410,74 H468"/><path class="arrow" marker-end="url(#ah)" d="M410,186 H468"/>
+        <path class="arrow" marker-end="url(#ah)" d="M650,74 C680,74 680,118 708,118"/><path class="arrow" marker-end="url(#ah)" d="M650,186 C680,186 680,142 708,142"/>
+        <path class="arrow" marker-end="url(#ah)" d="M820,130 H858"/>
+      </svg>
+      <p class="small soft">Piezas nuevas: un catálogo de ejercicios (con su intensidad y sus músculos), las sesiones, las rutinas y dos herramientas para el agente. Todo lo demás se reutiliza: chat, voz, correcciones, panel y reglas aprendidas.</p>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <h3>Cómo enseñar el movimiento: tres opciones</h3>
+      <table class="cmp">
+        <tr><th>Opción</th><th>Qué se ve</th><th>A favor</th><th>En contra</th><th>Esfuerzo</th></tr>
+        <tr class="rec"><td><b>Mapa muscular dibujado</b><br><span class="tag move">Empezar por aquí</span></td><td>El cuerpo de frente y de espaldas, con los músculos en rojo, como el de arriba</td><td>Ligero, sin licencias, funciona sin conexión, sirve para todos los ejercicios a la vez</td><td>No enseña la técnica del movimiento</td><td>2-3 días</td></tr>
+        <tr><td><b>Enlace a un vídeo de técnica</b></td><td>Un botón «Ver técnica» que abre un vídeo ya publicado y elegido a mano</td><td>Coste casi nulo; vídeos reales y buenos</td><td>Depende de terceros; sale de la app; hay que revisar los enlaces</td><td>Medio día</td></tr>
+        <tr><td><b>Figura 3D propia (three.js)</b></td><td>Un maniquí que hace el ejercicio, con el músculo iluminado</td><td>Lo más vistoso; todo propio</td><td>Cada ejercicio es una animación que hay que crear; un modelo anatómico de calidad tiene licencia o semanas de trabajo; pesa en el móvil</td><td>Semanas</td></tr>
+      </table>
+      <p class="small soft" style="margin-top:10px">Recomendación: mapa dibujado más enlace a vídeo. Si a los dos meses la sección se usa a diario, se hace el 3D para los seis u ocho ejercicios que más repitáis, no para todos.</p>
+    </div>
+  </section>
+
+  <!-- ───────── Calidad y micronutrientes ───────── -->
+  <section id="calidad">
+    <div class="eyebrow c-micro">Calidad de la dieta</div>
+    <h2>Medir solo lo que se puede medir bien</h2>
+    <p class="lead">Una foto de un plato da para estimar calorías, no para saber su vitamina D. La propuesta ordena los datos por fiabilidad y solo enseña cada uno donde es honesto.</p>
+    <div class="ladder" style="margin-top:20px">
+      <div class="step"><div class="lvl"><b>Ya está</b><span>en el catálogo desde el 27-11</span></div><div class="items"><span class="tag food">Fibra</span><span class="tag food">Azúcares</span><span class="tag food">Grasa saturada</span><span class="tag food">Sal</span><span class="tag food">Grado de procesado</span><span class="tag food">Alérgenos</span></div></div>
+      <div class="step"><div class="lvl"><b>Se puede contar</b><span>sale de qué alimentos comes, no de cifras</span></div><div class="items"><span class="tag micro">Plantas distintas por semana</span><span class="tag micro">Raciones de fermentados</span><span class="tag micro">Fruta y verdura al día</span><span class="tag micro">% de ultraprocesados</span><span class="tag micro">Alcohol en unidades</span><span class="tag micro">Pescado azul y legumbres por semana</span></div></div>
+      <div class="step"><div class="lvl"><b>Con aviso de cobertura</b><span>fiable en alimentos de tabla oficial</span></div><div class="items"><span class="tag time">Hierro</span><span class="tag time">Calcio</span><span class="tag time">Vitamina B12</span><span class="tag time">Vitamina D</span><span class="tag time">Potasio</span><span class="tag time">Magnesio</span></div></div>
+      <div class="step"><div class="lvl"><b>Fuera</b><span>no hay forma honesta de medirlo</span></div><div class="items"><span class="tag">Probióticos en cantidad</span><span class="tag">Vitaminas a partir de fotos de restaurante</span><span class="tag">Antioxidantes</span></div></div>
+    </div>
+    <div class="grid2" style="margin-top:16px">
+      <div class="card">
+        <h3>Lo que más rinde: el segundo escalón</h3>
+        <p class="small soft">Son recuentos, no estimaciones. Cada alimento del catálogo lleva una etiqueta (verdura, legumbre, fermentado…) y el código cuenta. No hay cifra que inventar.</p>
+        <div class="setrow"><span>🌱 30 plantas distintas a la semana</span><b>variedad</b></div>
+        <div class="setrow"><span>🥛 Yogur, kéfir, chucrut, queso curado</span><b>fermentados</b></div>
+        <div class="setrow"><span>🍺 Cerveza, vino, licores</span><b>unidades de alcohol</b></div>
+        <div class="setrow"><span>🏭 Procesado de grado 4</span><b>% de las calorías</b></div>
+        <p class="small soft" style="margin-top:10px">Los probióticos entran por aquí: como raciones de fermentados a la semana, que es lo único que se puede afirmar. El alcohol ya se puede contar gracias al arreglo de ayer.</p>
+      </div>
+      <div class="card">
+        <h3>Vitaminas y minerales: con cobertura a la vista</h3>
+        <p class="small soft">Mismo criterio que ya usa la fibra: se enseña la media de la semana y qué parte de lo comido tiene dato. Por debajo de cierta cobertura, la cifra sale como mínimo («≥»).</p>
+        <div id="microBars" style="margin-top:12px"></div>
+        <div class="legend"><span><i style="background:var(--micro)"></i>% de la referencia diaria (media semanal, ejemplo)</span></div>
+        <p class="small soft" style="margin-top:8px">Seis nutrientes, los que más faltan en dietas reales. Los valores se importan de tablas oficiales para el catálogo base; los platos estimados no aportan dato y bajan la cobertura.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────── Eficacia ───────── -->
+  <section id="atajos">
+    <div class="eyebrow c-time">Eficacia y automejora</div>
+    <h2>Menos llamadas al modelo, más acierto</h2>
+    <p class="lead">Cuatro mejoras que hacen la app más rápida, más barata y más precisa sin añadir complejidad a la vista.</p>
+    <div class="grid2" style="margin-top:20px">
+      <div class="card">
+        <span class="tag time">La de más impacto</span>
+        <h3 style="margin-top:8px">«Lo de siempre», con un toque</h3>
+        <p class="small soft">El desayuno, el café o el gin tonic se repiten. La app te ofrece tus comidas habituales a esa hora y registrarlas no pasa por ningún modelo.</p>
+        <div class="hb" style="grid-template-columns:120px 1fr 60px"><span>Foto nueva</span><div class="t"><i style="width:100%;background:var(--soft)"></i></div><b>20-35 s</b></div>
+        <div class="hb" style="grid-template-columns:120px 1fr 60px"><span>Lo de siempre</span><div class="t"><i style="width:3%;background:var(--time)"></i></div><b>&lt; 1 s</b></div>
+        <p class="small soft">Coste por registro: de unos 0,03 $ a 0 $. Además usa los gramos que tú corregiste, no una estimación nueva cada vez.</p>
+      </div>
+      <div class="card">
+        <span class="tag time">Automejora sin modelo</span>
+        <h3 style="margin-top:8px">Tu ración habitual</h3>
+        <p class="small soft">Si siempre corriges el arroz de 150 a 220 g, la app lo aprende con una cuenta sencilla (la mediana de tus correcciones) y se lo pasa al agente de fotos como punto de partida.</p>
+        <div class="setrow"><span>Arroz · estimación general</span><b>150 g</b></div>
+        <div class="setrow"><span>Arroz · tu ración habitual</span><b class="c-time">220 g</b></div>
+        <p class="small soft" style="margin-top:10px">Es aprendizaje personal, visible y editable en Ajustes. No pasa por reglas ni por jueces.</p>
+      </div>
+      <div class="card">
+        <h3>Examen barato antes de cada cambio</h3>
+        <p class="small soft">Veinte fotos ya corregidas por vosotros, una pasada, una nota. Unos 0,65 $ cada vez que se toquen las instrucciones o el modelo. Sin esto, cada cambio en los agentes es a ciegas.</p>
+      </div>
+      <div class="card">
+        <h3>Resumen del domingo</h3>
+        <p class="small soft">Una sola llamada a la semana que junta comida, ejercicio y peso: qué ha ido bien, qué falta y un objetivo concreto para la siguiente. Es donde el cuidado integral se nota.</p>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3>Un cálculo que hay que decidir bien: no contar el ejercicio dos veces</h3>
+      <p class="small soft">Hoy el objetivo de calorías sale de tu metabolismo basal multiplicado por un «nivel de actividad» fijo, que ya presupone algo de deporte. Si además se suma el ejercicio registrado, se cuenta doble. La solución sencilla: al activar Ejercicio, el nivel de actividad pasa a describir solo el día a día (trabajo, caminar), y el deporte se suma con lo que de verdad registres. Y la proteína objetivo pasa a calcularse por kilo de peso, que es lo que importa si entrenas.</p>
+    </div>
+  </section>
+
+  <!-- ───────── Hoja de ruta ───────── -->
+  <section id="ruta">
+    <div class="eyebrow soft">Hoja de ruta</div>
+    <h2>Seis pasos pequeños, cada uno útil por sí solo</h2>
+    <p class="lead">Ningún paso depende de terminar los siguientes. Los días son estimaciones mías de trabajo, no fechas.</p>
+    <div class="road" style="margin-top:20px">
+      <div class="ph" style="border-top-color:var(--soft)"><span class="d">Paso 1 · medio día</span><b>Ajustes</b>Modelos y Monitor pasan dentro. Queda el hueco para Ejercicio.</div>
+      <div class="ph" style="border-top-color:var(--time)"><span class="d">Paso 2 · 2 días</span><b>Lo de siempre</b>Comidas habituales con un toque y ración personal.</div>
+      <div class="ph" style="border-top-color:var(--move)"><span class="d">Paso 3 · 3 días</span><b>Ejercicio básico</b>Registrar por chat, calorías por código y balance del día.</div>
+      <div class="ph" style="border-top-color:var(--move)"><span class="d">Paso 4 · 3 días</span><b>Rutinas y mapa</b>Plantilla semanal, mapa muscular y reparto por grupo.</div>
+      <div class="ph" style="border-top-color:var(--micro)"><span class="d">Paso 5 · 2 días</span><b>Calidad</b>Plantas, fermentados, alcohol y ultraprocesados por semana.</div>
+      <div class="ph" style="border-top-color:var(--micro)"><span class="d">Paso 6 · 3 días</span><b>Seis micros</b>Vitaminas y minerales del catálogo base, con cobertura.</div>
+    </div>
+    <div class="grid2" style="margin-top:16px">
+      <div class="card"><h3>Lo que dejaría fuera por ahora</h3>
+        <div class="setrow"><span>Figura 3D animada</span><span class="soft">después, si la sección se usa</span></div>
+        <div class="setrow"><span>Relojes y pulseras (pasos, pulso)</span><span class="soft">integración cara y frágil</span></div>
+        <div class="setrow"><span>Sueño, agua, estado de ánimo</span><span class="soft">fácil de añadir, poco valor aún</span></div>
+        <div class="setrow"><span>Planes de entrenamiento generados</span><span class="soft">primero registrar bien</span></div>
+      </div>
+      <div class="card"><h3>Lo que se mantiene sí o sí</h3>
+        <div class="setrow"><span>Los números los calcula el código</span><span class="tag">regla 2</span></div>
+        <div class="setrow"><span>Solo se registra lo hecho, no lo planeado</span><span class="tag">regla 4</span></div>
+        <div class="setrow"><span>Sin pautas médicas ni de lesiones</span><span class="tag">regla base</span></div>
+        <div class="setrow"><span>Cada paso con sus tests y su examen</span><span class="tag">convención</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────── Decisiones ───────── -->
+  <section id="decidir">
+    <div class="eyebrow soft">Para decidir</div>
+    <h2>Cinco preguntas antes de empezar</h2>
+    <div class="q" style="margin-top:16px">
+      <div><b>¿Empezamos por «Ajustes» y «Lo de siempre»?</b><p class="small soft" style="margin:4px 0 0">Son los dos pasos más baratos y despejan la interfaz antes de añadir Ejercicio.</p></div>
+      <div><b>¿Mapa dibujado más enlace a vídeo, y el 3D más adelante?</b><p class="small soft" style="margin:4px 0 0">Es mi recomendación. Si prefieres apostar ya por el 3D, conviene acotarlo a seis ejercicios.</p></div>
+      <div><b>¿El ejercicio registrado sube el objetivo de calorías del día?</b><p class="small soft" style="margin:4px 0 0">Opciones: sí, entero; sí, la mitad (las estimaciones de gasto tienden a pasarse); o no, solo se enseña el balance.</p></div>
+      <div><b>¿Qué ejercicios quieres en el catálogo inicial?</b><p class="small soft" style="margin:4px 0 0">Propongo unos 40: peso corporal, mancuernas, máquinas básicas de gimnasio, boxeo, correr, caminar y bici.</p></div>
+      <div><b>¿Los seis micronutrientes propuestos son los que te interesan?</b><p class="small soft" style="margin:4px 0 0">Hierro, calcio, B12, vitamina D, potasio y magnesio. Se pueden cambiar, pero conviene no pasar de seis.</p></div>
+    </div>
+  </section>
+</main>
+
+<script>
+// ── Tema ──
+document.getElementById('theme').onclick = () => {
+  const r = document.documentElement;
+  const dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  r.dataset.theme = dark ? 'light' : 'dark';
+};
+
+// ── Móvil de muestra ──
+function showTab(t) {
+  document.querySelectorAll('.scr').forEach(s => s.classList.toggle('on', s.dataset.s === t));
+  document.querySelectorAll('#tabbar button').forEach(b => b.setAttribute('aria-current', b.dataset.t === t));
+}
+document.querySelectorAll('#tabbar button').forEach(b => b.onclick = () => showTab(b.dataset.t));
+showTab('ejercicio');
+
+// ── Cuerpo: silueta y músculos (coordenadas en un lienzo de 200 × 400) ──
+const el = (c, x, y, rx, ry) => `<ellipse class="${c}" cx="${x}" cy="${y}" rx="${rx}" ry="${ry}"/>`;
+const pair = (id, x, y, rx, ry) => el('m" data-m="' + id, x, y, rx, ry) + el('m" data-m="' + id, 200 - x, y, rx, ry);
+const BASE =
+  '<circle class="base" cx="100" cy="34" r="19"/><rect class="base" x="93" y="50" width="14" height="16"/>' +
+  '<path class="base" d="M64,74 Q100,62 136,74 L128,182 Q100,194 72,182 Z"/>' +
+  el('base', 52, 116, 10, 32) + el('base', 148, 116, 10, 32) + el('base', 44, 180, 8, 30) + el('base', 156, 180, 8, 30) +
+  '<circle class="base" cx="41" cy="220" r="7"/><circle class="base" cx="159" cy="220" r="7"/>' +
+  el('base', 83, 240, 16, 48) + el('base', 117, 240, 16, 48) + el('base', 81, 328, 11, 40) + el('base', 119, 328, 11, 40) +
+  el('base', 79, 378, 11, 5) + el('base', 121, 378, 11, 5);
+const FRONT =
+  pair('hombros', 62, 84, 13, 11) +
+  '<path class="m" data-m="pecho" d="M73,92 h25 v22 q-13,9 -25,0 z"/><path class="m" data-m="pecho" d="M102,92 h25 v22 q-12,9 -25,0 z"/>' +
+  pair('biceps', 52, 118, 8, 20) + pair('antebrazos', 44, 178, 7, 23) +
+  '<rect class="m" data-m="abdominales" x="87" y="122" width="26" height="54" rx="8"/>' + pair('abdominales', 77, 150, 5, 21) +
+  pair('cuadriceps', 83, 238, 14, 41) + pair('gemelos', 81, 326, 8, 29);
+const BACK =
+  '<path class="m" data-m="trapecio" d="M80,68 L120,68 L112,104 L100,118 L88,104 Z"/>' +
+  pair('hombros', 62, 84, 13, 11) +
+  '<path class="m" data-m="dorsales" d="M70,102 L96,114 L96,158 L77,150 Z"/><path class="m" data-m="dorsales" d="M130,102 L104,114 L104,158 L123,150 Z"/>' +
+  pair('triceps', 52, 118, 8, 20) + pair('antebrazos', 44, 178, 7, 23) +
+  '<rect class="m" data-m="lumbares" x="90" y="152" width="20" height="24" rx="6"/>' +
+  pair('gluteos', 84, 198, 15, 15) + pair('isquios', 83, 252, 13, 32) + pair('gemelos', 81, 324, 9, 27);
+document.getElementById('front').innerHTML = BASE + FRONT;
+document.getElementById('back').innerHTML = BASE + BACK;
+document.getElementById('miniBody').innerHTML = BASE + FRONT;
+
+// kind: 'min' = se mide en minutos; 'sets' = series × repeticiones. met = intensidad orientativa.
+const EX = [
+  { id: 'flexiones', n: 'Flexiones', kind: 'sets', reps: 15, met: 8, p: ['pecho', 'triceps'], s: ['hombros', 'abdominales'], note: 'En casa, sin material. Empuje: pecho y tríceps mandan; hombros y abdomen sujetan.' },
+  { id: 'sentadillas', n: 'Sentadillas', kind: 'sets', reps: 20, met: 6, p: ['cuadriceps', 'gluteos'], s: ['isquios', 'lumbares', 'abdominales', 'gemelos'], note: 'Con el propio peso o con mancuernas. El ejercicio de pierna más completo.' },
+  { id: 'boxeo', n: 'Boxeo', kind: 'min', met: 5.5, p: ['hombros', 'abdominales'], s: ['pecho', 'triceps', 'dorsales', 'gemelos', 'cuadriceps'], note: 'Saco o manoplas. Trabaja casi todo el cuerpo y es, con diferencia, lo que más gasta.' },
+  { id: 'remo', n: 'Remo con mancuerna', kind: 'sets', reps: 12, met: 5, p: ['dorsales', 'biceps'], s: ['trapecio', 'hombros', 'antebrazos'], note: 'En casa con una mancuerna o una garrafa. Compensa a las flexiones: tira en vez de empujar.' },
+  { id: 'pesomuerto', n: 'Peso muerto', kind: 'sets', reps: 10, met: 6, p: ['isquios', 'gluteos', 'lumbares'], s: ['trapecio', 'antebrazos', 'cuadriceps'], note: 'Con mancuernas o barra. Toda la cadena posterior.' },
+  { id: 'press', n: 'Press de hombros', kind: 'sets', reps: 12, met: 5, p: ['hombros'], s: ['triceps', 'trapecio'], note: 'Con mancuernas o dos botellas, de pie o sentado.' },
+  { id: 'plancha', n: 'Plancha', kind: 'sets', reps: 15, met: 3.8, p: ['abdominales'], s: ['hombros', 'gluteos', 'lumbares'], note: 'Se mide en segundos. Aquí cada «repetición» equivale a 3 s.' },
+];
+let cur = EX[2];
+const chips = document.getElementById('exChips');
+EX.forEach(e => {
+  const b = document.createElement('button');
+  b.className = 'chip'; b.textContent = e.n;
+  b.onclick = () => { cur = e; draw(true); };
+  chips.appendChild(b);
+});
+const paint = (root, e) => root.querySelectorAll('.m').forEach(m => {
+  m.classList.toggle('p', e.p.includes(m.dataset.m));
+  m.classList.toggle('s', e.s.includes(m.dataset.m));
+});
+const w = document.getElementById('w'), a = document.getElementById('a');
+function draw(reset) {
+  [...chips.children].forEach((b, i) => b.setAttribute('aria-pressed', EX[i] === cur));
+  paint(document.getElementById('front'), cur); paint(document.getElementById('back'), cur);
+  document.getElementById('exNote').textContent = cur.note;
+  if (reset) { a.min = 1; a.max = cur.kind === 'min' ? 120 : 8; a.value = cur.kind === 'min' ? 60 : 3; }
+  const kg = +w.value, v = +a.value;
+  document.getElementById('wOut').textContent = kg;
+  let kcal, formula;
+  if (cur.kind === 'min') {
+    document.getElementById('aLbl').innerHTML = 'Duración: <b>' + v + '</b> min';
+    kcal = cur.met * kg * v / 60;
+    formula = 'intensidad ' + cur.met + ' × ' + kg + ' kg × ' + (v / 60).toFixed(2).replace('.', ',') + ' h';
+  } else {
+    document.getElementById('aLbl').innerHTML = 'Series: <b>' + v + '</b> × ' + cur.reps + ' repeticiones';
+    const active = v * cur.reps * 3 / 3600, rest = Math.max(0, v - 1) * 60 / 3600; // 3 s por repetición, 1 min de descanso
+    kcal = cur.met * kg * active + 2 * kg * rest;
+    formula = 'trabajo: ' + cur.met + ' × ' + kg + ' kg × ' + Math.round(active * 60 * 10) / 10 + ' min  +  descansos: 2 × ' + kg + ' kg × ' + Math.round(rest * 60) + ' min';
+  }
+  document.getElementById('kcal').textContent = Math.round(kcal);
+  document.getElementById('formula').textContent = formula.replace(/(\d)\.(\d)/g, '$1,$2');
+}
+w.oninput = () => draw(false); a.oninput = () => draw(false);
+draw(true);
+// El móvil de muestra enseña el día del ejemplo: boxeo + flexiones + sentadillas.
+paint(document.getElementById('miniBody'), { p: ['hombros', 'pecho', 'cuadriceps'], s: ['abdominales', 'gemelos'] });
+
+// ── Reparto semanal (ejemplo) ──
+const WEEK = [['Pecho', 14], ['Hombros', 18], ['Tríceps', 12], ['Cuádriceps', 16], ['Glúteos', 11], ['Abdominales', 9], ['Bíceps', 4], ['Espalda', 2], ['Isquios', 3]];
+document.getElementById('weekBars').innerHTML = WEEK.map(([n, v]) =>
+  '<div class="hb" title="' + n + ': ' + v + ' series esta semana"><span>' + n + '</span><div class="t"><u style="left:40%;width:40%"></u><i class="' + (v < 10 ? 'low' : '') + '" style="width:' + Math.min(100, v / 25 * 100) + '%"></i></div><b>' + v + '</b></div>').join('');
+
+// ── Micronutrientes (ejemplo): % de la referencia y cobertura del dato ──
+const MICRO = [['Hierro', 82, 74], ['Calcio', 64, 81], ['Vitamina B12', 118, 70], ['Vitamina D', 31, 58], ['Potasio', 77, 76], ['Magnesio', 69, 72]];
+document.getElementById('microBars').innerHTML = MICRO.map(([n, pct, cov]) =>
+  '<div class="hb" style="grid-template-columns:96px 1fr 96px" title="' + n + ': ' + pct + ' % de la referencia; dato disponible para el ' + cov + ' % de lo comido"><span>' + n + '</span><div class="t"><u style="left:80%;width:0;border-right:0"></u><i style="background:var(--micro);width:' + Math.min(100, pct / 125 * 100) + '%"></i></div><b style="font-weight:400;font-size:12.5px"><b>' + (cov < 65 ? '≥ ' : '') + pct + ' %</b> · cob. ' + cov + ' %</b></div>').join('');
+</script>
+</body>
+</html>

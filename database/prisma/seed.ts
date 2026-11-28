@@ -77,16 +77,27 @@ async function main() {
   const goal = await prisma.userGoal.findFirst({ where: { userId: user.id, validTo: null } });
   if (!goal) await prisma.userGoal.create({ data: { userId: user.id, kcal: 2200, proteinG: 150, carbsG: 230, fatG: 70 } });
 
+  let kept = 0;
   for (const [name, kcal100, protein100, carbs100, fat100] of FOODS) {
     const normalizedName = normalize(name);
     const [fiber100, sugars100, satFat100, salt100] = EXTRAS[name] ?? [null, null, null, null];
     const values = { kcal100, protein100, carbs100, fat100, fiber100, sugars100, satFat100, salt100 };
-    await prisma.foodCatalog.upsert({
-      where: { normalizedName },
-      update: values,
-      create: { name, normalizedName, ...values, source: 'CATALOG' },
-    });
+    const existing = await prisma.foodCatalog.findUnique({ where: { normalizedName } });
+    if (!existing) {
+      await prisma.foodCatalog.create({ data: { name, normalizedName, ...values, source: 'CATALOG' } });
+    } else if (existing.source === 'CATALOG') {
+      await prisma.foodCatalog.update({ where: { id: existing.id }, data: values });
+    } else {
+      // Alguien lo corrigió o lo investigó: sus macros mandan (y con ellos se calcularon comidas ya registradas).
+      // Solo se rellenan los extras que sigan sin dato.
+      kept++;
+      const fill = Object.fromEntries(
+        (['fiber100', 'sugars100', 'satFat100', 'salt100'] as const).filter((k) => existing[k] === null && values[k] !== null).map((k) => [k, values[k]]),
+      );
+      if (Object.keys(fill).length) await prisma.foodCatalog.update({ where: { id: existing.id }, data: fill });
+    }
   }
+  if (kept) console.log(`${kept} alimentos del catálogo base ya estaban corregidos o investigados: se respetan sus valores.`);
   console.log(`Seed OK · usuario ${user.name} · ${FOODS.length} alimentos`);
   if (!user.passwordHash) console.log(`Para poder entrar: npm run user -- email ${user.id} <tu-email>  y  npm run user -- password ${user.id}`);
 }
