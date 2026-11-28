@@ -1,0 +1,533 @@
+<!doctype html>
+<!-- Auditoría de Nutrition AI (28-11-2026): pocas propuestas de alto impacto, con pros y contras, filtrables y con detalle desplegable. -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Auditoría Nutrition AI</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --surface: #ffffff; --ink: #1d1c1a; --soft: #5f5d58; --line: #e4e2dc;
+    --accent: #1f6f5c; --accent-bg: #e6f2ee; --warn: #9a5b00; --warn-bg: #fbf0dc;
+    --crit: #a3312a; --crit-bg: #f9e7e5; --ok: #2c6b2f; --ok-bg: #e8f3e8; --chip: #efede8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #151514; --surface: #1e1e1c; --ink: #edebe6; --soft: #a5a29b; --line: #32312e;
+      --accent: #6fc7b0; --accent-bg: #17332c; --warn: #e5b765; --warn-bg: #3a2e14;
+      --crit: #ef938b; --crit-bg: #3d1d1a; --ok: #8fcf92; --ok-bg: #1b331c; --chip: #2a2927;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #151514; --surface: #1e1e1c; --ink: #edebe6; --soft: #a5a29b; --line: #32312e;
+    --accent: #6fc7b0; --accent-bg: #17332c; --warn: #e5b765; --warn-bg: #3a2e14;
+    --crit: #ef938b; --crit-bg: #3d1d1a; --ok: #8fcf92; --ok-bg: #1b331c; --chip: #2a2927;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 32px 16px 80px; }
+  h1 { font-size: 28px; line-height: 1.2; margin: 0 0 8px; letter-spacing: -0.01em; }
+  h2 { font-size: 18px; margin: 40px 0 12px; }
+  p { margin: 0 0 10px; }
+  .lead { color: var(--soft); max-width: 68ch; }
+  code { font: 13px/1.4 ui-monospace, Consolas, monospace; background: var(--chip); padding: 1px 5px; border-radius: 4px; word-break: break-word; }
+  .top { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .ghost { background: none; border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; font-size: 14px; white-space: nowrap; }
+  .ghost:hover { border-color: var(--soft); }
+
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 24px 0 8px; }
+  .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .kpi b { display: block; font-size: 26px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .kpi span { font-size: 13px; color: var(--soft); }
+
+  .verdict { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 12px; padding: 16px 18px; margin-top: 12px; }
+  .verdict p:last-child { margin: 0; }
+
+  .bar { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 12px 0; margin-top: 28px; border-bottom: 1px solid var(--line); }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; }
+  .row > .lbl { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--soft); width: 92px; flex: none; }
+  .pill { background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font-size: 14px; }
+  .pill[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  select { font: inherit; font-size: 14px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; }
+  .count { font-size: 13px; color: var(--soft); margin-left: auto; }
+
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; margin-top: 12px; overflow: hidden; }
+  .card > summary { list-style: none; cursor: pointer; padding: 16px 18px; display: grid; grid-template-columns: 34px 1fr auto; gap: 12px; align-items: start; }
+  .card > summary::-webkit-details-marker { display: none; }
+  .num { width: 34px; height: 34px; border-radius: 50%; background: var(--chip); display: grid; place-items: center; font-weight: 600; font-size: 14px; }
+  .card.minor .num { background: none; border: 1px dashed var(--line); color: var(--soft); }
+  .ttl { font-weight: 600; font-size: 17px; line-height: 1.3; }
+  .one { color: var(--soft); font-size: 15px; margin-top: 4px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .chip { font-size: 12px; background: var(--chip); border-radius: 6px; padding: 2px 8px; white-space: nowrap; }
+  .chip.hi { background: var(--crit-bg); color: var(--crit); }
+  .chip.md { background: var(--warn-bg); color: var(--warn); }
+  .chip.ok { background: var(--ok-bg); color: var(--ok); }
+  .chev { color: var(--soft); font-size: 13px; padding-top: 8px; white-space: nowrap; }
+  .card[open] > summary .chev::after { content: "Cerrar ▴"; }
+  .card:not([open]) > summary .chev::after { content: "Ver ▾"; }
+  .body { padding: 0 18px 18px 64px; }
+  .body h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--soft); margin: 18px 0 8px; }
+  .opts { display: grid; gap: 10px; }
+  .opt { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .opt.rec { border-color: var(--accent); background: var(--accent-bg); }
+  .opt > b { display: block; margin-bottom: 6px; }
+  .tag { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--accent); margin-left: 6px; }
+  .pc { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; font-size: 14.5px; }
+  .pc ul { margin: 0; padding-left: 18px; }
+  .pc .p::before, .pc .c::before { display: block; font-size: 12px; font-weight: 600; margin-bottom: 2px; }
+  .pc .p::before { content: "A favor"; color: var(--ok); }
+  .pc .c::before { content: "En contra"; color: var(--crit); }
+  .deep { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+  .deep > summary { cursor: pointer; font-size: 14px; color: var(--accent); font-weight: 600; }
+  .deep ul, .deep ol { margin: 8px 0 0; padding-left: 20px; font-size: 14.5px; }
+  .deep li { margin-bottom: 5px; }
+  .decide { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .decide .lbl { font-size: 13px; color: var(--soft); }
+  .decide input { flex: 1; min-width: 180px; font: inherit; font-size: 14px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; }
+  .dec-chip { font-size: 12px; font-weight: 600; border-radius: 6px; padding: 2px 8px; background: var(--accent-bg); color: var(--accent); }
+
+  .good { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .good div { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 14.5px; }
+  .good b { display: block; margin-bottom: 2px; }
+  .note { font-size: 14px; color: var(--soft); }
+  .note li { margin-bottom: 4px; }
+  .empty { padding: 28px; text-align: center; color: var(--soft); }
+
+  @media (max-width: 640px) {
+    .kpis { grid-template-columns: 1fr 1fr; }
+    .pc, .good { grid-template-columns: 1fr; }
+    .card > summary { grid-template-columns: 30px 1fr; }
+    .chev { display: none; }
+    .body { padding-left: 18px; }
+    .row > .lbl { width: 100%; }
+    .bar { position: static; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div>
+      <h1>Auditoría de Nutrition AI</h1>
+      <p class="lead">Revisión completa del proyecto a 28 de noviembre de 2026: código, agentes, datos, experiencia de uso, operación y negocio. Pocas propuestas, elegidas por impacto alto, certeza alta y riesgo bajo al aplicarlas.</p>
+    </div>
+    <button class="ghost" id="theme">Tema claro / oscuro</button>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi"><b>9</b><span>propuestas principales</span></div>
+    <div class="kpi"><b>9 de 9</b><span>confirmadas leyendo el código</span></div>
+    <div class="kpi"><b>≈ 4 días</b><span>de trabajo para hacerlas todas</span></div>
+    <div class="kpi"><b>10</b><span>sugerencias menores, aparte</span></div>
+  </div>
+
+  <div class="verdict">
+    <p><b>El producto está bien construido; lo frágil es lo que lo rodea.</b> La arquitectura, los permisos de los agentes y la separación «el modelo identifica, el código calcula» son sólidos. Los riesgos serios están fuera del código de negocio: el trabajo reciente no está guardado en ningún sitio seguro, las copias de producción son parciales, nadie vigila el servidor y nada limita el gasto.</p>
+    <p><b>Por dónde empezar:</b> las propuestas 1 a 4 suman un día y medio y eliminan las cuatro formas de perder datos, dinero o servicio sin enterarse. Las 5 y 6 son lo que más notarán los tres usuarios.</p>
+  </div>
+
+  <div class="bar">
+    <div class="row"><span class="lbl">Mirada</span><span id="f-view"></span></div>
+    <div class="row"><span class="lbl">Área</span><span id="f-area"></span></div>
+    <div class="row"><span class="lbl">Mostrar</span><span id="f-kind"></span>
+      <span class="lbl" style="width:auto;margin-left:12px">Ordenar</span>
+      <select id="sort">
+        <option value="prio">Por prioridad recomendada</option>
+        <option value="impact">Por impacto</option>
+        <option value="effort">Por esfuerzo (menor primero)</option>
+        <option value="area">Por área</option>
+      </select>
+      <span class="count" id="count"></span>
+    </div>
+  </div>
+
+  <div id="list"></div>
+
+  <div class="row" style="margin-top:16px">
+    <button class="ghost" id="copy">Copiar mis decisiones</button>
+    <button class="ghost" id="openall">Abrir todas</button>
+    <button class="ghost" id="closeall">Cerrar todas</button>
+    <span class="note" id="copied"></span>
+  </div>
+
+  <h2>Lo que está bien hecho y conviene no tocar</h2>
+  <div class="good">
+    <div><b>Los agentes no pueden salirse de su carril</b>Sin consola ni escritura en disco, herramientas contadas, y un filtro que solo les deja abrir las fotos del turno. El usuario lo fija el código, no el modelo.</div>
+    <div><b>Los números los calcula el código</b>Macros, sumas y medias salen de <code>services/</code>. Corregir un alimento del catálogo recalcula el histórico de todos.</div>
+    <div><b>Autenticación seria</b>Contraseñas con scrypt, sesiones revocables en base de datos, cookie protegida, y cada consulta filtrada por usuario.</div>
+    <div><b>Producción con superficie mínima</b>Solo el servidor web publica puertos; base de datos y API no son accesibles desde fuera. Sin secretos en git.</div>
+    <div><b>Recuperación tras cortes de red</b>El chat distingue si el mensaje llegó o no y devuelve texto y fotos a la caja. Muy por encima de lo habitual.</div>
+    <div><b>Decisiones con medidas</b><code>DECISIONES.md</code> explica el porqué y lo descartado; el gasto se contrastó con la factura real; el typecheck pasa limpio.</div>
+  </div>
+
+  <h2>Cómo se hizo y qué no se pudo comprobar</h2>
+  <ul class="note">
+    <li>Cinco revisiones en paralelo, de solo lectura (seguridad, agentes, datos y tests, experiencia de uso, operación y negocio). Los hallazgos principales se volvieron a comprobar uno a uno en el código.</li>
+    <li>Se audita el disco tal como está hoy, incluidos los 35 ficheros sin commit.</li>
+    <li>No se entró en el servidor de producción ni se consultó ninguna base de datos. Por eso quedan sin confirmar: si la copia diaria se está ejecutando de verdad, qué modelos tiene configurados producción y cuánto gastan realmente los jueces.</li>
+    <li>No se lanzaron los tests ni nada que gaste API. La experiencia de uso sale de leer el código, no de probar en un móvil.</li>
+    <li>Se dejaron fuera a propósito muchas mejoras pequeñas y las que tenían riesgo al aplicarse (por ejemplo, el modo sin conexión con service worker).</li>
+  </ul>
+</main>
+
+<script>
+const VIEWS = ['Negocio', 'Usuario', 'Técnico'];
+const IMP = { 3: 'Impacto alto', 2: 'Impacto medio', 1: 'Impacto bajo' };
+
+// kind: 'main' = propuesta principal, 'minor' = sugerencia. effort en horas.
+const ITEMS = [
+{
+  id: 'P1', kind: 'main', area: 'Proceso', view: 'Técnico', impact: 3, effort: 1, effortTxt: '1 hora', cert: 'Confirmado',
+  title: 'El código vive en un solo disco y dos días de trabajo no están guardados',
+  one: 'No hay copia del repositorio fuera de este portátil, y 35 ficheros (incluida una migración de base de datos) no están en ningún commit.',
+  why: `Si el portátil falla, se pierde el proyecto entero. Además, el despliegue solo sube el último commit: el arreglo del micrófono y los datos extra del catálogo, hechos el 27, no pueden llegar a producción tal como están.`,
+  opts: [
+    { n: 'Commit de lo pendiente en dos bloques y repositorio privado remoto', rec: true,
+      p: ['Copia inmediata de todo el historial', 'Permite desplegar el trabajo del 27', 'Dos commits separados (micrófono / catálogo) se pueden revertir por separado'],
+      c: ['Una cuenta y una credencial más que cuidar', 'El código queda en un servicio de terceros, aunque privado'] },
+    { n: 'Solo commit local, sin remoto',
+      p: ['Cero dependencias externas', 'Desbloquea el despliegue'],
+      c: ['El riesgo principal sigue igual: un único disco'] },
+    { n: 'Dejarlo como está',
+      p: ['Ningún esfuerzo'],
+      c: ['Cada día sin commit aumenta lo que se puede perder', 'Producción y portátil se van separando'] }
+  ],
+  ev: ['<code>git remote -v</code> no devuelve nada; 14 commits, sin etiquetas', '27 ficheros modificados y 8 nuevos; último commit del 26-11', '<code>infrastructure/prod/deploy.sh:12-14</code>: con cambios sin commit solo avisa y sube el último commit', 'Migración sin commit: <code>database/prisma/migrations/20261127200000_food_extras_and_label/</code>'],
+  steps: ['Revisar el diff y separar en dos commits: micrófono y voz / extras del catálogo con su migración', 'Crear un repositorio privado y hacer el primer push', 'Cerrar NUT-010 con su resultado, que sigue «en curso» aunque su trabajo ya está en un commit']
+},
+{
+  id: 'P2', kind: 'main', area: 'Operación', view: 'Negocio', impact: 3, effort: 3, effortTxt: '2-4 horas', cert: 'Confirmado',
+  title: 'Las copias de producción no salen del servidor y no incluyen las fotos',
+  one: 'La copia diaria guarda solo la base de datos, en la misma máquina. Fotos y reglas aprendidas no tienen copia, y nunca se ha probado restaurar.',
+  why: `Si se pierde la máquina, el disco o la cuenta de Oracle, desaparece el historial de salud de los tres usuarios, copias incluidas. Si se pierde solo el volumen de fotos, la base de datos queda apuntando a imágenes que no existen.`,
+  opts: [
+    { n: 'Copia completa (base de datos, fotos, reglas) enviada fuera del servidor, y una restauración de prueba', rec: true,
+      p: ['Cubre la pérdida total de la máquina', 'El almacenamiento de objetos de Oracle tiene capa gratuita', 'Restaurar una vez es la única prueba de que la copia sirve'],
+      c: ['Otra credencial que custodiar', 'Las fotos de comida salen a un segundo sitio: conviene que sea privado y cifrado'] },
+    { n: 'Añadir fotos y reglas a la copia, pero dejarla en el servidor',
+      p: ['Media hora de trabajo', 'Protege de un borrado accidental o una migración mala'],
+      c: ['No protege de perder la máquina, que es el caso grave'] },
+    { n: 'Dejarlo como está',
+      p: ['Son tres usuarios y pocos datos'],
+      c: ['Un historial de meses no se puede reconstruir'] }
+  ],
+  ev: ['<code>infrastructure/prod/backup.sh:8-9</code>: solo <code>pg_dump</code>, a <code>~/nutrition-ai/backups/</code>', 'Volúmenes <code>uploads</code> y <code>learned</code> en <code>infrastructure/prod/docker-compose.yml</code>, fuera de la copia', 'El script dice «la lanza cron» y la guía dice systemd; el temporizador no está en el repositorio', '<code>deploy.sh</code> aplica migraciones sin hacer copia antes', 'Sin comprobar: que la copia diaria se esté ejecutando. Hay que mirarlo en el servidor'],
+  steps: ['Comprobar en el servidor que existen copias recientes', 'Añadir a <code>backup.sh</code> un archivo de los volúmenes de fotos y reglas', 'Sincronizar la carpeta de copias a un almacén externo privado', 'Hacer una copia al inicio de cada despliegue', 'Restaurar una copia en local y anotar el procedimiento']
+},
+{
+  id: 'P3', kind: 'main', area: 'Coste', view: 'Negocio', impact: 3, effort: 4, effortTxt: 'Medio día', cert: 'Confirmado',
+  title: 'Nada limita cuánto puede gastar un usuario en un día',
+  one: 'El único freno es de 0,25 $ por ejecución. No hay tope diario, ni por usuario ni global, ni se impide lanzar varios turnos a la vez.',
+  why: `Un fallo de la app que reintente en bucle, o una sesión robada (duran 30 días), puede gastar sin límite contra la clave de Anthropic. Como tampoco hay alertas, se descubriría al ver la factura.`,
+  opts: [
+    { n: 'Tope diario por usuario y global, un turno a la vez, y límite en la consola de Anthropic', rec: true,
+      p: ['El gasto ya se registra por turno: solo falta consultarlo antes de atender', 'El límite en la consola de Anthropic es una red de seguridad de cinco minutos', 'Un mensaje claro al usuario cuando se alcanza'],
+      c: ['Un tope mal ajustado corta a alguien en mitad de una comida', 'Hay que elegir la cifra: con 0,03 $ por turno, 2 $ al día por usuario deja margen amplio'] },
+    { n: 'Solo el límite de gasto en la consola de Anthropic',
+      p: ['Cinco minutos, sin tocar código'],
+      c: ['Cuando salta, la app deja de funcionar para todos', 'No distingue qué usuario lo causó'] },
+    { n: 'Dejarlo como está',
+      p: ['No hay registro abierto: los tres usuarios son conocidos'],
+      c: ['No protege de un fallo propio ni de una sesión robada'] }
+  ],
+  ev: ['<code>harness/src/chatTurn.ts:73</code>: <code>TURN_BUDGET_USD = 0.25</code>, aplicado por separado a visión y orquestador', 'Los jueces corren después y no tienen ese tope', 'Buscando límites de peticiones en API, servicios y agentes, solo aparece el del login (<code>apps/api/src/lib/auth.ts:77</code>)', 'Los modelos por defecto del código son los caros (<code>shared/src/models.ts:71-84</code>): una base de datos restaurada sin configuración volvería a ellos'],
+  steps: ['Configurar hoy el límite mensual en la consola de Anthropic', 'En la ruta del chat: rechazar un segundo turno simultáneo del mismo usuario', 'Antes de cada turno, sumar el gasto del día y comparar con un tope configurable', 'Poner como valor por defecto la configuración barata que se usa de verdad']
+},
+{
+  id: 'P4', kind: 'main', area: 'Operación', view: 'Técnico', impact: 3, effort: 2, effortTxt: '2 horas', cert: 'Confirmado',
+  title: 'Nadie se entera si producción se cae, y se despliega sin pasar los tests',
+  one: 'No hay ningún aviso de caída. El despliegue no ejecuta comprobaciones, sigue adelante con cambios sin commit y no guarda la versión anterior.',
+  why: `Una caída por disco lleno, certificado o clave caducada la descubre un usuario al ir a registrar su comida. Y un despliegue defectuoso no tiene marcha atrás rápida: hay que reconstruir una versión antigua, sin poder deshacer la base de datos.`,
+  opts: [
+    { n: 'Vigilante externo gratuito y despliegue que comprueba antes de subir', rec: true,
+      p: ['Aviso al móvil en minutos si el servicio deja de responder', 'Typecheck y tests antes de subir: los 104 tests existentes empiezan a proteger producción', 'Conservar la imagen anterior permite volver atrás en un minuto'],
+      c: ['El despliegue tarda algo más', 'El vigilante necesita una dirección de salud pública que no revele nada'] },
+    { n: 'Solo el vigilante externo',
+      p: ['Quince minutos, sin tocar el despliegue'],
+      c: ['Avisa de la caída, pero no evita desplegar algo roto'] },
+    { n: 'Dejarlo como está',
+      p: ['Un solo desarrollador que prueba a mano tras desplegar'],
+      c: ['Las caídas fuera de un despliegue pasan desapercibidas'] }
+  ],
+  ev: ['<code>infrastructure/prod/deploy.sh:26</code>: la salud solo se consulta durante el despliegue', '<code>deploy.sh:12-14</code>: con cambios sin commit, avisa y continúa', '<code>deploy.sh:19,22</code>: borra la carpeta anterior y limpia las imágenes antiguas', 'No existen <code>.github/</code> ni <code>.husky/</code>: no hay integración continua de ningún tipo'],
+  steps: ['Dar de alta un vigilante gratuito contra la ruta de salud', 'Que la copia diaria avise al terminar, para detectar también copias que fallan', 'Añadir <code>npm run typecheck && npm test</code> al principio de <code>deploy.sh</code>', 'Etiquetar la imagen con la revisión y conservar la anterior']
+},
+{
+  id: 'P5', kind: 'main', area: 'Experiencia de uso', view: 'Usuario', impact: 3, effort: 6, effortTxt: 'Medio día a un día', cert: 'Confirmado',
+  title: 'Corregir los gramos a mano cuesta más que pedírselo al chat',
+  one: 'Solo hay botones de −10 y +10 g. Pasar de 150 a 300 g son quince toques, los rápidos se pierden, y cada uno cuenta como una corrección completa.',
+  why: `«Registro automático, corrección después» es la promesa central del producto. Hoy la corrección manual es lenta e imprecisa. Además, cada toque se guarda como una corrección independiente, y a la tercera se lanza el agente de aprendizaje: gasta API estudiando pasos intermedios como «150→160».`,
+  opts: [
+    { n: 'Campo numérico al tocar los gramos, y botones que envían un único cambio al terminar', rec: true,
+      p: ['Corregir pasa a ser un gesto', 'El aprendizaje recibe la corrección real (150→300), no quince intermedias', 'Menos llamadas al servidor y al modelo'],
+      c: ['Introduce un valor provisional en pantalla antes de guardar, algo que la guía de la web desaconseja en general', 'Hay que decidir qué pasa si se sale sin confirmar'] },
+    { n: 'Mantener los botones, pero agrupar los toques en un solo envío',
+      p: ['Cambio pequeño', 'Arregla los toques perdidos y el ruido en el aprendizaje'],
+      c: ['Siguen siendo quince toques para un cambio grande'] },
+    { n: 'Dejarlo como está',
+      p: ['Los botones evitan teclear en el móvil'],
+      c: ['El usuario acaba corrigiendo por chat, que tarda y cuesta un turno'] }
+  ],
+  ev: ['<code>apps/web/components/MealCard.tsx:118,123</code>: <code>item.grams - 10</code> y <code>item.grams + 10</code>, calculados sobre el valor del servidor', 'Cada toque es una petición que crea una fila de corrección (<code>services/src/meals.ts:110-112</code>) y puede lanzar el aprendizaje (<code>apps/api/src/routes/dashboard.ts:60</code>)', 'Botones de 30 px; lo recomendado para el dedo son 44', 'Cambiar el alimento o añadir un ingrediente solo se puede por chat'],
+  steps: ['Valor provisional local en la tarjeta mientras se edita', 'Campo numérico con teclado de números', 'Un único envío al confirmar o tras una pausa', 'Test de la lógica, como ya se hace con <code>chatLogic</code> y <code>micLogic</code>', 'Más adelante: «Cambiar alimento» reutilizando lo que ya existe en servicios']
+},
+{
+  id: 'P6', kind: 'main', area: 'Experiencia de uso', view: 'Usuario', impact: 2, effort: 3, effortTxt: '2-3 horas', cert: 'Confirmado',
+  title: 'Cuando algo falla, la app se queda en «Cargando…» o en blanco',
+  one: 'El panel no muestra los errores de carga, el chat queda vacío si no puede leer el historial, y el error del agente remite a unos registros que el usuario normal no ve.',
+  why: `Ante cualquier caída, el usuario no sabe si la app está rota, va lenta o ha perdido sus datos. No hay botón de reintentar ni aviso de que no hay conexión.`,
+  opts: [
+    { n: 'Mensaje de error con reintento, texto pensado para el usuario y aviso «Sin conexión»', rec: true,
+      p: ['Sin riesgo: solo añade estados que hoy no existen', 'Reduce las consultas del tipo «¿se ha roto?»', 'El texto técnico actual se puede conservar para el administrador'],
+      c: ['Un componente más que mantener'] },
+    { n: 'Solo cambiar el texto del error del agente',
+      p: ['Diez minutos'],
+      c: ['El «Cargando…» eterno sigue ahí'] },
+    { n: 'Dejarlo como está',
+      p: ['La app nació para un administrador, que sí tiene los registros'],
+      c: ['Dos de los tres usuarios no son administradores'] }
+  ],
+  ev: ['<code>apps/web/components/DashboardView.tsx:388</code>: muestra «Cargando…» mientras no haya datos, sin mirar si hubo error', '<code>apps/api/src/routes/chat.ts:90</code>: «No he podido responder. Mira los logs en Observabilidad.»', 'En todo el frontend no se consulta el estado de la conexión'],
+  steps: ['Componente común de error con botón de reintentar, para panel y chat', 'Texto del agente: «No he podido procesarlo. Tu mensaje está guardado; vuelve a intentarlo.»', 'Aviso superior al perder la conexión']
+},
+{
+  id: 'P7', kind: 'main', area: 'Datos', view: 'Técnico', impact: 3, effort: 3, effortTxt: '2-3 horas', cert: 'Confirmado',
+  title: 'El catálogo común acepta estimaciones sin comprobar y rechaza todo lo que lleva alcohol',
+  one: 'Un alimento estimado por el modelo entra sin verificar que sus calorías cuadren con sus macros, y queda fijado para todos. El filtro que sí existe descarta cerveza y vino por error.',
+  why: `El catálogo es compartido: un valor mal estimado se reutiliza en cada registro posterior, de cualquier usuario, sin aviso. Y como el filtro no cuenta las calorías del alcohol, las bebidas alcohólicas nunca se importan de fuentes fiables y acaban entrando justo por la vía que no se comprueba.`,
+  opts: [
+    { n: 'Pasar el mismo filtro de coherencia a las estimaciones y enseñarle a contar el alcohol', rec: true,
+      p: ['Reutiliza una función que ya existe y tiene tests', 'El agente recibe el rechazo y puede rectificar en el mismo turno', 'Cerveza y vino pasan a importarse con datos reales'],
+      c: ['Algún turno necesitará un reintento, con su pequeño coste', 'Hay que listar una vez los alimentos estimados que ya son incoherentes'] },
+    { n: 'Recalcular las calorías a partir de los macros en vez de rechazar',
+      p: ['Nunca falla, sin reintentos'],
+      c: ['Corrige en silencio: si los macros eran lo equivocado, el error se queda'] },
+    { n: 'Dejarlo como está',
+      p: ['El administrador puede corregir alimentos a mano'],
+      c: ['Nada avisa de cuáles están mal'] }
+  ],
+  ev: ['<code>services/src/catalog.ts:164-170</code>: el alta de alimentos estimados no llama a <code>isCoherent</code>; si el nombre existe, «NO se pisa: se reutiliza»', '<code>services/src/research.ts:30-36</code>: el filtro solo suma 4·proteína + 4·hidratos + 9·grasa', 'Cerveza de la semilla: 43 kcal declaradas frente a 16,4 por macros. Diferencia de 26,6, por encima de la holgura de 20: rechazada', 'Solo se validan rangos amplios (<code>shared/src/inputs.ts:5-15</code>)', 'Sin comprobar: cuántos alimentos incoherentes hay ya en la base de datos'],
+  steps: ['Añadir el alcohol (7 kcal por gramo) a <code>isCoherent</code>, con el dato de Open Food Facts', 'Llamar al filtro en el alta de alimentos estimados', 'Tests para cerveza, vino y una estimación incoherente', 'Consulta única para listar y revisar los estimados que no cuadran']
+},
+{
+  id: 'P8', kind: 'main', area: 'Agentes', view: 'Técnico', impact: 3, effort: 2, effortTxt: '2 horas y unos 2 $', cert: 'Confirmado',
+  title: 'El banco de pruebas de fotos existe, pero no frena ningún cambio',
+  one: 'El último resultado acertó 3 de 8 con un 98 % de error medio en gramos, por encima de su propio umbral del 50 %. Desde entonces los prompts han cambiado sin volver a medirse.',
+  why: `Los gramos son el dato principal de la app. Con tan pocas fotos y resultados tan variables (la misma ensaladilla dio 85 g y 250 g; pesaba 55), no se puede saber si un cambio de prompt mejora o empeora. La norma «cambiar prompts = pasar el eval antes» está escrita, pero nada la hace cumplir.`,
+  opts: [
+    { n: 'Ampliar los casos con las correcciones reales de los usuarios y repetir cada foto tres veces', rec: true,
+      p: ['Cada corrección de gramos en una foto ya es un caso con su valor real: no hay que pesar nada', 'Con 15-20 casos y tres repeticiones, las diferencias dejan de ser ruido', 'Es la tarea NUT-001, pendiente desde el 23-11'],
+      c: ['Unos 2 $ por pasada completa', 'Las correcciones de usuario son aproximadas, no de báscula'] },
+    { n: 'Solo añadir un aviso al hacer commit si cambian los prompts sin resultado nuevo',
+      p: ['Recuerda la norma en el momento justo'],
+      c: ['Con el banco actual, pasar la prueba no demuestra gran cosa'] },
+    { n: 'Dejarlo como está',
+      p: ['No gasta API'],
+      c: ['Cada cambio en los agentes es una apuesta a ciegas'] }
+  ],
+  ev: ['<code>harness/evals/results/2026-11-26-11-04-v2-foto-siempre.json</code>: 3 de 8, error medio 0,978, 36 s y 0,033 $ por foto', '<code>harness/evals/run.ts:106</code>: sale con error si el error medio supera 0,5', '<code>harness/CLAUDE.md:51</code>: «Cambiar prompts, skills o modelos = pasar el eval antes»', 'Cambios sin commit y sin medición posterior en <code>orchestrator.md</code>, <code>food-research.md</code> y <code>nutritionServer.ts</code>', 'El banco no cubre texto, correcciones ni comidas hipotéticas'],
+  steps: ['Exportar como casos las fotos corregidas por los usuarios', 'Tres repeticiones siempre, y mirar la mediana además de la media', 'Añadir tres o cuatro casos de texto, incluido uno hipotético («¿y si ceno pizza?»)', 'Aviso al hacer commit si cambia <code>harness/workspace/</code> sin un resultado más reciente']
+},
+{
+  id: 'P9', kind: 'main', area: 'Privacidad', view: 'Negocio', impact: 2, effort: 8, effortTxt: '1 día', cert: 'Confirmado',
+  title: 'Hay datos de salud de tres personas y no se puede borrar ni exportar una cuenta',
+  one: 'No existe forma de eliminar un usuario ni de entregarle sus datos, y la entrada no informa de qué se guarda ni a quién se envía.',
+  why: `Comidas, fotos y voz son datos de salud. Mientras los usuarios sean del círculo cercano, la exposición es pequeña. En cuanto entre alguien de fuera, informar y poder borrar pasan a ser obligación, y hoy borrar a alguien exige SQL a mano. El juez externo, además, trae al portátil fotos de todos los usuarios.`,
+  opts: [
+    { n: 'Comando de borrado, exportación y un aviso breve en la entrada', rec: true,
+      p: ['La base de datos ya borra en cascada: falta sobre todo eliminar las fotos', 'Deja el producto listo para invitar a más gente', 'El aviso son tres frases'],
+      c: ['Un día de trabajo sin efecto visible hoy', 'El borrado es irreversible: necesita confirmación y test'] },
+    { n: 'Solo el comando de borrado y limitar el juez externo a los turnos del administrador',
+      p: ['Medio día', 'Cubre lo más delicado'],
+      c: ['Sin exportación ni aviso, sigue sin estar listo para terceros'] },
+    { n: 'Aplazarlo hasta que entre alguien de fuera',
+      p: ['El uso puramente doméstico queda fuera del reglamento de protección de datos'],
+      c: ['Es fácil invitar a alguien y olvidarse de esto'] }
+  ],
+  ev: ['<code>services/scripts/users.ts:36-79</code>: comandos lista, crear, password, email, admin y cerrar-sesiones; no hay borrar', 'No aparece «privacidad», «RGPD» ni «consentimiento» en la web ni en la API', '<code>infrastructure/prod/juez-externo.sh</code>: exporta casos y fotos de producción de todos los usuarios al portátil', 'Sin comprobar: si los otros dos usuarios ya están informados de palabra'],
+  steps: ['<code>npm run user -- borrar</code>, con confirmación, que elimine también las fotos', 'Exportación en JSON más las fotos', 'Texto breve en la entrada: qué se guarda y que fotos y texto se envían a Anthropic', 'Juez externo: solo turnos del administrador, o sin datos identificables']
+},
+
+// ---------- Sugerencias menores ----------
+{ id: 'S1', kind: 'minor', area: 'Seguridad', view: 'Técnico', impact: 2, effort: 0.25, effortTxt: '15 minutos', cert: 'Probable',
+  title: 'El panel de trazas local está abierto a toda la wifi',
+  one: 'Langfuse escucha en todas las interfaces con la contraseña de ejemplo que está en git. Cualquiera en la misma red podría leer los mensajes de los usuarios.',
+  why: `Depende de que el fichero real siga con los valores de ejemplo y de que el cortafuegos de Windows deje pasar el puerto: no se ha podido comprobar. El arreglo es tan barato que no merece la pena averiguarlo.`,
+  opts: [{ n: 'Limitar los puertos 3000, 9090 y 3031 al propio equipo y cambiar las contraseñas', rec: true, p: ['Quince minutos, sin efectos secundarios', 'Los servicios vecinos ya están limitados así'], c: ['Deja de poder abrirse Langfuse desde el móvil'] }],
+  ev: ['<code>infrastructure/langfuse/docker-compose.yml:135,246</code>: <code>3000:3000</code> y <code>9090:9000</code> sin <code>127.0.0.1</code>', 'Contraseña de ejemplo en <code>infrastructure/langfuse/langfuse.env.example</code>', 'Producción no incluye Langfuse: solo afecta al portátil'],
+  steps: ['Anteponer <code>127.0.0.1:</code> a esos tres puertos', 'Cambiar las contraseñas en <code>langfuse.env</code>'] },
+{ id: 'S2', kind: 'minor', area: 'Seguridad', view: 'Técnico', impact: 2, effort: 1.5, effortTxt: '1-2 horas', cert: 'Confirmado',
+  title: 'El freno de intentos de contraseña se puede esquivar en local y por el túnel',
+  one: 'El límite de diez fallos se cuenta por IP, y la IP sale de una cabecera que el propio navegador puede falsear.',
+  why: `Afecta a la red de casa y al túnel público de acceso externo. En producción, el servidor web delante probablemente lo impide, pero no se ha probado en vivo.`,
+  opts: [{ n: 'Añadir un segundo freno por email y fiarse solo del último proxy', rec: true, p: ['El freno por email no depende de la IP', 'Cambio pequeño y con test fácil'], c: ['Alguien podría bloquear a propósito la cuenta de otro durante unos minutos'] }],
+  ev: ['<code>apps/api/src/app.ts:27</code>: <code>trustProxy: true</code>', '<code>apps/web/app/api/[...path]/route.ts:10</code>: la web reenvía <code>x-forwarded-for</code> tal como llega', '<code>apps/api/src/lib/auth.ts:76-77</code>: los fallos se cuentan por <code>req.ip</code>'],
+  steps: ['Contador de fallos por email con ventana corta', '<code>trustProxy: 1</code> en lugar de <code>true</code>', 'Máximo de entradas en el mapa de fallos'] },
+{ id: 'S3', kind: 'minor', area: 'Agentes', view: 'Técnico', impact: 2, effort: 6, effortTxt: 'Medio día a un día', cert: 'Confirmado',
+  title: 'Las «fuentes web» de un alimento investigado no se comprueban contra lo que el agente visitó',
+  one: 'El agente entrega direcciones y cifras, y el código hace la media, pero nada verifica que esas páginas se abrieran de verdad en ese turno.',
+  why: `Dos fuentes inventadas pero coherentes entre sí se aceptan como investigadas, van al catálogo de todos y recalculan comidas pasadas. El riesgo real no es un atacante, es el dato inventado.`,
+  opts: [{ n: 'Anotar las páginas realmente visitadas en el turno y rechazar las fuentes que no estén entre ellas', rec: true, p: ['Convierte una petición del prompt en una garantía del código', 'Encaja con el sistema de ganchos que ya se usa para las fotos'], c: ['Más rechazos y algún reintento', 'Es la más laboriosa de las sugerencias'] }],
+  ev: ['<code>harness/src/tools/nutritionServer.ts:119</code>: la única validación de la dirección es que tenga formato de URL', '<code>services/src/research.ts:46-81</code>: filtra repetidas, incoherentes y atípicas, nada más', 'La conversión a 100 g se le pide al modelo en la skill <code>investigar-alimento</code>'],
+  steps: ['Gancho tras cada búsqueda o lectura web que guarde las direcciones del turno', 'Rechazar en <code>save_researched_food</code> las que no consten', 'Que la conversión por ración a 100 g la haga el código'] },
+{ id: 'S4', kind: 'minor', area: 'Agentes', view: 'Técnico', impact: 2, effort: 4, effortTxt: 'Medio día', cert: 'Confirmado',
+  title: 'Las barreras de seguridad de los agentes no tienen ningún test',
+  one: 'El filtro de lectura de fotos, la lista de permisos y el reparto de costes se pueden romper sin que ninguna prueba lo detecte.',
+  why: `Los tests usan un agente simulado que no pasa por esas piezas. El paquete de agentes tiene 3 tests frente a 56 de servicios. Todo esto se puede probar sin gastar API.`,
+  opts: [{ n: 'Tests directos de esas tres piezas y de las herramientas con y sin permisos de administrador', rec: true, p: ['Sin coste de API y sin riesgo', 'Protege justo lo que más daño haría si se rompe'], c: ['Hay que exportar alguna función hoy interna'] }],
+  ev: ['<code>harness/src/runtime/runAgent.ts:134-146</code>: filtro de lectura, sin test', '<code>harness/src/chatTurn.ts:126</code>: en modo simulado se sale en la primera línea', 'Único test del paquete: <code>harness/tests/planTurn.test.ts</code>'],
+  steps: ['Probar el filtro con rutas tramposas', 'Foto fija de los permisos de cada agente', 'Reparto de costes con un ejemplo conocido'] },
+{ id: 'S5', kind: 'minor', area: 'Coste', view: 'Negocio', impact: 2, effort: 1, effortTxt: '1 hora', cert: 'Probable',
+  title: 'Los jueces pueden estar costando tanto como la propia app',
+  one: 'Todo turno con foto se evalúa siempre, con un modelo que vuelve a abrir la imagen, y la mitad de esas notas se revisan con el modelo más caro.',
+  why: `Las fotos son la mayoría de los turnos, así que el muestreo del 30 % ahorra menos de lo que parece. Antes de cambiar nada hay que mirar el reparto real en la pestaña de gasto: no se ha consultado la base de datos.`,
+  opts: [{ n: 'Mirar primero el reparto real; si se confirma, muestrear también las fotos y bajar el segundo juez al 10-20 %', rec: true, p: ['Las correcciones reales de los usuarios ya miden la calidad sin coste', 'No afecta a la experiencia: los jueces corren después de responder'], c: ['Menos notas para calibrar el modelo barato', 'Se decidió a propósito juzgar todas las fotos porque «son las que más enseñan»'] }],
+  ev: ['<code>harness/src/judges/judge.ts:104-105</code>: los turnos con foto se juzgan siempre', '<code>shared/src/models.ts:80-83</code>: modelos por defecto de los jueces', '<code>docs/DECISIONES.md</code> §9 y §22: decisión consciente'],
+  steps: ['Sumar el gasto de los últimos días por tipo de agente', 'Decidir con esa cifra'] },
+{ id: 'S6', kind: 'minor', area: 'Experiencia de uso', view: 'Usuario', impact: 2, effort: 3, effortTxt: '2-3 horas', cert: 'Confirmado',
+  title: 'Mandar una foto son 20-35 segundos mirando un texto que parpadea',
+  one: 'No se ve en qué paso va, cuánto lleva, ni que se puede salir de la app y volver.',
+  why: `Es el recorrido principal. No acorta la espera (eso es la tarea NUT-005), pero la hace llevadera con datos que ya llegan a la pantalla.`,
+  opts: [{ n: 'Barra de pasos (foto, alimentos, registrado, respuesta) y aviso «puedes salir» a partir de 8 segundos', rec: true, p: ['Usa los avisos de estado que ya se envían', 'La recuperación al volver ya funciona: solo falta decirlo'], c: ['No reduce el tiempo real'] }],
+  ev: ['<code>apps/web/components/ChatView.tsx:344,417</code>: burbuja con animación y un texto de estado', 'Mediana de 20 s y percentil 90 de 34 s en producción (<code>docs/plan-mejoras-2026-11-26.html</code>)'],
+  steps: ['Componente de pasos alimentado por los eventos existentes', 'Contador de segundos y aviso tras 8'] },
+{ id: 'S7', kind: 'minor', area: 'Experiencia de uso', view: 'Usuario', impact: 2, effort: 3, effortTxt: '2-3 horas', cert: 'Confirmado',
+  title: 'El panel compara con un objetivo que el usuario nunca eligió y no resume la semana',
+  one: 'Todo usuario nuevo recibe 2.200 kcal de serie, sin aviso. La semana se muestra en barras, sin decir cuántos días se cumplió.',
+  why: `Un usuario nuevo ve «Faltan 1.400 kcal» sobre una cifra que no es suya. Y «¿voy bien esta semana?» exige leer siete barras.`,
+  opts: [{ n: 'Aviso «objetivo genérico: completa tu ficha» y una línea de resumen semanal', rec: true, p: ['Una línea, no otro gráfico', 'Los datos ya llegan a la pantalla'], c: ['El recuento de días debe calcularlo el servidor, no la web, para respetar las reglas del proyecto'] }],
+  ev: ['<code>services/src/auth.ts:110</code>: objetivo de serie 2200 / 150 / 230 / 70', '<code>apps/web/components/DashboardView.tsx:317-338</code>: la semana solo muestra barras y media'],
+  steps: ['Aviso mientras el objetivo sea el de serie', 'Resumen: días dentro de objetivo y proteína media'] },
+{ id: 'S8', kind: 'minor', area: 'Experiencia de uso', view: 'Usuario', impact: 1, effort: 1, effortTxt: '1 hora', cert: 'Confirmado',
+  title: 'El texto gris pequeño se lee mal al sol y el icono de la app instalada no está preparado',
+  one: 'El gris del tema claro no llega al contraste mínimo recomendado, y solo hay un icono vectorial que el iPhone no acepta en la pantalla de inicio.',
+  why: `Dos retoques de apariencia con efecto directo en el uso diario en el móvil.`,
+  opts: [{ n: 'Oscurecer un punto el gris y añadir los iconos en los tamaños habituales', rec: true, p: ['Una línea de estilo y tres imágenes', 'Sin riesgo'], c: ['El gris suave viene de la maqueta aprobada: conviene verlo antes de darlo por bueno'] }],
+  ev: ['<code>apps/web/app/globals.css:7</code>: <code>--muted: #898781</code>, contraste aproximado de 3,6 frente al 4,5 recomendado', '<code>apps/web/app/manifest.ts:5-8</code>: un único icono SVG'],
+  steps: ['Probar un gris cercano a <code>#6f6d68</code>', 'Iconos de 192 y 512 px, versión adaptable y el de Apple'] },
+{ id: 'S9', kind: 'minor', area: 'Datos', view: 'Técnico', impact: 2, effort: 0.5, effortTxt: '30 minutos', cert: 'Confirmado',
+  title: 'Relanzar la carga inicial pisa los alimentos que corrigió el administrador',
+  one: 'La semilla sobrescribe los valores de cualquier alimento con su mismo nombre, sin mirar si se había corregido y sin recalcular las comidas ya guardadas.',
+  why: `Es probable que ocurra pronto: la forma de cargar en producción los nuevos datos de fibra y sal del catálogo base es precisamente relanzar la semilla.`,
+  opts: [{ n: 'Que la semilla solo actualice los alimentos que siguen siendo del catálogo original', rec: true, p: ['Conviene hacerlo antes de desplegar la migración pendiente', 'Cambio de pocas líneas'], c: ['Una errata corregida en la semilla ya no llegaría a un alimento que alguien tocó'] }],
+  ev: ['<code>database/prisma/seed.ts:84-88</code>: <code>upsert</code> con <code>update: values</code>, sin mirar el origen'],
+  steps: ['Condicionar la actualización al origen del alimento', 'En los demás, rellenar solo los datos extra vacíos'] },
+{ id: 'S10', kind: 'minor', area: 'Proceso', view: 'Técnico', impact: 1, effort: 0.5, effortTxt: '30 minutos', cert: 'Confirmado',
+  title: 'La documentación dice que la nube «aún no está decidida», pero producción lleva una semana en Oracle',
+  one: 'La guía principal y el registro de decisiones siguen hablando de elegir entre Google y Oracle.',
+  why: `Las guías las leen también los agentes de desarrollo: una regla desfasada les lleva a diseñar para dos nubes y a mantener piezas que nadie usa.`,
+  opts: [{ n: 'Anotar la decisión real y qué haría falta para cambiarla', rec: true, p: ['Media hora, sin tocar código', 'Mantener la configuración por variables de entorno sigue siendo sensato'], c: ['Ninguno relevante'] }],
+  ev: ['<code>CLAUDE.md:35</code>: «aún no está decidido»', '<code>docs/DECISIONES.md:113</code>: «14. Nube sin decidir»', '<code>infrastructure/CLAUDE.md:22</code>: «Producción: Oracle Cloud (desde el 22-11-2026)»'],
+  steps: ['Nueva entrada en <code>DECISIONES.md</code>', 'Actualizar la regla 6 y la tabla de carpetas de <code>CLAUDE.md</code>'] }
+];
+
+const AREAS = [...new Set(ITEMS.map(i => i.area))];
+const state = { view: 'Todas', area: 'Todas', kind: 'main', sort: 'prio' };
+const DEC_KEY = 'auditoria-nutrition-2026-11-28';
+let decisions = {};
+try { decisions = JSON.parse(localStorage.getItem(DEC_KEY) || '{}'); } catch (e) {}
+const saveDec = () => { try { localStorage.setItem(DEC_KEY, JSON.stringify(decisions)); } catch (e) {} };
+
+function pills(el, values, key) {
+  el.innerHTML = '';
+  values.forEach(([val, label]) => {
+    const b = document.createElement('button');
+    b.className = 'pill'; b.textContent = label; b.style.marginRight = '6px';
+    b.setAttribute('aria-pressed', state[key] === val);
+    b.onclick = () => { state[key] = val; renderFilters(); render(); };
+    el.appendChild(b);
+  });
+}
+function renderFilters() {
+  pills(document.getElementById('f-view'), [['Todas', 'Todas'], ...VIEWS.map(v => [v, v])], 'view');
+  pills(document.getElementById('f-area'), [['Todas', 'Todas'], ...AREAS.map(a => [a, a])], 'area');
+  pills(document.getElementById('f-kind'), [['main', 'Propuestas principales'], ['minor', 'Sugerencias menores'], ['all', 'Todo']], 'kind');
+}
+const li = xs => xs.map(x => '<li>' + x + '</li>').join('');
+
+function card(it) {
+  const d = decisions[it.id] || {};
+  const opts = it.opts.map(o =>
+    '<div class="opt' + (o.rec ? ' rec' : '') + '"><b>' + o.n + (o.rec ? '<span class="tag">Recomendada</span>' : '') + '</b>' +
+    '<div class="pc"><div class="p"><ul>' + li(o.p) + '</ul></div><div class="c"><ul>' + li(o.c) + '</ul></div></div></div>').join('');
+  const el = document.createElement('details');
+  el.className = 'card' + (it.kind === 'minor' ? ' minor' : '');
+  el.innerHTML =
+    '<summary><span class="num">' + it.id.replace('P', '').replace('S', 's') + '</span><div>' +
+      '<div class="ttl">' + it.title + '</div><div class="one">' + it.one + '</div>' +
+      '<div class="chips"><span class="chip">' + it.area + '</span><span class="chip">' + it.view + '</span>' +
+      '<span class="chip ' + (it.impact === 3 ? 'hi' : it.impact === 2 ? 'md' : '') + '">' + IMP[it.impact] + '</span>' +
+      '<span class="chip">' + it.effortTxt + '</span>' +
+      '<span class="chip ' + (it.cert === 'Confirmado' ? 'ok' : 'md') + '">' + it.cert + '</span>' +
+      (d.choice ? '<span class="dec-chip">' + d.choice + '</span>' : '') + '</div></div><span class="chev"></span></summary>' +
+    '<div class="body"><h3>Por qué importa</h3><p>' + it.why + '</p>' +
+      '<h3>' + (it.opts.length > 1 ? 'Opciones, con pros y contras' : 'Propuesta, con pros y contras') + '</h3><div class="opts">' + opts + '</div>' +
+      '<details class="deep"><summary>Evidencia en el código</summary><ul>' + li(it.ev) + '</ul></details>' +
+      '<details class="deep"><summary>Pasos para hacerlo</summary><ol>' + li(it.steps) + '</ol></details>' +
+      '<div class="decide"><span class="lbl">Mi decisión:</span>' +
+        ['Hacer', 'Aplazar', 'Descartar'].map(c => '<button class="pill" data-c="' + c + '" aria-pressed="' + (d.choice === c) + '">' + c + '</button>').join('') +
+        '<input type="text" placeholder="Nota: por qué, cuándo, qué opción…" aria-label="Nota de la decisión"></div></div>';
+  const input = el.querySelector('.decide input');
+  input.value = d.note || '';
+  input.oninput = () => { decisions[it.id] = { ...(decisions[it.id] || {}), note: input.value }; saveDec(); };
+  el.querySelectorAll('.decide .pill').forEach(b => b.onclick = () => {
+    const cur = decisions[it.id] || {};
+    cur.choice = cur.choice === b.dataset.c ? '' : b.dataset.c;
+    decisions[it.id] = cur; saveDec();
+    el.querySelectorAll('.decide .pill').forEach(x => x.setAttribute('aria-pressed', x.dataset.c === cur.choice));
+    let chip = el.querySelector('.dec-chip');
+    if (!cur.choice) { if (chip) chip.remove(); return; }
+    if (!chip) { chip = document.createElement('span'); chip.className = 'dec-chip'; el.querySelector('.chips').appendChild(chip); }
+    chip.textContent = cur.choice;
+  });
+  return el;
+}
+
+function render() {
+  let xs = ITEMS.filter(i =>
+    (state.view === 'Todas' || i.view === state.view) &&
+    (state.area === 'Todas' || i.area === state.area) &&
+    (state.kind === 'all' || i.kind === state.kind));
+  const idx = i => ITEMS.indexOf(i);
+  const sorts = {
+    prio: (a, b) => idx(a) - idx(b),
+    impact: (a, b) => b.impact - a.impact || a.effort - b.effort,
+    effort: (a, b) => a.effort - b.effort || b.impact - a.impact,
+    area: (a, b) => a.area.localeCompare(b.area, 'es') || idx(a) - idx(b)
+  };
+  xs.sort(sorts[state.sort]);
+  const list = document.getElementById('list');
+  list.innerHTML = '';
+  if (!xs.length) list.innerHTML = '<div class="empty">Nada con esos filtros. Prueba con «Todo» en Mostrar.</div>';
+  xs.forEach(i => list.appendChild(card(i)));
+  const hours = xs.reduce((s, i) => s + i.effort, 0);
+  document.getElementById('count').textContent = xs.length + ' de ' + ITEMS.length + ' · unas ' + Math.round(hours) + ' h de trabajo';
+}
+
+document.getElementById('sort').onchange = e => { state.sort = e.target.value; render(); };
+document.getElementById('openall').onclick = () => document.querySelectorAll('.card').forEach(c => c.open = true);
+document.getElementById('closeall').onclick = () => document.querySelectorAll('.card').forEach(c => c.open = false);
+document.getElementById('theme').onclick = () => {
+  const r = document.documentElement;
+  const dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  r.dataset.theme = dark ? 'light' : 'dark';
+};
+document.getElementById('copy').onclick = async () => {
+  const lines = ['# Decisiones sobre la auditoría de Nutrition AI (28-11-2026)', ''];
+  ITEMS.forEach(i => {
+    const d = decisions[i.id];
+    if (d && (d.choice || d.note)) lines.push('- **' + (d.choice || 'Sin decidir') + '** · ' + i.title + ' (' + i.area + ', ' + i.effortTxt + ')' + (d.note ? ' — ' + d.note : ''));
+  });
+  const msg = document.getElementById('copied');
+  if (lines.length === 2) { msg.textContent = 'Aún no has marcado ninguna decisión.'; return; }
+  try { await navigator.clipboard.writeText(lines.join('\n')); msg.textContent = 'Copiado: pégalo en DECISIONES.md o en una tarea.'; }
+  catch (e) { msg.textContent = 'No se pudo copiar automáticamente.'; }
+};
+
+renderFilters();
+render();
+</script>
+</body>
+</html>
