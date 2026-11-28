@@ -20,6 +20,7 @@ for (const f of files) {
   const res = await stt.transcribe(await readFile(f), '');
   const total = Date.now() - t;
   console.log(`\n${path.basename(f)} · ${res.audioSeconds.toFixed(1)} s de audio · decodificar ${res.ms} ms (x${(res.audioSeconds / (res.ms / 1000)).toFixed(1)} tiempo real) · total ${total} ms`);
+  console.log(`  volumen ${res.rmsDb} dB (pico ${res.peakDb}) · caída entre bandas ${res.bandDropDb} dB${res.narrowband ? ' → calidad de llamada' : ''}${res.reason ? ` · vacío por: ${res.reason}` : ''}${res.rejectedText ? ` · descartado: «${res.rejectedText}»` : ''}`);
   console.log(`  «${res.text}»`);
   t = Date.now();
 }

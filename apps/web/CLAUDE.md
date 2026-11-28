@@ -9,7 +9,8 @@ Móvil primero. Una sola página con cuatro pestañas (Chat, Dashboard, Modelos,
 - `app/login/page.tsx` — pantalla de entrada. `proxy.ts` manda a ella si no hay cookie; la validez la decide la API.
 - `components/AccountMenu.tsx` — menú de cuenta (cambiar contraseña, cerrar sesión). Modelos y Monitor solo se ven siendo admin (`useMe`).
 - `components/ChatView.tsx` — conversación, fotos y artefactos (tarjetas, respuestas rápidas, propuestas de regla).
-- `components/MicButton.tsx` — nota de voz al estilo WhatsApp (mantener, soltar, deslizar para cancelar). El texto va a la caja, no se envía solo. Sale en lugar de ➤ con la caja vacía; oculto si la API no tiene voz.
+- `components/MicButton.tsx` — nota de voz: un toque graba sin dedo y otro termina; mantener pulsado también vale (soltar transcribe, deslizar cancela). El texto va a la caja, no se envía solo. Va siempre en el extremo derecho y no cambia de tamaño. Oculto si la API no tiene voz.
+- `lib/micStream.ts` — abre el micro (el del teléfono si hay un Bluetooth conectado) y lo deja abierto 20 s. `lib/micLogic.ts` — sus reglas puras (qué micro, qué significa soltar, mensajes de nota vacía), con tests.
 - `components/DashboardView.tsx` — objetivos, gráficos del día, semana, peso y comidas.
 - `components/ProfileCard.tsx` — ficha del usuario y objetivo sugerido frente al vigente (Dashboard → Tú).
 - `components/MealCard.tsx` — la tarjeta de comida, **la misma** en chat y dashboard.

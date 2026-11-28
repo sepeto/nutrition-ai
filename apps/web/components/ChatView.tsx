@@ -187,7 +187,11 @@ export function ChatView() {
   const waitingRef = useRef<{ known: Set<string>; text: string; hadPhotos: boolean } | null>(null);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [recording, setRecording] = useState(false);
-  const onActive = useCallback((a: boolean) => setRecording(a), []);
+  // Al empezar una nota nueva se borra el aviso de la anterior: si no, parecía que seguía fallando.
+  const onActive = useCallback((a: boolean) => {
+    setRecording(a);
+    if (a) setError('');
+  }, []);
   // La nota de voz se añade a lo que ya hubiera escrito, y se queda en la caja para revisarla antes de enviar.
   const onVoice = useCallback((t: string) => setText((prev) => appendDictation(prev, t)), []);
 
@@ -388,9 +392,10 @@ export function ChatView() {
   const preparing = photos.some((p) => p.status === 'preparing');
   const blocked = sendBlocker({ text, photos, pending: !!pending, sending: false, recording }) !== null;
   // Como en WhatsApp: con la caja vacía, micrófono (también con fotos: 🎤 y ➤ a la vez); con texto, solo enviar.
-  // Mientras se graba, la capa del micro ocupa la fila y ➤ se oculta. Si no hay voz en el servidor, MicButton no pinta nada.
+  // El micro va siempre en el extremo derecho y ➤ (si lo hay) a su izquierda: al empezar a grabar no se mueve nada,
+  // la capa del micro tapa la fila y ➤ queda debajo, desactivado. Si no hay voz en el servidor, MicButton no pinta nada.
   const showMic = !text.trim() || recording;
-  const showSend = (text.trim() || photos.length > 0) && !recording;
+  const showSend = text.trim() || photos.length > 0;
   return (
     <div className="flex h-full flex-col">
       <div ref={listRef} className="mx-auto flex w-full max-w-[760px] flex-1 flex-col gap-3 overflow-y-auto p-4">
@@ -451,10 +456,10 @@ export function ChatView() {
             autoComplete="off"
             aria-label="Mensaje"
           />
-          {showMic && <MicButton onText={onVoice} onError={setError} onActive={onActive} />}
           {showSend && (
             <button className="grid h-11 w-11 flex-none place-items-center rounded-full bg-accent text-[19px] text-accent-ink disabled:opacity-50" disabled={blocked} aria-label={preparing ? 'Preparando la foto' : 'Enviar'}>➤</button>
           )}
+          {showMic && <MicButton onText={onVoice} onError={setError} onActive={onActive} />}
         </div>
       </form>
     </div>

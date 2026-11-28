@@ -32,10 +32,11 @@ export async function speechRoutes(app: FastifyInstance, opts: { stt: SpeechToTe
     }
     try {
       const r = await stt.transcribe(audio, part.mimetype);
-      const line = { ...info, audioSeconds: Math.round(r.audioSeconds * 10) / 10, ms: r.ms, chars: r.text.length, peakDb: r.peakDb, rmsDb: r.rmsDb, voiceFile: r.debugFile };
+      const line = { ...info, audioSeconds: Math.round(r.audioSeconds * 10) / 10, ms: r.ms, chars: r.text.length, peakDb: r.peakDb, rmsDb: r.rmsDb, bandDropDb: r.bandDropDb, narrowband: r.narrowband || undefined, voiceFile: r.debugFile };
       if (r.text) req.log.info(line, 'nota de voz');
-      else req.log.warn({ ...line, hint: (r.peakDb ?? 0) < -40 ? 'audio casi mudo: el micrófono no captó voz' : r.audioSeconds < 0.3 ? 'audio vacío o demasiado corto' : 'hay sonido pero el modelo no reconoció palabras' }, 'nota de voz sin texto');
-      return { text: r.text, audioSeconds: r.audioSeconds, ms: r.ms };
+      else req.log.warn({ ...line, reason: r.reason, rejectedText: r.rejectedText, hint: r.reason === 'silence' ? 'audio casi mudo o vacío: no se pasó al modelo' : r.rejectedText ? 'el modelo devolvió muletillas o inglés: descartado' : r.narrowband ? 'audio en calidad de llamada (Bluetooth): el modelo no reconoció palabras' : 'hay sonido pero el modelo no reconoció palabras' }, 'nota de voz sin texto');
+      // `reason` y `narrowband` le sirven a la web para explicar por qué una nota salió vacía.
+      return { text: r.text, reason: r.reason, narrowband: r.narrowband, audioSeconds: r.audioSeconds, ms: r.ms };
     } catch (e) {
       const voiceFile = e instanceof SpeechError ? e.debugFile : undefined;
       req.log.error({ ...info, voiceFile, err: e instanceof Error ? e.message : String(e) }, 'nota de voz: fallo al transcribir');

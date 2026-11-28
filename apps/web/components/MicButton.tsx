@@ -1,17 +1,22 @@
 'use client';
-// Botón de nota de voz al estilo WhatsApp: mantener pulsado graba, soltar transcribe, deslizar a la izquierda cancela
-// y deslizar hacia arriba fija la grabación (sigue sin dedo, con botones para terminar o descartar).
+// Botón de nota de voz. Dos formas de usarlo, las dos valen siempre:
+//  · Un toque: empieza a grabar sin dedo; otro toque (■) termina y transcribe. 🗑 descarta.
+//  · Mantener pulsado, como en WhatsApp: soltar transcribe, deslizar a la izquierda cancela, deslizar arriba fija.
 // El texto vuelve a la caja del chat (`onText`) para revisarlo antes de enviar: nunca se envía solo.
+// Nada de lo que pinta cambia de tamaño ni empuja a los vecinos: el botón no se mueve mientras se graba.
 import { useEffect, useRef, useState } from 'react';
 import useSWR from 'swr';
 import { fetcher } from '@/lib/api';
 import { clog, describeError, newClientId } from '@/lib/clientLog';
+import { emptyNoteMessage, MIN_MS, onRelease } from '@/lib/micLogic';
+import { acquireMic, releaseMic } from '@/lib/micStream';
 
 const CANCEL_PX = 80; // lo que hay que deslizar a la izquierda para descartar
 const LOCK_PX = 70; // lo que hay que deslizar hacia arriba para fijar la grabación
-const MIN_MS = 400; // un toque corto no es una nota de voz
 const MAX_MS = 120_000; // el servidor no admite más de 2 minutos
+const TAIL_MS = 250; // se sigue grabando un instante tras soltar: si no, se pierde la última sílaba
 const TRANSCRIBE_TIMEOUT_MS = 30_000; // sin límite, «Transcribiendo…» se quedaba colgado y ➤ no volvía
+const ENABLED_KEY = 'nutrition.voz'; // recuerda que el servidor tiene voz: el botón sale al instante, sin esperar a la red
 
 /** Formato que sepa grabar este navegador: webm/opus en Android y escritorio, mp4/aac en iPhone. */
 function pickMime(): string | undefined {
@@ -27,7 +32,7 @@ const vibrate = (ms: number) => {
   }
 };
 
-/** `preparing`: pulsado, pero el micro aún no graba (permiso, arranque del grabador: 0,3-1 s en Android). */
+/** `preparing`: pulsado, pero el micro aún no graba (permiso, arranque del grabador). */
 type State =
   | { kind: 'idle' }
   | { kind: 'preparing' }
@@ -44,22 +49,34 @@ interface Rec {
   since: number;
   pressedAt: number;
   started: boolean;
-  released: boolean;
-  /** Ya se pidió parar: MAX_MS, soltar y ocultar la pestaña no deben llamar a stop() dos veces. */
+  /** Ya se pidió parar: MAX_MS, soltar y ocultar la pestaña no deben parar dos veces. */
   stopped: boolean;
   cancelled: boolean;
   locked: boolean;
-  /** Tras fijar, el primer «soltar» es el del propio gesto y no para la grabación. */
+  /** Con la grabación fijada: el dedo ya se levantó, el siguiente toque la termina. */
   fingerUp: boolean;
   reason?: string;
   id: string;
 }
 
+/** Fuera del componente: lo usan efectos que se montan antes de que el botón llegue a pintarse. */
+const recordedMs = (r: Rec) => (r.started ? Date.now() - r.since : 0);
+
 export function MicButton({ onText, onError, onActive }: { onText: (t: string) => void; onError: (m: string) => void; onActive: (active: boolean) => void }) {
   const { data } = useSWR<{ enabled: boolean }>('/api/transcribe', fetcher, { revalidateOnFocus: false });
+  const [remembered, setRemembered] = useState(false);
   const [state, setState] = useState<State>({ kind: 'idle' });
   const [now, setNow] = useState(0);
   const rec = useRef<Rec | null>(null);
+
+  useEffect(() => {
+    try {
+      if (data) localStorage.setItem(ENABLED_KEY, data.enabled ? '1' : '0');
+      else setRemembered(localStorage.getItem(ENABLED_KEY) === '1');
+    } catch {
+      /* sin almacenamiento: el botón sale cuando responda el servidor */
+    }
+  }, [data]);
 
   useEffect(() => onActive(state.kind !== 'idle'), [state.kind, onActive]);
   useEffect(() => {
@@ -71,42 +88,47 @@ export function MicButton({ onText, onError, onActive }: { onText: (t: string) =
     return () => clearInterval(t);
   }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Pantalla bloqueada o cambio de app a mitad: se cierra la grabación guardando lo que haya (antes llegaba vacía).
+  // Pantalla bloqueada o cambio de app a mitad: se cierra la grabación guardando lo que haya.
   useEffect(() => {
     const onHidden = () => {
       const r = rec.current;
       if (document.visibilityState !== 'hidden' || !r || r.stopped) return;
-      if (r.started && Date.now() - r.since >= MIN_MS) stop(false, 'pestaña oculta: se transcribe lo grabado');
+      if (recordedMs(r) >= MIN_MS) stop(false, 'pestaña oculta: se transcribe lo grabado');
       else stop(true, 'pestaña oculta antes de tener audio');
     };
     document.addEventListener('visibilitychange', onHidden);
     return () => document.removeEventListener('visibilitychange', onHidden);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Si el componente desaparece a mitad (cambio de pestaña de la app), se apaga el micro.
+  // Si el componente desaparece a mitad de una grabación (cambio de pestaña de la app), se apaga el micro.
   useEffect(() => () => {
-    rec.current?.stream?.getTracks().forEach((t) => t.stop());
+    const r = rec.current;
+    if (r) {
+      r.stopped = true;
+      r.cancelled = true;
+      rec.current = null;
+      releaseMic(r.stream, false);
+    }
     onActive(false);
   }, [onActive]);
 
-  if (!data?.enabled || typeof window === 'undefined' || !navigator.mediaDevices?.getUserMedia || !pickMime()) return null;
+  if (!(data?.enabled ?? remembered) || typeof window === 'undefined' || !navigator.mediaDevices?.getUserMedia || !pickMime()) return null;
 
   async function start(e: React.PointerEvent<HTMLButtonElement>) {
     if (state.kind !== 'idle' || rec.current) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const r: Rec = { chunks: [], startX: e.clientX, startY: e.clientY, since: 0, pressedAt: Date.now(), started: false, released: false, stopped: false, cancelled: false, locked: false, fingerUp: false, id: newClientId() };
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      /* puntero ya suelto */
+    }
+    const r: Rec = { chunks: [], startX: e.clientX, startY: e.clientY, since: 0, pressedAt: Date.now(), started: false, stopped: false, cancelled: false, locked: false, fingerUp: false, id: newClientId() };
     rec.current = r;
     setState({ kind: 'preparing' });
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      const { stream, info } = await acquireMic();
+      // Se canceló mientras el sistema abría el micro: se deja abierto un rato para que el siguiente intento sea inmediato.
+      if (rec.current !== r) return releaseMic(stream, true);
       r.stream = stream;
-      // Soltó mientras el navegador pedía permiso o arrancaba el micro: no hay nada que grabar.
-      if (r.released || rec.current !== r) {
-        clog('info', 'micrófono: soltó antes de que el micro estuviera listo', { waitMs: Date.now() - r.pressedAt }, r.id);
-        release(r);
-        if (rec.current === null) setState({ kind: 'idle' });
-        return;
-      }
       const track = stream.getAudioTracks()[0];
       const recorder = new MediaRecorder(stream, { mimeType: pickMime() });
       r.recorder = recorder;
@@ -127,10 +149,13 @@ export function MicButton({ onText, onError, onActive }: { onText: (t: string) =
         setState({ kind: 'recording', since: r.since, cancelling: false, locked: r.locked });
       };
       recorder.start(1000); // trozos cada segundo: si el sistema corta, se conserva lo grabado
-      clog('info', 'micrófono: grabando', { prepareMs: Date.now() - r.pressedAt, mime: recorder.mimeType }, r.id);
+      clog(info.bluetooth ? 'warn' : 'info', info.bluetooth ? 'micrófono: grabando por Bluetooth (no hay otro micro que elegir)' : 'micrófono: grabando', { prepareMs: Date.now() - r.pressedAt, mime: recorder.mimeType, mic: info.label, sampleRate: info.sampleRate, reused: info.reused, avoidedBluetooth: info.avoidedBluetooth }, r.id);
     } catch (err) {
-      release(r);
-      setState({ kind: 'idle' });
+      if (rec.current === r) {
+        rec.current = null;
+        setState({ kind: 'idle' });
+      }
+      releaseMic(r.stream, false);
       const name = err instanceof Error ? err.name : '';
       clog('error', 'micrófono: no se pudo abrir', { ...describeError(err), mime: pickMime() }, r.id);
       onError(
@@ -142,22 +167,17 @@ export function MicButton({ onText, onError, onActive }: { onText: (t: string) =
     }
   }
 
-  function release(r: Rec) {
-    r.stream?.getTracks().forEach((t) => t.stop()); // apaga el indicador de micrófono del sistema
-    if (rec.current === r) rec.current = null;
+  function lock(r: Rec, fingerUp: boolean) {
+    r.locked = true;
+    r.fingerUp = fingerUp;
+    vibrate(20);
+    setState((s) => (s.kind === 'recording' ? { ...s, locked: true, cancelling: false } : s));
   }
-
-  const recordedMs = (r: Rec) => (r.started ? Date.now() - r.since : 0);
 
   function move(e: React.PointerEvent) {
     const r = rec.current;
-    if (!r || r.locked || state.kind !== 'recording') return;
-    if (r.startY - e.clientY > LOCK_PX) {
-      r.locked = true;
-      vibrate(20);
-      setState({ ...state, locked: true, cancelling: false });
-      return;
-    }
+    if (!r || r.locked || r.stopped || state.kind !== 'recording') return;
+    if (r.startY - e.clientY > LOCK_PX) return lock(r, false);
     const cancelling = r.startX - e.clientX > CANCEL_PX;
     if (cancelling !== state.cancelling) setState({ ...state, cancelling });
   }
@@ -166,50 +186,55 @@ export function MicButton({ onText, onError, onActive }: { onText: (t: string) =
     const r = rec.current;
     if (!r || r.stopped) return;
     r.stopped = true;
-    r.released = true;
     const ms = recordedMs(r);
     r.cancelled = cancel || ms < MIN_MS;
-    r.reason = reason ?? (cancel ? 'deslizó para cancelar' : ms < MIN_MS ? 'toque demasiado corto' : undefined);
-    if (r.recorder && r.recorder.state !== 'inactive') r.recorder.stop(); // → finish()
-    else if (r.stream || !r.recorder) {
-      // Aún preparando: start() lo verá al volver de getUserMedia y soltará el micro.
-      if (r.stream) release(r);
-      else rec.current = null;
-      setState({ kind: 'idle' });
+    r.reason = reason ?? (cancel ? 'descartada' : ms < MIN_MS ? 'demasiado corta' : undefined);
+    const recorder = r.recorder;
+    if (recorder && recorder.state !== 'inactive') {
+      if (r.cancelled) return recorder.stop(); // → finish()
+      setState({ kind: 'transcribing' });
+      setTimeout(() => recorder.state !== 'inactive' && recorder.stop(), TAIL_MS); // → finish()
+      return;
     }
+    // Aún preparando: start() lo verá al volver de abrir el micro.
+    rec.current = null;
+    releaseMic(r.stream, true);
+    setState({ kind: 'idle' });
+    clog('info', `micrófono: se dejó antes de grabar (${r.reason})`, { waitMs: Date.now() - r.pressedAt }, r.id);
   }
 
   function onPointerUp() {
     const r = rec.current;
-    if (r?.locked) {
-      if (!r.fingerUp) r.fingerUp = true; // el dedo que fijó la grabación al levantarse
-      else stop(false); // toque en ■: terminar y transcribir
-      return;
-    }
-    stop(state.kind === 'recording' && state.cancelling);
+    if (!r || r.stopped) return;
+    const action = onRelease({ locked: r.locked, fingerUp: r.fingerUp, heldMs: Date.now() - r.pressedAt, started: r.started, cancelling: state.kind === 'recording' && state.cancelling });
+    if (action === 'ignore') r.fingerUp = true;
+    else if (action === 'lock') lock(r, true);
+    else if (action === 'cancel') stop(true, 'deslizó para cancelar');
+    else if (action === 'not-ready') {
+      stop(true, 'soltó antes de que el micro arrancara');
+      onError('El micrófono no había arrancado todavía. Toca 🎤 una vez y habla: ya está listo.');
+    } else stop(false);
   }
 
-  // Samsung Internet lanza pointercancel con gestos del sistema: si ya hay audio, es «soltar», no «cancelar».
+  // Samsung Internet lanza pointercancel con gestos del sistema: no es «cancelar», la grabación sigue fijada
+  // y se termina con ■ (antes se perdía o se cortaba a mitad de frase).
   function onPointerCancel() {
     const r = rec.current;
-    if (!r) return;
-    if (r.locked) {
-      r.fingerUp = true;
-      return;
-    }
-    if (recordedMs(r) >= MIN_MS) stop(false, 'el navegador canceló el gesto con audio: se transcribe');
-    else stop(true, 'el navegador canceló el gesto');
+    if (!r || r.stopped) return;
+    if (!r.locked) clog('info', 'micrófono: el navegador canceló el gesto; la grabación queda fijada', { recordMs: recordedMs(r) }, r.id);
+    lock(r, true);
   }
 
   async function finish(r: Rec, mime: string) {
-    release(r);
+    if (rec.current === r) rec.current = null;
+    releaseMic(r.stream, true);
     const bytes = r.chunks.reduce((s, c) => s + c.size, 0);
     const info = { mime, recordMs: recordedMs(r), bytes, chunks: r.chunks.length, locked: r.locked };
     if (r.cancelled || !r.chunks.length) {
-      clog(r.reason?.startsWith('el navegador') || !r.chunks.length ? 'warn' : 'info', `micrófono: grabación descartada (${r.reason ?? 'sin audio'})`, info, r.id);
+      clog(!r.chunks.length && !r.cancelled ? 'warn' : 'info', `micrófono: grabación descartada (${r.reason ?? 'sin audio'})`, info, r.id);
       setState({ kind: 'idle' });
-      if (r.reason === 'toque demasiado corto') onError('Mantén pulsado para hablar');
-      else if (!r.cancelled) onError('No se ha oído nada. Prueba otra vez, más cerca del micrófono.');
+      if (r.reason === 'demasiado corta') onError('Ha sido demasiado corto. Toca 🎤, habla y toca ■ al terminar.');
+      else if (!r.cancelled) onError('El micrófono no ha grabado nada. Prueba otra vez.');
       return;
     }
     setState({ kind: 'transcribing' });
@@ -221,12 +246,12 @@ export function MicButton({ onText, onError, onActive }: { onText: (t: string) =
       form.append('audio', new Blob(r.chunks, { type: mime }), 'nota');
       const sent = Date.now();
       const res = await fetch('/api/transcribe', { method: 'POST', body: form, headers: { 'x-request-id': r.id }, signal: ctrl.signal });
-      const body = (await res.json().catch(() => ({}))) as { text?: string; error?: string };
+      const body = (await res.json().catch(() => ({}))) as { text?: string; error?: string; reason?: string; narrowband?: boolean };
       if (!res.ok) throw new Error(body.error ?? `Error ${res.status}`);
       const text = body.text?.trim() ?? '';
-      clog(text ? 'info' : 'warn', text ? 'micrófono: nota transcrita' : 'micrófono: la nota volvió sin texto', { ...info, roundTripMs: Date.now() - sent, chars: text.length }, r.id);
+      clog(text ? 'info' : 'warn', text ? 'micrófono: nota transcrita' : 'micrófono: la nota volvió sin texto', { ...info, roundTripMs: Date.now() - sent, chars: text.length, reason: body.reason, narrowband: body.narrowband || undefined }, r.id);
       if (text) onText(text);
-      else onError('No se ha oído nada. Prueba otra vez, más cerca del micrófono.');
+      else onError(emptyNoteMessage(body));
     } catch (e) {
       const aborted = ctrl.signal.aborted;
       clog('error', aborted ? 'micrófono: la transcripción superó el tiempo límite' : 'micrófono: fallo al enviar o transcribir', { ...info, timeoutMs: aborted ? TRANSCRIBE_TIMEOUT_MS : undefined, ...describeError(e) }, r.id);
@@ -239,46 +264,42 @@ export function MicButton({ onText, onError, onActive }: { onText: (t: string) =
 
   const seconds = state.kind === 'recording' ? Math.max(0, Math.floor((now - state.since) / 1000)) : 0;
   const locked = state.kind === 'recording' && state.locked;
+  const tone = state.kind === 'recording' ? 'bg-crit text-white ring-4 ring-crit/25' : state.kind === 'idle' ? 'bg-accent text-accent-ink' : 'bg-accent text-accent-ink opacity-60';
   return (
     <>
       {state.kind !== 'idle' && (
-        <div className={`absolute inset-y-0 left-0 right-14 z-10 flex items-center gap-3 rounded-2xl border border-line bg-page px-4 text-[14px] ${locked ? '' : 'pointer-events-none'}`}>
+        <div className={`absolute inset-y-0 left-0 right-[52px] z-10 flex items-center gap-3 overflow-hidden rounded-2xl border border-line bg-page px-4 text-[14px] ${locked ? '' : 'pointer-events-none'}`}>
           {state.kind === 'recording' ? (
             <>
               <span className="h-2.5 w-2.5 flex-none animate-pulse rounded-full bg-crit" />
-              <span className="tabular-nums">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</span>
+              <span className="flex-none tabular-nums">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</span>
               {locked ? (
                 <>
-                  <span className="truncate text-muted">🔒 Grabando</span>
-                  <button type="button" className="ml-auto flex-none rounded-full px-2 py-1 font-semibold text-crit" onClick={() => stop(true, 'descartó la grabación fijada')} aria-label="Descartar nota de voz">🗑 Descartar</button>
+                  <span className="truncate text-muted">Grabando · ■ para terminar</span>
+                  <button type="button" className="ml-auto flex-none rounded-full px-2 py-1 font-semibold text-crit" onClick={() => stop(true, 'descartó la grabación')} aria-label="Descartar nota de voz">🗑 Descartar</button>
                 </>
               ) : (
-                <span className={`ml-auto truncate ${state.cancelling ? 'font-semibold text-crit' : 'text-muted'}`}>{state.cancelling ? 'Suelta para descartar' : '‹ Desliza para cancelar · ⌃ fijar'}</span>
+                <span className={`ml-auto truncate ${state.cancelling ? 'font-semibold text-crit' : 'text-muted'}`}>{state.cancelling ? 'Suelta para descartar' : '‹ Desliza para cancelar'}</span>
               )}
             </>
           ) : (
-            <span className="animate-pulse italic text-muted">{state.kind === 'preparing' ? 'Preparando micrófono…' : 'Transcribiendo…'}</span>
+            <span className="animate-pulse truncate italic text-muted">{state.kind === 'preparing' ? 'Abriendo micrófono…' : 'Transcribiendo…'}</span>
           )}
         </div>
       )}
-      <div className="relative flex-none">
-        {state.kind === 'recording' && !state.locked && (
-          <span className="pointer-events-none absolute -top-12 left-1/2 grid h-9 w-9 -translate-x-1/2 place-items-center rounded-full border border-line bg-surface text-[15px] shadow">🔒</span>
-        )}
-        <button
-          type="button"
-          aria-label={locked ? 'Terminar y transcribir' : 'Mantén pulsado para dictar'}
-          disabled={state.kind === 'transcribing'}
-          className={`grid h-11 w-11 touch-none select-none place-items-center rounded-full text-[19px] transition-transform [-webkit-touch-callout:none] ${state.kind === 'recording' && !locked ? 'scale-125 bg-crit text-white' : locked ? 'bg-crit text-white' : state.kind === 'preparing' ? 'scale-110 bg-accent text-accent-ink opacity-70' : 'bg-accent text-accent-ink'}`}
-          onPointerDown={(e) => void start(e)}
-          onPointerMove={move}
-          onPointerUp={onPointerUp}
-          onPointerCancel={onPointerCancel}
-          onContextMenu={(e) => e.preventDefault()}
-        >
-          {locked ? '■' : '🎤'}
-        </button>
-      </div>
+      <button
+        type="button"
+        aria-label={locked ? 'Terminar y transcribir' : 'Toca para dictar (o mantén pulsado)'}
+        disabled={state.kind === 'transcribing'}
+        className={`grid h-11 w-11 flex-none touch-none select-none place-items-center rounded-full text-[19px] [-webkit-touch-callout:none] ${tone}`}
+        onPointerDown={(e) => void start(e)}
+        onPointerMove={move}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerCancel}
+        onContextMenu={(e) => e.preventDefault()}
+      >
+        {locked ? '■' : '🎤'}
+      </button>
     </>
   );
 }
