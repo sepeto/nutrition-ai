@@ -491,3 +491,18 @@ Arreglos tras la pasada de un juez de rigor (peticiones gemelas lanzadas a la ve
   la semilla solo mientras el etiquetador diga lo mismo; no hay columna que distinga «a mano» de «automático».
 - **El despliegue relanza la semilla y el etiquetado** (sin `--rehacer`): los dos son idempotentes y así no hay pasos
   manuales que olvidar tras una migración.
+
+## Más movimientos animados (28-11-2026, tarde)
+
+- **De 7 a 19 animaciones**, a petición del usuario: dominada, plancha lateral, superman, press de banca (barra y mancuernas),
+  comba, HIIT y las sentadillas goblet, con barra, búlgara, con salto y con press. Siguen siendo la figura de perfil con
+  cinemática inversa; no hay vídeo.
+- **La dominada vuelve.** Se retiró por poco creíble; la nueva cuelga de una barra con poste, empieza con el brazo estirado y
+  acaba con la barbilla por encima (lo comprueba un test). Para que quepa, el lienzo admite coordenadas por encima de 0
+  (`STAGE.top`) y encuadres más anchos (`STAGE.maxWidth`): la figura sale algo más pequeña en esos movimientos.
+- **HIIT no es un gesto**, es un formato. Se enseña un ejemplo (rodillas arriba) y sus claves lo dicen, en vez de fingir un
+  movimiento único.
+- **De perfil no todo se distingue.** La sentadilla sumo comparte la animación de la normal (la apertura de piernas no se ve
+  de lado) y la plancha lateral se dibuja sobre el brazo estirado, que de perfil se lee mejor que sobre el codo.
+- **Cuatro ejercicios nuevos en el catálogo base**: sentadilla sumo, búlgara, con salto y «Sentadilla con press (thruster)»
+  (MET 6,0, el de pesas vigoroso: el Compendium no lo trae). La barra con discos se ve de canto: un disco.

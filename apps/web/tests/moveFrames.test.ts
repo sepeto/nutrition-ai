@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { MOVE_ANIMATIONS, animationFor } from '@nutrition/shared';
 import { BONES, MOVES, SAMPLES, STAGE, dist, ik, moveFor, moveViewBox, sampleFrames, type P, type Pose } from '../lib/moveFrames';
+import { EXERCISES } from '../../../database/prisma/exercises';
 
 const steps = Array.from({ length: 48 }, (_, i) => i / 48);
 const bones = (p: Pose): [string, number, number][] => [
@@ -31,7 +32,7 @@ describe('animaciones de movimientos', () => {
       for (const [x, y] of points(pose)) {
         expect(x).toBeGreaterThan(8);
         expect(x).toBeLessThan(STAGE.width - 8);
-        expect(y).toBeGreaterThan(8);
+        expect(y).toBeGreaterThan(STAGE.top + 8);
         expect(y).toBeLessThanOrEqual(STAGE.floor + 0.5);
       }
     }
@@ -65,15 +66,43 @@ describe('animaciones de movimientos', () => {
     expect(animationFor('  SENTADILLAS ')).toBe('squat');
     expect(animationFor('Curl de bíceps con mancuernas')).toBe('curl');
     expect(animationFor('Yoga')).toBeNull();
-    expect(animationFor('Press de banca')).toBeNull();
+    expect(animationFor('Press de banca')).toBe('benchpress');
+    expect(animationFor('Sentadilla búlgara')).toBe('bulgarian');
+    expect(animationFor('Sentadilla con press (thruster)')).toBe('thruster');
+    // De perfil la sumo se ve como la normal.
+    expect(animationFor('Sentadilla sumo')).toBe('squat');
   });
 
-  it('las animaciones retiradas (dominada, remo, puente y abdominal) ya no existen: esos ejercicios enseñan solo músculos', () => {
-    for (const name of ['Dominadas', 'Remo con mancuerna', 'Puente de glúteo', 'Abdominales']) expect(animationFor(name), name).toBeNull();
-    // La API puede seguir mandando una clave antigua hasta reiniciarse: la web no debe romperse.
-    for (const id of ['pullup', 'row', 'bridge', 'crunch', 'toString', '', null, undefined]) expect(moveFor(id)).toBeNull();
+  it('todo ejercicio del catálogo base con animación apunta a una que existe, y los pedidos la tienen', () => {
+    for (const e of EXERCISES) { const id = animationFor(e.name); if (id) expect(moveFor(id), e.name).not.toBeNull(); }
+    for (const name of ['Dominadas', 'Plancha lateral', 'Superman', 'Sentadilla goblet', 'Sentadilla con barra', 'Sentadilla con salto', 'Press de banca', 'Comba', 'HIIT']) {
+      expect(EXERCISES.some((e) => e.name === name), name).toBe(true);
+      expect(animationFor(name), name).not.toBeNull();
+    }
+  });
+
+  it('dominada: empieza colgado con el brazo estirado y arriba la cabeza supera la barra', () => {
+    const hang = MOVES.pullup.pose(0);
+    expect(angle(hang.shoulder, hang.near.elbow, hang.near.hand)).toBeGreaterThan(160);
+    const top = MOVES.pullup.pose(0.5);
+    expect(top.head[1]).toBeLessThan(top.near.hand[1]);
+    expect(top.near.elbow[1]).toBeGreaterThan(top.near.hand[1]);
+  });
+
+  it('sentadilla con press: abajo las manos siguen en los hombros y arriba el brazo queda estirado sobre la cabeza', () => {
+    const [down, up] = MOVES.thruster.still.map((t) => MOVES.thruster.pose(t)) as [Pose, Pose];
+    expect(dist(down.near.hand, down.shoulder)).toBeLessThan(14);
+    expect(angle(down.near.ankle, down.near.knee, down.hip)).toBeLessThan(110);
+    expect(angle(up.shoulder, up.near.elbow, up.near.hand)).toBeGreaterThan(160);
+    expect(up.near.hand[1]).toBeLessThan(up.head[1]);
+  });
+
+  it('las animaciones retiradas (remo, puente y abdominal) no existen: esos ejercicios enseñan solo músculos', () => {
+    for (const name of ['Remo con mancuerna', 'Puente de glúteo', 'Abdominales']) expect(animationFor(name), name).toBeNull();
+    // La API puede mandar una clave que esta web no conozca (antigua o más nueva): no debe romperse.
+    for (const id of ['row', 'bridge', 'crunch', 'toString', '', null, undefined]) expect(moveFor(id)).toBeNull();
     expect(moveFor('pushup')).toBe(MOVES.pushup);
-    expect(Object.keys(MOVES)).toHaveLength(7);
+    expect(Object.keys(MOVES)).toHaveLength(19);
   });
 
   // Ángulo interior en `b` (grados): 180 = los tres puntos en línea.
@@ -107,6 +136,6 @@ describe('animaciones de movimientos', () => {
       expect(y).toBeGreaterThan(box.y + 9);
     }
     expect(box.y + box.height).toBeGreaterThan(STAGE.floor + 4);
-    expect(box.width).toBeLessThanOrEqual(STAGE.width);
+    expect(box.width).toBeLessThanOrEqual(STAGE.maxWidth);
   });
 });

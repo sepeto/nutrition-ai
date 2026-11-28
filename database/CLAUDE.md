@@ -2,7 +2,7 @@
 
 - `prisma/schema.prisma` — el modelo de datos. Cada tabla lleva un comentario con su propósito.
 - `prisma/migrations/` — historial de cambios. No se editan migraciones ya aplicadas.
-- `prisma/seed.ts` — usuario inicial, objetivos, catálogo base de alimentos y de ejercicios (`prisma/exercises.ts`: ~48
+- `prisma/seed.ts` — usuario inicial, objetivos, catálogo base de alimentos y de ejercicios (`prisma/exercises.ts`: ~52
   ejercicios con MET orientativo del Compendium of Physical Activities 2011 y sus músculos). Se puede relanzar: no pisa
   lo que ya no sea `CATALOG`. En producción la relanza cada despliegue.
   Cada alimento base lleva también su calidad a mano (`QUALITY`: NOVA, etiquetas, plantas y seis micronutrientes de

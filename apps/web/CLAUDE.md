@@ -41,8 +41,11 @@ Móvil primero. Una sola página con cuatro pestañas (Chat · Hoy · Ejercicio 
 - `components/MoveAnimation.tsx` + `lib/moveFrames.ts` — «vídeos» propios: figura articulada de perfil en SVG, poses resueltas
   con cinemática inversa y emitidas como `@keyframes` CSS, sobre el mismo marco oscuro que el cuerpo 3D; músculos principales
   en `--m3` y de apoyo en `--m1`, pausa, y con `prefers-reduced-motion` dos posiciones fijas. Se asocian por
-  `ExerciseDTO.animation`: **7 movimientos** (flexión, sentadilla, plancha, zancada, press, curl, boxeo); dominadas, remo,
-  puente y abdominales se retiraron por no ser creíbles, y `moveFor` devuelve `null` con cualquier clave que no conozca.
+  `ExerciseDTO.animation`: **19 movimientos** (flexión, plancha y plancha lateral, zancada, press, curl, boxeo, dominada,
+  superman, press de banca con barra y con mancuernas, comba, rodillas arriba para HIIT y seis sentadillas: normal, goblet,
+  con barra, búlgara, con salto y con press). Remo, puente y abdominales siguen retirados por no ser creíbles, y `moveFor`
+  devuelve `null` con cualquier clave que no conozca. El lienzo admite figuras por encima de y = 0 (`STAGE.top`: de pie con
+  los brazos arriba, o colgado). Atrezo: banco (`Move.bench` lo coloca), mancuerna, disco, barra de dominadas y comba.
   `moveViewBox` encuadra cada figura. `ExerciseInfo.tsx` es el panel «Cómo se hace» (animación, claves de técnica y músculos);
   sin animación enseña solo los músculos. `InfoIcon` es el único icono de información (con un ▶ si hay animación).
 - `components/WorkoutCard.tsx` — tarjeta de sesión, **la misma** en el chat (`WorkoutCardById`) y en Ejercicio: corregir en

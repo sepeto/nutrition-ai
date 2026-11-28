@@ -36,6 +36,9 @@ export const EXERCISES: SeedExercise[] = [
   s('Puente de glúteo', 3.5, 'NONE', ['gluteos'], ['isquios', 'lumbares']),
   s('Elevaciones de gemelos', 3.5, 'NONE', ['gemelos']),
   s('Superman', 3.5, 'NONE', ['lumbares'], ['gluteos']),
+  s('Sentadilla sumo', 5.0, 'NONE', ['cuadriceps', 'gluteos'], ['isquios', 'lumbares']),
+  s('Sentadilla búlgara', 5.0, 'NONE', ['cuadriceps', 'gluteos'], ['isquios', 'gemelos']),
+  s('Sentadilla con salto', 8.0, 'NONE', ['cuadriceps', 'gluteos'], ['gemelos', 'isquios']),
   // ── Mancuernas ──
   s('Press de hombros con mancuernas', 5.0, 'DUMBBELLS', ['hombros'], ['triceps', 'trapecio']),
   s('Remo con mancuerna', 5.0, 'DUMBBELLS', ['dorsales'], ['biceps', 'trapecio', 'antebrazos']),
@@ -45,6 +48,8 @@ export const EXERCISES: SeedExercise[] = [
   s('Sentadilla goblet', 6.0, 'DUMBBELLS', ['cuadriceps', 'gluteos'], ['abdominales', 'isquios']),
   s('Elevaciones laterales', 3.5, 'DUMBBELLS', ['hombros'], ['trapecio']),
   s('Extensión de tríceps con mancuerna', 3.5, 'DUMBBELLS', ['triceps']),
+  // Sentadilla y, al subir, press por encima de la cabeza en un solo gesto. Sin entrada propia en el Compendium: pesas vigoroso.
+  s('Sentadilla con press (thruster)', 6.0, 'DUMBBELLS', ['cuadriceps', 'gluteos', 'hombros'], ['triceps', 'abdominales', 'isquios']),
   // ── Gimnasio ──
   s('Press de banca', 6.0, 'GYM', ['pecho'], ['triceps', 'hombros']),
   s('Prensa de piernas', 6.0, 'GYM', ['cuadriceps', 'gluteos'], ['isquios']),

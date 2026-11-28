@@ -1,0 +1,554 @@
+<!doctype html>
+<!-- Guía de trabajo (28-11-2026): si la app es una PWA, cómo cuenta el ejercicio en las calorías, qué sabe el coach, hipertrofia, suplementos, cobertura del catálogo de ejercicios, maqueta de filtros con iconos, ideas siguientes y DAFO. Los ejemplos numéricos son ilustrativos. -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nutrition AI · Guía y siguientes pasos</title>
+<style>
+  :root {
+    --bg:#f7f6f2; --surface:#fff; --surface2:#f0eee8; --ink:#14130f; --soft:#5d5b55; --line:#e3e0d8;
+    --food:#1a9d6f; --food-bg:#e2f4ec; --move:#d43d3d; --move-bg:#fbe6e4; --micro:#6250d6; --micro-bg:#eceafb;
+    --time:#b7791f; --time-bg:#faf0db; --body:#d9d6cd; --ok:#1a9d6f; --no:#b9b5aa;
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    --bg:#0f0f0e; --surface:#1a1a18; --surface2:#252522; --ink:#f1efea; --soft:#aaa79f; --line:#33322e;
+    --food:#35c796; --food-bg:#12332a; --move:#f0655f; --move-bg:#3c1b19; --micro:#9d90f2; --micro-bg:#25223f;
+    --time:#e3b55c; --time-bg:#3a2f15; --body:#3b3a36; --ok:#35c796; --no:#55534d; } }
+  :root[data-theme="dark"] {
+    --bg:#0f0f0e; --surface:#1a1a18; --surface2:#252522; --ink:#f1efea; --soft:#aaa79f; --line:#33322e;
+    --food:#35c796; --food-bg:#12332a; --move:#f0655f; --move-bg:#3c1b19; --micro:#9d90f2; --micro-bg:#25223f;
+    --time:#e3b55c; --time-bg:#3a2f15; --body:#3b3a36; --ok:#35c796; --no:#55534d; }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width:1080px; margin:0 auto; padding:0 16px 90px; }
+  h1 { font-size:clamp(30px,5vw,48px); line-height:1.05; letter-spacing:-.03em; margin:0 0 14px; }
+  h2 { font-size:clamp(22px,3vw,30px); line-height:1.15; letter-spacing:-.02em; margin:0 0 8px; }
+  h3 { font-size:17px; margin:0 0 6px; }
+  p { margin:0 0 10px; } ul { margin:6px 0 0; padding-left:18px; }
+  .soft { color:var(--soft); } .small { font-size:13.5px; }
+  .eyebrow { font-size:12px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--micro); }
+  section { padding-top:68px; }
+  .lead { font-size:18px; color:var(--soft); max-width:68ch; }
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:18px; padding:20px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .grid3 { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+  .grid4 { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
+  .tag { display:inline-block; font-size:12px; font-weight:600; border-radius:999px; padding:2px 10px; background:var(--surface2); white-space:nowrap; }
+  .tag.food { background:var(--food-bg); color:var(--food); } .tag.move { background:var(--move-bg); color:var(--move); }
+  .tag.micro { background:var(--micro-bg); color:var(--micro); } .tag.time { background:var(--time-bg); color:var(--time); }
+  .answer { border-left:4px solid var(--micro); background:var(--micro-bg); border-radius:0 14px 14px 0; padding:14px 18px; margin:14px 0 18px; font-size:17px; }
+  button { font:inherit; color:inherit; cursor:pointer; }
+  nav.top { position:sticky; top:0; z-index:9; background:color-mix(in srgb,var(--bg) 88%,transparent); backdrop-filter:blur(8px); border-bottom:1px solid var(--line); }
+  nav.top div { max-width:1080px; margin:0 auto; padding:10px 16px; display:flex; gap:6px; align-items:center; overflow-x:auto; }
+  nav.top a { color:var(--soft); text-decoration:none; font-size:14px; padding:4px 10px; border-radius:999px; white-space:nowrap; }
+  nav.top a:hover { background:var(--surface2); color:var(--ink); }
+  nav.top b { margin-right:8px; white-space:nowrap; }
+  nav.top button { margin-left:auto; background:none; border:1px solid var(--line); border-radius:999px; padding:3px 12px; font-size:13px; white-space:nowrap; }
+  .stat b { display:block; font-size:30px; letter-spacing:-.02em; font-variant-numeric:tabular-nums; line-height:1.1; }
+  .stat span { font-size:13.5px; color:var(--soft); }
+  /* listas de comprobación */
+  .check { list-style:none; padding:0; margin:0; }
+  .check li { display:flex; gap:10px; padding:8px 0; border-top:1px solid var(--line); font-size:14.5px; }
+  .check li:first-child { border-top:0; }
+  .check i { flex:none; width:22px; height:22px; border-radius:50%; display:grid; place-items:center; font-style:normal; font-size:13px; font-weight:700; color:#fff; background:var(--ok); }
+  .check i.no { background:var(--no); } .check i.half { background:var(--time); }
+  /* flujo */
+  .flow { display:flex; align-items:stretch; gap:8px; flex-wrap:wrap; }
+  .flow .step { flex:1 1 150px; background:var(--surface2); border-radius:14px; padding:12px 14px; font-size:14px; }
+  .flow .step b { display:block; font-size:15px; }
+  .flow .arrow { align-self:center; color:var(--soft); font-size:20px; }
+  /* simulador */
+  .sim label { display:grid; grid-template-columns:1fr auto; gap:2px 10px; font-size:14px; margin-bottom:12px; }
+  .sim label b { font-variant-numeric:tabular-nums; }
+  .sim input[type=range] { grid-column:1/-1; width:100%; accent-color:var(--micro); }
+  .opt { border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:10px; }
+  .opt.app { border-color:var(--micro); box-shadow:0 0 0 2px var(--micro-bg); }
+  .opt .head { display:flex; justify-content:space-between; gap:8px; align-items:baseline; flex-wrap:wrap; }
+  .opt .nums { display:flex; gap:18px; flex-wrap:wrap; font-size:13.5px; color:var(--soft); margin-top:6px; }
+  .opt .nums b { color:var(--ink); font-size:17px; font-variant-numeric:tabular-nums; }
+  .bar { height:14px; border-radius:7px; background:var(--surface2); overflow:hidden; margin-top:8px; display:flex; gap:2px; }
+  .bar i { display:block; height:100%; border-radius:4px; }
+  .legend { display:flex; flex-wrap:wrap; gap:12px; font-size:13px; color:var(--soft); margin-top:8px; }
+  .legend i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
+  /* pirámide */
+  .pyr { display:grid; gap:6px; justify-items:center; }
+  .pyr div { border-radius:10px; padding:9px 12px; text-align:center; font-size:13.5px; font-weight:600; color:#fff; }
+  .pyr small { display:block; font-weight:400; opacity:.9; }
+  /* tablas */
+  .tablewrap { overflow-x:auto; border:1px solid var(--line); border-radius:16px; background:var(--surface); }
+  table { border-collapse:collapse; width:100%; font-size:14px; min-width:720px; }
+  th, td { text-align:left; padding:9px 12px; border-top:1px solid var(--line); vertical-align:top; }
+  thead th { border-top:0; font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--soft); background:var(--surface2); position:sticky; top:0; }
+  td.c, th.c { text-align:center; }
+  .dot { display:inline-grid; place-items:center; width:20px; height:20px; border-radius:50%; background:var(--ok); color:#fff; font-size:12px; font-weight:700; }
+  .dot.no { background:var(--no); }
+  .meter { display:inline-flex; gap:3px; vertical-align:middle; }
+  .meter i { width:14px; height:8px; border-radius:3px; background:var(--no); }
+  .meter i.on { background:var(--ok); }
+  .filters { display:flex; gap:6px; flex-wrap:wrap; margin:0 0 12px; }
+  .filters button { border:1px solid var(--line); background:var(--surface); border-radius:999px; padding:5px 14px; font-size:13.5px; }
+  .filters button[aria-pressed=true] { background:var(--ink); color:var(--bg); border-color:var(--ink); }
+  /* maqueta filtros */
+  .phone { background:var(--bg); border:1px solid var(--line); border-radius:24px; padding:14px; }
+  .pill { border:1px solid var(--line); background:var(--surface); border-radius:999px; padding:6px 12px; font-size:13px; white-space:nowrap; }
+  .row { display:flex; gap:6px; overflow:hidden; margin-bottom:8px; }
+  .tiles { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:10px; }
+  .tile { border:1px solid var(--line); background:var(--surface); border-radius:14px; padding:10px 4px 8px; display:grid; justify-items:center; gap:4px; font-size:12.5px; font-weight:600; }
+  .tile svg { width:26px; height:26px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  .tile[aria-pressed=true] { border-color:var(--move); background:var(--move-bg); color:var(--move); }
+  .mus { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; }
+  .mus button { border:1px solid var(--line); background:var(--surface); border-radius:12px; padding:6px 2px 5px; display:grid; justify-items:center; gap:2px; font-size:10.5px; font-weight:600; }
+  .mus button[aria-pressed=true] { border-color:var(--move); background:var(--move-bg); }
+  .mus svg { width:26px; height:38px; }
+  .mus .b { fill:var(--body); } .mus .h { fill:var(--move); }
+  /* ideas */
+  .idea { display:grid; gap:6px; align-content:start; }
+  .idea .meta { display:flex; gap:6px; flex-wrap:wrap; }
+  /* DAFO */
+  .dafo { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .dafo .card { border-top:5px solid var(--line); }
+  .dafo .f { border-top-color:var(--food); } .dafo .d { border-top-color:var(--move); }
+  .dafo .o { border-top-color:var(--micro); } .dafo .a { border-top-color:var(--time); }
+  .dafo ul { font-size:14.5px; } .dafo li { margin-bottom:5px; }
+  ol.dec { padding-left:20px; } ol.dec li { margin-bottom:8px; }
+  @media (max-width:820px) { .grid2,.grid3,.dafo { grid-template-columns:1fr; } .grid4 { grid-template-columns:1fr 1fr; } section { padding-top:52px; } }
+</style>
+</head>
+<body>
+<nav class="top"><div>
+  <b>Nutrition AI</b>
+  <a href="#pwa">PWA</a><a href="#kcal">Calorías y ejercicio</a><a href="#coach">Coach</a><a href="#musculo">Músculo</a>
+  <a href="#suplementos">Suplementos</a><a href="#catalogo">Ejercicios</a><a href="#filtros">Filtros</a><a href="#ideas">Ideas</a><a href="#dafo">DAFO</a><a href="#decidir">Decidir</a>
+  <button id="theme" type="button">Tema</button>
+</div></nav>
+<main>
+
+<header style="padding:56px 0 0">
+  <div class="eyebrow">Guía y siguientes pasos · 28 de noviembre de 2026</div>
+  <h1>Cómo funciona hoy, y por dónde seguir</h1>
+  <p class="lead">Respuestas a tus preguntas con lo que hay de verdad en el código, sin adornar. Al final, las decisiones que te tocan.</p>
+  <div class="grid4" style="margin-top:22px">
+    <div class="card stat"><b>A medias</b><span>¿Es una PWA? Se instala, pero no funciona sin conexión ni avisa</span></div>
+    <div class="card stat"><b>+50 %</b><span>De lo que quemas con ejercicio se suma a tu objetivo del día</span></div>
+    <div class="card stat"><b>8 de 48</b><span>Ejercicios con movimiento animado y claves de técnica</span></div>
+    <div class="card stat"><b>Parcial</b><span>El coach ve tu ejercicio, pero no tiene criterio de entrenamiento</span></div>
+  </div>
+</header>
+
+<!-- ───────── PWA ───────── -->
+<section id="pwa">
+  <div class="eyebrow">1 · Aplicación</div>
+  <h2>¿Es una PWA?</h2>
+  <div class="answer"><b>A medias.</b> Tiene la parte que deja «Añadir a pantalla de inicio» y abrirla a pantalla completa. Le falta lo que hace que una PWA se sienta como una app: funcionar sin cobertura y mandarte avisos.</div>
+  <div class="grid2">
+    <div class="card">
+      <h3>Qué tiene y qué le falta</h3>
+      <ul class="check">
+        <li><i>✓</i><span><b>Manifiesto</b> — nombre, color y modo pantalla completa.</span></li>
+        <li><i>✓</i><span><b>HTTPS</b> — imprescindible, y producción ya lo tiene.</span></li>
+        <li><i class="half">~</i><span><b>Icono</b> — solo hay uno en SVG. Android e iPhone piden PNG de 192 y 512 px (y uno propio para iPhone); sin ellos el icono puede salir genérico o no ofrecerse la instalación.</span></li>
+        <li><i class="no">✗</i><span><b>Service worker</b> — la pieza que guarda la app en el móvil. No existe.</span></li>
+        <li><i class="no">✗</i><span><b>Sin conexión</b> — sin cobertura no abre ni deja apuntar nada.</span></li>
+        <li><i class="no">✗</i><span><b>Avisos (push)</b> — no puede recordarte nada.</span></li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Qué ganarías al completarla</h3>
+      <ul>
+        <li><b>Abre al instante</b>, también en el gimnasio sin cobertura: la carcasa queda guardada en el móvil.</li>
+        <li><b>Apuntar sin conexión</b>: flexiones o «lo de siempre» se guardan en cola y se envían al volver la red. (Las fotos con IA siguen necesitando conexión.)</li>
+        <li><b>Recordatorios</b>: «te toca rutina de pierna», «no has apuntado la cena», resumen del domingo.</li>
+        <li><b>Icono propio y sin barra del navegador</b>, como una app instalada.</li>
+        <li><b>Sin tiendas</b>: ni Google Play ni App Store, ni revisiones, ni cuotas. Cada despliegue llega a todos.</li>
+      </ul>
+      <p class="small soft" style="margin-top:10px">Límites honestos: en iPhone los avisos solo funcionan si la app está instalada en la pantalla de inicio, y una PWA no lee pasos ni pulsaciones del reloj (eso exige app nativa).</p>
+    </div>
+  </div>
+</section>
+
+<!-- ───────── Calorías ───────── -->
+<section id="kcal">
+  <div class="eyebrow">2 · Calorías y ejercicio</div>
+  <h2>Si hago boxeo, ¿como más o como lo mismo?</h2>
+  <div class="answer"><b>La app te sube el objetivo de ese día la mitad de lo que has quemado.</b> Así comes algo más para rendir y recuperar, y la otra mitad se queda como déficit extra. Si prefieres comer lo mismo, bajas más rápido; ambas cosas son válidas, cambia el ritmo y lo que cuesta sostenerlo.</div>
+
+  <div class="card" style="margin-bottom:16px">
+    <h3>Cómo lo calcula, paso a paso</h3>
+    <div class="flow">
+      <div class="step"><b>1 · Tu objetivo base</b>Sale de tu ficha. El «nivel de actividad» es solo tu vida diaria (trabajo, caminar): el deporte <u>no</u> va ahí, para no contarlo dos veces.</div>
+      <div class="arrow">→</div>
+      <div class="step"><b>2 · Apuntas ejercicio</b>Solo el hecho. Las kcal las calcula una fórmula con tu peso y la intensidad del ejercicio, no la IA.</div>
+      <div class="arrow">→</div>
+      <div class="step"><b>3 · Kcal netas</b>Se cuenta lo quemado <i>por encima</i> de estar en reposo, que ya estaba en tu gasto base.</div>
+      <div class="arrow">→</div>
+      <div class="step"><b>4 · Objetivo del día</b>Base + 50 % del ejercicio. En «Hoy» lo ves como «+N kcal por ejercicio».</div>
+    </div>
+    <p class="small soft" style="margin-top:12px"><b>¿Por qué la mitad y no todo?</b> Las fórmulas de gasto son orientativas y tienden a pasarse; además, tras entrenar el cuerpo se mueve algo menos el resto del día. Devolver solo la mitad deja margen para ese error. Es una decisión de diseño nuestra y se puede cambiar (ver <a href="#decidir">Decidir</a>).</p>
+  </div>
+
+  <div class="grid2 sim">
+    <div class="card">
+      <h3>Pruébalo con tus números</h3>
+      <p class="small soft">Simulador de esta página. El gasto de mantenimiento es un supuesto: ajústalo.</p>
+      <label>Tu peso <b id="vW"></b><input id="iW" type="range" min="50" max="120" value="75"></label>
+      <label>Boxeo con saco por sesión <b id="vM"></b><input id="iM" type="range" min="0" max="120" step="5" value="60"></label>
+      <label>Sesiones por semana <b id="vS"></b><input id="iS" type="range" min="0" max="7" value="3"></label>
+      <label>Objetivo base (sin ejercicio) <b id="vG"></b><input id="iG" type="range" min="1400" max="3000" step="50" value="2000"></label>
+      <label>Lo que gastas un día normal sin deporte <b id="vT"></b><input id="iT" type="range" min="1600" max="3400" step="50" value="2400"></label>
+      <p class="small" style="margin:6px 0 0">Cada sesión quema <b id="oK"></b> netas.<br><span class="soft">Fórmula: (intensidad 5,5 − 1 de reposo) × peso × horas.</span></p>
+    </div>
+    <div class="card">
+      <h3>Tres formas de usarlo el día que entrenas</h3>
+      <div id="opts"></div>
+      <div class="legend"><span><i style="background:var(--food)"></i>Lo que comes</span><span><i style="background:var(--move)"></i>Déficit de ese día</span></div>
+      <p class="small soft" style="margin-top:10px">1 kg de grasa son unas 7.700 kcal. Un ritmo sostenible suele estar entre 0,25 y 0,75 kg por semana; más rápido cuesta músculo, hambre y rendimiento.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ───────── Coach ───────── -->
+<section id="coach">
+  <div class="eyebrow">3 · Coach</div>
+  <h2>¿El coach entiende de esto?</h2>
+  <div class="answer"><b>Ve los datos, pero nadie le ha enseñado a razonar sobre entrenamiento.</b> Sus instrucciones son de nutrición; el ejercicio le llega como cifras sin criterio para interpretarlas.</div>
+  <div class="grid3">
+    <div class="card"><span class="tag food">Lo que ya sabe</span>
+      <ul class="small"><li>El ejercicio de hoy: kcal, sesiones y músculos trabajados.</li><li>El balance del día (comido − gastado) y el objetivo ya ajustado.</li><li>Tu meta (perder, mantener, ganar) y que en déficit priorice proteína y saciedad.</li><li>Calidad de la dieta de la semana y micronutrientes.</li></ul></div>
+    <div class="card"><span class="tag move">Lo que no sabe</span>
+      <ul class="small"><li>La carga semanal por músculo (la pestaña la muestra; el coach no la recibe).</li><li>Si progresas: no compara pesos ni repeticiones entre semanas.</li><li>Cuánta proteína por kg conviene según entrenes fuerza o no.</li><li>Nada de suplementos, descanso ni reparto de comida alrededor del entreno más allá de una línea.</li></ul></div>
+    <div class="card"><span class="tag micro">Cómo se arregla</span>
+      <ul class="small"><li>Una skill nueva «coaching-entrenamiento» con criterios claros y prudentes.</li><li>Una herramienta que le dé la semana de ejercicio (ya está calculada).</li><li>Pasar el examen antes de desplegar, como con cualquier cambio de prompts.</li></ul>
+      <p class="small soft" style="margin-top:8px">Es texto y un envoltorio: trabajo pequeño.</p></div>
+  </div>
+</section>
+
+<!-- ───────── Músculo ───────── -->
+<section id="musculo">
+  <div class="eyebrow">4 · Músculo</div>
+  <h2>Carga, hipertrofia y comida: ¿se entiende el conjunto?</h2>
+  <div class="answer"><b>Todavía no.</b> La app mide bien <i>cuánto</i> trabajas cada músculo y <i>qué</i> comes, pero como dos mundos separados. Ganar músculo necesita tres cosas a la vez, y hoy solo se cruzan las calorías.</div>
+  <div class="grid3">
+    <div class="card" style="border-top:4px solid var(--move)">
+      <h3>① Estímulo</h3>
+      <p class="small soft">Series duras por músculo y semana, cerca del fallo, y cada vez un poco más (más peso o más repeticiones). Como guía, unas 10 o más series semanales por músculo.</p>
+      <ul class="check small">
+        <li><i>✓</i><span>Series por músculo, día y semana (el cuerpo en rojo).</span></li>
+        <li><i>✓</i><span>Músculo menos trabajado de la semana.</span></li>
+        <li><i class="half">~</i><span>El peso levantado se guarda, pero no se usa.</span></li>
+        <li><i class="no">✗</i><span>Progresión: ¿levanto más que hace un mes?</span></li>
+        <li><i class="no">✗</i><span>Esfuerzo: cuánto te costó la serie.</span></li>
+      </ul>
+    </div>
+    <div class="card" style="border-top:4px solid var(--food)">
+      <h3>② Materia prima</h3>
+      <p class="small soft">Proteína suficiente (en torno a 1,6–2,2 g por kg si entrenas fuerza) y energía: en déficit fuerte se puede mantener músculo, pero cuesta ganarlo.</p>
+      <ul class="check small">
+        <li><i>✓</i><span>Proteína del día y objetivo por kg de peso.</span></li>
+        <li><i>✓</i><span>Balance de energía del día.</span></li>
+        <li><i class="no">✗</i><span>Objetivo de proteína distinto si entrenas fuerza.</span></li>
+        <li><i class="no">✗</i><span>Aviso «entrenaste pierna y te quedaste corto de proteína».</span></li>
+      </ul>
+    </div>
+    <div class="card" style="border-top:4px solid var(--micro)">
+      <h3>③ Recuperación</h3>
+      <p class="small soft">El músculo crece descansando: sueño y 48 h aproximadas antes de repetir el mismo grupo con intensidad.</p>
+      <ul class="check small">
+        <li><i class="no">✗</i><span>Sueño: no se apunta.</span></li>
+        <li><i class="no">✗</i><span>Músculos «recuperándose»: se podría pintar con lo que ya hay.</span></li>
+        <li><i class="no">✗</i><span>Medidas corporales o fotos de progreso.</span></li>
+      </ul>
+    </div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h3>La pieza que lo uniría: «Progreso muscular»</h3>
+    <p class="small" style="margin:0">Una vista semanal por músculo con tres señales: <span class="tag move">series de la semana</span> <span class="tag time">¿subes peso o repeticiones?</span> <span class="tag food">¿llegaste a la proteína los días de fuerza?</span>. Todo se calcula con datos que ya se guardan, salvo el esfuerzo percibido. Sin promesas de «vas a ganar X kg»: solo si las condiciones para crecer se están dando.</p>
+  </div>
+</section>
+
+<!-- ───────── Suplementos ───────── -->
+<section id="suplementos">
+  <div class="eyebrow">5 · Suplementación</div>
+  <h2>Creatina, omega-3, BCAA… ¿merece la pena meterlo?</h2>
+  <div class="answer"><b>Tu intuición es correcta: es marginal.</b> Los suplementos son la punta de la pirámide. Merece un apartado pequeño y honesto, no un pilar de la app.</div>
+  <div class="grid2">
+    <div class="card">
+      <h3>Qué pesa de verdad en el resultado</h3>
+      <div class="pyr" style="margin-top:12px">
+        <div style="width:34%;background:var(--time)">Suplementos<small>el último pequeño empujón</small></div>
+        <div style="width:52%;background:var(--micro)">Reparto y horarios<small>ayuda poco</small></div>
+        <div style="width:70%;background:#2a78d6">Calidad y micronutrientes<small>salud a largo plazo</small></div>
+        <div style="width:86%;background:var(--food)">Proteína suficiente · sueño<small>decide si es músculo o grasa</small></div>
+        <div style="width:100%;background:var(--move)">Calorías totales · entrenar con constancia<small>casi todo el resultado</small></div>
+      </div>
+      <p class="small soft" style="margin-top:12px">Los cuatro escalones de abajo ya los cubre (o los puede cubrir) la app. Ahí está el valor.</p>
+    </div>
+    <div class="card">
+      <h3>Cómo lo enfocaría</h3>
+      <ul>
+        <li><b>Una lista corta de «lo que tomo»</b> en Ajustes y un toque al día para marcarlo. Nada de dosis calculadas por la IA.</li>
+        <li><b>La proteína en polvo es comida</b>: se registra como cualquier alimento y suma a tus macros. Ya funciona.</li>
+        <li><b>El coach los conoce pero no los receta</b>: puede decir «comes poco pescado azul» (dato real de tu semana) en vez de «tómate omega-3».</li>
+        <li><b>Ficha de evidencia por suplemento</b>, como la tabla de abajo, para que la app no venda humo.</li>
+      </ul>
+      <p class="small soft" style="margin-top:10px">Información general, no consejo médico. Con medicación, problemas de riñón o embarazo, antes un profesional.</p>
+    </div>
+  </div>
+  <div class="tablewrap" style="margin-top:16px"><table>
+    <thead><tr><th>Suplemento</th><th>Evidencia</th><th>Para qué sirve</th><th>Cuándo tiene sentido</th><th>En la app</th></tr></thead>
+    <tbody>
+      <tr><td><b>Creatina</b> (monohidrato)</td><td><span class="tag food">Sólida</span></td><td>Algo más de fuerza y repeticiones en esfuerzos cortos; con el tiempo, algo más de músculo.</td><td>Si entrenas fuerza con regularidad. Dosis habitual estudiada: 3–5 g al día. Sube el peso 1–2 kg por agua.</td><td>Marcar toma diaria. Avisar de que la báscula subirá sin ser grasa.</td></tr>
+      <tr><td><b>Proteína en polvo</b></td><td><span class="tag food">Sólida</span></td><td>Es comida cómoda, no magia.</td><td>Solo si no llegas a tu proteína con la dieta.</td><td>Ya se registra como alimento.</td></tr>
+      <tr><td><b>Cafeína</b></td><td><span class="tag food">Sólida</span></td><td>Rendimiento y menor sensación de esfuerzo.</td><td>Antes de entrenar; cuidado con el sueño.</td><td>El café ya se registra; se podría contar la cafeína.</td></tr>
+      <tr><td><b>Omega-3</b></td><td><span class="tag time">Depende</span></td><td>Salud cardiovascular; efecto sobre músculo, pequeño.</td><td>Si apenas comes pescado azul.</td><td>Contar raciones de pescado azul por semana y avisar si faltan.</td></tr>
+      <tr><td><b>Vitamina D</b></td><td><span class="tag time">Depende</span></td><td>Corrige un déficit; sin déficit no aporta.</td><td>Con analítica baja o poco sol.</td><td>Solo marcar toma. La decide una analítica, no la app.</td></tr>
+      <tr><td><b>BCAA</b></td><td><span class="tag move">Débil</span></td><td>Prácticamente nada si ya comes proteína suficiente.</td><td>Casi nunca.</td><td>Decirlo claro si preguntas.</td></tr>
+      <tr><td><b>Quemagrasas, «boosters»</b></td><td><span class="tag move">Débil</span></td><td>Efecto mínimo o nulo.</td><td>No.</td><td>No incluirlos.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- ───────── Catálogo ───────── -->
+<section id="catalogo">
+  <div class="eyebrow">6 · Base de ejercicios</div>
+  <h2>¿Cómo de completos están los 48 ejercicios?</h2>
+  <div class="answer"><b>Lo esencial está en los 48; lo visual, solo en 8.</b> Todos calculan calorías y pintan músculos en el cuerpo 3D. El movimiento animado y las claves de técnica van juntos y solo los tienen 8. Otros 3 se completarían casi gratis reutilizando animaciones que ya existen.</div>
+  <div class="grid4" id="catStats" style="margin-bottom:16px"></div>
+  <div class="filters" id="catFilters"></div>
+  <div class="tablewrap" style="max-height:640px; overflow-y:auto"><table>
+    <thead><tr><th>Ejercicio</th><th>Tipo</th><th class="c">Calorías</th><th class="c">Músculos</th><th class="c">Cuerpo 3D</th><th class="c">Movimiento</th><th class="c">Técnica</th><th>Completo</th><th>Para completarlo</th></tr></thead>
+    <tbody id="catBody"></tbody>
+  </table></div>
+  <p class="small soft" style="margin-top:10px">Calorías = tiene intensidad (MET) asignada. Músculos = principales y de apoyo. Técnica = tres claves de ejecución, que hoy solo existen junto a la animación. Yoga no tiene músculo principal, solo de apoyo. Los ejercicios que crea el chat fuera del catálogo nacen con calorías y músculos, sin movimiento.</p>
+</section>
+
+<!-- ───────── Filtros ───────── -->
+<section id="filtros">
+  <div class="eyebrow">7 · Filtros con iconos</div>
+  <h2>Elegir ejercicio de un vistazo</h2>
+  <p class="lead">Hoy son dos filas de texto que se salen por la derecha: hay que leer y deslizar. La propuesta: cuatro botones grandes con icono para «dónde», y los músculos como mini cuerpos con la zona marcada. Es una maqueta: toca para probarla.</p>
+  <div class="grid2" style="margin-top:18px">
+    <div>
+      <p class="small soft" style="margin-bottom:6px"><b>Ahora</b></p>
+      <div class="phone">
+        <div class="row"><span class="pill">En casa</span><span class="pill">Mancuernas</span><span class="pill">Gimnasio</span><span class="pill">Cardio</span></div>
+        <div class="row"><span class="pill">Todos los músculos</span><span class="pill">Pecho</span><span class="pill">Hombros</span><span class="pill">Bíceps</span><span class="pill">Tríceps</span></div>
+        <p class="small soft" style="margin:6px 0 0">13 músculos en una fila: 9 quedan ocultos hasta deslizar.</p>
+      </div>
+    </div>
+    <div>
+      <p class="small soft" style="margin-bottom:6px"><b>Propuesta</b> <span id="mockOut" class="tag move" style="margin-left:6px"></span></p>
+      <div class="phone">
+        <div class="tiles" id="tiles"></div>
+        <div class="mus" id="mus"></div>
+      </div>
+    </div>
+  </div>
+  <div class="grid3" style="margin-top:16px">
+    <div class="card small"><b>Todo a la vista</b><br><span class="soft">Los 13 músculos caben en pantalla sin deslizar.</span></div>
+    <div class="card small"><b>Mismo lenguaje</b><br><span class="soft">El mini cuerpo usa el rojo del cuerpo 3D: lo que marcas es lo que luego se ilumina.</span></div>
+    <div class="card small"><b>Con número</b><br><span class="soft">Cada botón puede decir cuántos ejercicios hay («Gimnasio · 10»).</span></div>
+  </div>
+</section>
+
+<!-- ───────── Ideas ───────── -->
+<section id="ideas">
+  <div class="eyebrow">8 · Por dónde seguir</div>
+  <h2>Sugerencias, ordenadas por lo que te darían</h2>
+  <p class="lead">Impacto y esfuerzo son mi estimación. Las cuatro primeras son las que yo haría ya.</p>
+  <div class="grid3" id="ideasGrid" style="margin-top:18px"></div>
+</section>
+
+<!-- ───────── DAFO ───────── -->
+<section id="dafo">
+  <div class="eyebrow">9 · Análisis DAFO</div>
+  <h2>Dónde está la app hoy</h2>
+  <div class="dafo" style="margin-top:14px">
+    <div class="card f"><span class="tag food">Fortalezas · interno</span><ul>
+      <li>Registrar es casi sin esfuerzo: foto, voz o «lo de siempre» de un toque.</li>
+      <li>Los números los calcula el código, no la IA: son repetibles y explicables.</li>
+      <li>Comida y ejercicio en el mismo balance del día.</li>
+      <li>Cuerpo 3D propio con carga por músculo; pocos lo tienen.</li>
+      <li>Aprende de tus correcciones con reglas que tú validas.</li>
+      <li>Tus datos en tu servidor, con copia semanal en tu portátil.</li>
+      <li>Coste vigilado: tope de gasto, examen de fotos, panel de monitor.</li>
+    </ul></div>
+    <div class="card d"><span class="tag move">Debilidades · interno</span><ul>
+      <li>PWA incompleta: sin conexión no funciona y no avisa.</li>
+      <li>Solo 8 de 48 ejercicios con movimiento; son animaciones, no vídeo.</li>
+      <li>El coach no razona sobre entrenamiento ni progresión.</li>
+      <li>Estimar gramos por foto falla a veces (mediana del 16 %, con algún caso muy lejos).</li>
+      <li>Anatomía 3D aún estilizada; sin probar en un móvil real.</li>
+      <li>El código no tiene copia remota (solo portátil y servidor).</li>
+      <li>Calorías de ejercicio orientativas: sin pulsómetro no hay más precisión.</li>
+    </ul></div>
+    <div class="card o"><span class="tag micro">Oportunidades · externo</span><ul>
+      <li>Unir entrenamiento y nutrición en un solo coach: las apps suelen hacer una cosa u otra.</li>
+      <li>Recordatorios y resumen semanal: lo que más ayuda a la constancia.</li>
+      <li>Progresión de cargas: enganche real para quien entrena fuerza.</li>
+      <li>Modelos cada vez más baratos y mejores viendo fotos: el coste por comida baja solo.</li>
+      <li>Abrirla a familia o amigos: ya admite varios usuarios.</li>
+    </ul></div>
+    <div class="card a"><span class="tag time">Amenazas · externo</span><ul>
+      <li>Dependencia de un único proveedor de IA: precios o cambios de modelo.</li>
+      <li>Un solo servidor gratuito de Oracle: si lo retiran o se cae, la app para.</li>
+      <li>Crecer en funciones más rápido que en uso real: complejidad que mantener.</li>
+      <li>Consejos de salud y suplementos: riesgo si la app parece recetar.</li>
+      <li>iPhone limita las PWA (avisos, almacenamiento) más que Android.</li>
+      <li>Fatiga de registro: si apuntar cansa, se deja de usar.</li>
+    </ul></div>
+  </div>
+</section>
+
+<!-- ───────── Decidir ───────── -->
+<section id="decidir">
+  <div class="eyebrow">10 · Te toca</div>
+  <h2>Decisiones para la siguiente ronda</h2>
+  <div class="card">
+    <ol class="dec">
+      <li><b>¿Completamos la PWA?</b> Recomendado: sí, empezando por iconos e instalación, luego sin conexión y al final avisos.</li>
+      <li><b>¿Cuánto del ejercicio se devuelve al objetivo?</b> Hoy 50 % fijo. Opción: que lo elijas en Ajustes (0 %, 50 % o 100 %). Recomendado: dejar 50 % por defecto y hacerlo ajustable.</li>
+      <li><b>¿Filtros con iconos como en la maqueta?</b> Recomendado: sí; es un cambio pequeño y solo visual.</li>
+      <li><b>¿Completamos movimientos?</b> Recomendado: primero los 3 que reutilizan animación, después los 6 más usados (dominadas, fondos, burpees, abdominales, press de banca, peso muerto) y un gesto cíclico para correr o bici.</li>
+      <li><b>¿Coach de entrenamiento?</b> Recomendado: sí, con skill propia y los datos de la semana. Requiere pasar el examen.</li>
+      <li><b>¿Progreso muscular (cargas y proteína en días de fuerza)?</b> Recomendado: sí, después del coach.</li>
+      <li><b>¿Suplementos?</b> Recomendado: versión mínima (lista y marcar toma), sin dosis ni recomendaciones automáticas.</li>
+      <li><b>Repositorio remoto privado</b>: sigue pendiente de que me des una URL.</li>
+    </ol>
+  </div>
+</section>
+
+</main>
+<script>
+// Tema claro / oscuro
+document.getElementById('theme').onclick = () => {
+  const r = document.documentElement, dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  r.dataset.theme = dark ? 'light' : 'dark';
+};
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => Math.round(n).toLocaleString('es-ES');
+
+// ── Simulador de calorías ──
+function sim() {
+  const W = +$('iW').value, M = +$('iM').value, S = +$('iS').value, G = +$('iG').value, T = +$('iT').value;
+  $('vW').textContent = W + ' kg'; $('vM').textContent = M + ' min'; $('vS').textContent = S; $('vG').textContent = fmt(G) + ' kcal'; $('vT').textContent = fmt(T) + ' kcal';
+  const ex = (5.5 - 1) * W * (M / 60);
+  $('oK').textContent = fmt(ex) + ' kcal';
+  const rows = [
+    { name: 'Comer lo mismo', note: 'No devuelves nada: bajas más rápido, con más hambre y peor recuperación.', back: 0 },
+    { name: 'Lo que hace la app', note: 'Devuelves la mitad: rindes mejor y el déficit crece un poco.', back: 0.5, app: true },
+    { name: 'Comértelo todo', note: 'Mismo déficit que un día sin deporte: el ejercicio es para la forma, no para adelgazar más.', back: 1 },
+  ];
+  const max = T + ex;
+  $('opts').innerHTML = rows.map((r) => {
+    const eat = G + ex * r.back, def = T + ex - eat;
+    const week = 7 * (T - G) + S * ex * (1 - r.back);
+    const kg = week / 7700;
+    const tone = kg > 0 ? `${kg.toFixed(2).replace('.', ',')} kg menos por semana` : kg < 0 ? `${Math.abs(kg).toFixed(2).replace('.', ',')} kg más por semana` : 'peso estable';
+    return `<div class="opt${r.app ? ' app' : ''}"><div class="head"><b>${r.name}</b>${r.app ? '<span class="tag micro">Así está hoy</span>' : ''}</div>
+      <div class="small soft">${r.note}</div>
+      <div class="bar" role="img" aria-label="Comes ${fmt(eat)} kcal, déficit ${fmt(def)} kcal"><i style="width:${Math.max(0, eat / max * 100)}%;background:var(--food)"></i><i style="width:${Math.max(0, def / max * 100)}%;background:var(--move)"></i></div>
+      <div class="nums"><span>Comes <b>${fmt(eat)}</b> kcal</span><span>Déficit <b>${fmt(def)}</b> kcal</span><span>≈ <b>${tone}</b></span></div></div>`;
+  }).join('');
+}
+['iW', 'iM', 'iS', 'iG', 'iT'].forEach((id) => $(id).oninput = sim); sim();
+
+// ── Catálogo: [nombre, grupo, animación propia, animación reutilizable o nota] ──
+const CAT = [
+  ['Flexiones','casa','Sí'],['Sentadillas','casa','Sí'],['Zancadas','casa','Sí'],['Plancha','casa','Sí'],
+  ['Plancha lateral','casa','','Animación nueva (variante de plancha)'],['Dominadas','casa','','Animación nueva · se retiró la anterior por poco creíble'],
+  ['Fondos','casa','','Animación nueva'],['Burpees','casa','','Animación nueva (la más compleja)'],
+  ['Abdominales','casa','','Animación nueva · se retiró la anterior'],['Elevaciones de piernas','casa','','Animación nueva'],
+  ['Puente de glúteo','casa','','Animación nueva · se retiró la anterior'],['Elevaciones de gemelos','casa','','Animación nueva (sencilla)'],['Superman','casa','','Animación nueva (sencilla)'],
+  ['Press de hombros con mancuernas','mancuernas','Sí'],['Remo con mancuerna','mancuernas','','Animación nueva · se retiró la anterior'],
+  ['Curl de bíceps con mancuernas','mancuernas','Sí'],['Peso muerto con mancuernas','mancuernas','','Animación nueva (sirve también para barra)'],
+  ['Press de pecho con mancuernas','mancuernas','','Animación nueva (sirve también para press de banca)'],
+  ['Sentadilla goblet','mancuernas','','REUSO:Reutiliza la de sentadilla'],['Elevaciones laterales','mancuernas','','Animación nueva (sencilla)'],
+  ['Extensión de tríceps con mancuerna','mancuernas','','Animación nueva (sencilla)'],
+  ['Press de banca','gimnasio','','Animación nueva (compartida con press de pecho)'],['Prensa de piernas','gimnasio','','Animación nueva'],
+  ['Jalón al pecho','gimnasio','','Animación nueva'],['Remo en polea','gimnasio','','Animación nueva'],['Curl femoral','gimnasio','','Animación nueva'],
+  ['Extensión de cuádriceps','gimnasio','','Animación nueva (sencilla)'],['Sentadilla con barra','gimnasio','','REUSO:Reutiliza la de sentadilla'],
+  ['Peso muerto con barra','gimnasio','','Animación nueva (compartida con mancuernas)'],['Press militar con barra','gimnasio','','REUSO:Reutiliza la de press de hombros'],
+  ['Boxeo con saco','cardio','Sí'],['Boxeo sparring','cardio','Sí'],
+  ['Correr suave','cardio','','Gesto cíclico nuevo (carrera)'],['Correr rápido','cardio','','Comparte el de carrera'],
+  ['Caminar','cardio','','Gesto cíclico nuevo (marcha)'],['Caminar rápido','cardio','','Comparte el de marcha'],['Senderismo','cardio','','Comparte el de marcha'],
+  ['Bicicleta','cardio','','Gesto cíclico nuevo (pedaleo)'],['Bicicleta estática','cardio','','Comparte el de pedaleo'],
+  ['Elíptica','cardio','','Gesto cíclico nuevo'],['Comba','cardio','','Gesto cíclico nuevo (sencillo)'],['Natación','cardio','','Difícil de perfil: mejor una ilustración'],
+  ['Remo en máquina','cardio','','Gesto cíclico nuevo'],['HIIT','cardio','','Es una mezcla: no tiene un gesto único'],
+  ['Yoga','cardio','','Es una mezcla · además le falta músculo principal'],['Pilates','cardio','','Es una mezcla: no tiene un gesto único'],
+  ['Pádel','cardio','','Deporte: mejor una ilustración que un gesto'],['Fútbol','cardio','','Deporte: mejor una ilustración que un gesto'],
+].map(([name, group, anim, how]) => ({ name, group, anim: !!anim, reuse: (how || '').startsWith('REUSO:'), how: (how || '').replace('REUSO:', '') }));
+const GROUP = { casa: 'En casa', mancuernas: 'Mancuernas', gimnasio: 'Gimnasio', cardio: 'Cardio' };
+const total = CAT.length, done = CAT.filter((e) => e.anim).length, reuse = CAT.filter((e) => e.reuse).length;
+$('catStats').innerHTML = [
+  [total + ' / ' + total, 'Con calorías y músculos en el cuerpo 3D'],
+  [done + ' / ' + total, 'Completos: además movimiento y técnica'],
+  [reuse, 'Se completan reutilizando una animación que ya existe'],
+  [total - done - reuse, 'Necesitan animación o ilustración nueva'],
+].map(([b, s]) => `<div class="card stat"><b>${b}</b><span>${s}</span></div>`).join('');
+let catFilter = 'todos';
+const FILTERS = [['todos', 'Todos'], ['completos', 'Completos'], ['faltan', 'Les falta movimiento'], ['casa', 'En casa'], ['mancuernas', 'Mancuernas'], ['gimnasio', 'Gimnasio'], ['cardio', 'Cardio']];
+function drawCat() {
+  $('catFilters').innerHTML = FILTERS.map(([id, l]) => `<button type="button" data-f="${id}" aria-pressed="${catFilter === id}">${l}</button>`).join('');
+  const rows = CAT.filter((e) => catFilter === 'todos' || (catFilter === 'completos' ? e.anim : catFilter === 'faltan' ? !e.anim : e.group === catFilter));
+  const ok = '<span class="dot" title="Sí">✓</span>', no = '<span class="dot no" title="No">–</span>';
+  $('catBody').innerHTML = rows.map((e) => {
+    const n = e.anim ? 5 : 3;
+    return `<tr><td><b>${e.name}</b></td><td>${GROUP[e.group]}</td><td class="c">${ok}</td><td class="c">${e.name === 'Yoga' ? '<span class="dot" style="background:var(--time)" title="Solo de apoyo">~</span>' : ok}</td><td class="c">${ok}</td><td class="c">${e.anim ? ok : no}</td><td class="c">${e.anim ? ok : no}</td>
+      <td><span class="meter" role="img" aria-label="${n} de 5">${[1,2,3,4,5].map((i) => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span> <span class="small soft">${n}/5</span></td>
+      <td class="small">${e.anim ? '<span class="soft">Completo</span>' : e.reuse ? `<span class="tag food">Casi gratis</span> ${e.how}` : e.how}</td></tr>`;
+  }).join('');
+}
+$('catFilters').onclick = (ev) => { const f = ev.target.dataset.f; if (f) { catFilter = f; drawCat(); } };
+drawCat();
+
+// ── Maqueta de filtros con iconos ──
+const PLACES = [
+  ['En casa', '<path d="M4 11.5 12 5l8 6.5"/><path d="M6.5 10v9h11v-9"/><path d="M10 19v-5h4v5"/>', 21],
+  ['Mancuernas', '<path d="M8 12h8"/><rect x="4.5" y="8" width="3.5" height="8" rx="1"/><rect x="16" y="8" width="3.5" height="8" rx="1"/><path d="M2.5 10.5v3M21.5 10.5v3"/>', 8],
+  ['Gimnasio', '<path d="M3 9h18"/><path d="M5 6v6M19 6v6M8 7v4M16 7v4"/><path d="M7 20h10M9 20v-5h6v5"/>', 12],
+  ['Cardio', '<path d="M12 20s-7-4.4-7-9.4A3.9 3.9 0 0 1 12 8a3.9 3.9 0 0 1 7 2.6c0 5-7 9.4-7 9.4z"/><path d="M5.5 13h3l1.5-2.5 2 4.5 1.5-2h4"/>', 18],
+];
+// Mini cuerpo de 26×38: silueta base y zona resaltada por músculo (f = de frente, b = de espaldas).
+const BASE = '<circle class="b" cx="13" cy="4" r="3"/><rect class="b" x="8" y="8" width="10" height="13" rx="2.5"/><rect class="b" x="3.6" y="8.5" width="3.4" height="13" rx="1.7"/><rect class="b" x="19" y="8.5" width="3.4" height="13" rx="1.7"/><rect class="b" x="8" y="21.5" width="4.5" height="15" rx="2.2"/><rect class="b" x="13.5" y="21.5" width="4.5" height="15" rx="2.2"/>';
+const pair = (x1, x2, y, w, h, r = 1.5) => `<rect class="h" x="${x1}" y="${y}" width="${w}" height="${h}" rx="${r}"/><rect class="h" x="${x2}" y="${y}" width="${w}" height="${h}" rx="${r}"/>`;
+const MUSCLE = [
+  ['Pecho', pair(8.4, 13.4, 9, 4.2, 4)], ['Hombros', pair(3.4, 18.8, 8, 3.8, 3.6, 1.8)], ['Bíceps', pair(3.6, 19, 11.5, 3.4, 4)], ['Tríceps', pair(3.6, 19, 11.5, 3.4, 4), 1], ['Antebrazos', pair(3.6, 19, 16.2, 3.4, 5)],
+  ['Abdomen', '<rect class="h" x="9.6" y="13.5" width="6.8" height="7" rx="1.5"/>'], ['Dorsales', pair(8.3, 13.6, 11, 4.1, 6), 1], ['Trapecio', '<path class="h" d="M9 8.4h8l-4 5.4z"/>', 1], ['Lumbares', '<rect class="h" x="9.6" y="16.5" width="6.8" height="4.2" rx="1.4"/>', 1], ['Glúteos', pair(8, 13.5, 21.3, 4.5, 4.4, 2), 1],
+  ['Cuádriceps', pair(8, 13.5, 22.5, 4.5, 7, 2)], ['Isquios', pair(8, 13.5, 25, 4.5, 5.5, 2), 1], ['Gemelos', pair(8, 13.5, 30.5, 4.5, 5, 2), 1],
+];
+let mPlace = null, mMuscle = null;
+function drawMock() {
+  $('tiles').innerHTML = PLACES.map(([l, p, n], i) => `<button type="button" class="tile" data-p="${i}" aria-pressed="${mPlace === i}"><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>${l}<span class="soft" style="font-weight:400;font-size:11px">${n}</span></button>`).join('');
+  $('mus').innerHTML = MUSCLE.map(([l, z, back], i) => `<button type="button" data-m="${i}" aria-pressed="${mMuscle === i}" title="${back ? 'Visto de espaldas' : 'Visto de frente'}"><svg viewBox="0 0 26 38" aria-hidden="true">${BASE}${z}</svg>${l}</button>`).join('');
+  const parts = [mPlace != null && PLACES[mPlace][0], mMuscle != null && MUSCLE[mMuscle][0]].filter(Boolean);
+  $('mockOut').textContent = parts.length ? 'Filtrando: ' + parts.join(' · ') : 'Toca un filtro';
+}
+$('tiles').onclick = (e) => { const b = e.target.closest('[data-p]'); if (b) { mPlace = mPlace === +b.dataset.p ? null : +b.dataset.p; drawMock(); } };
+$('mus').onclick = (e) => { const b = e.target.closest('[data-m]'); if (b) { mMuscle = mMuscle === +b.dataset.m ? null : +b.dataset.m; drawMock(); } };
+drawMock();
+
+// ── Ideas ──
+const IDEAS = [
+  ['PWA completa', 'Iconos, instalación de verdad, apuntar sin conexión y avisos.', 'Alto', 'Medio', 'Ya'],
+  ['Coach de entrenamiento', 'Skill propia y datos de la semana: une lo que comes con lo que entrenas.', 'Alto', 'Bajo', 'Ya'],
+  ['Filtros con iconos', 'La maqueta de arriba, tal cual, en el panel de añadir.', 'Medio', 'Bajo', 'Ya'],
+  ['Completar movimientos', '3 por reutilización, luego los más usados y los gestos cíclicos de cardio.', 'Medio', 'Medio', 'Ya'],
+  ['Progreso muscular', 'Por músculo: series, si subes carga y si llegaste a la proteína los días de fuerza.', 'Alto', 'Medio', 'Después'],
+  ['Récords y gráfica por ejercicio', 'Tu mejor marca y la evolución del peso levantado. El dato ya se guarda.', 'Medio', 'Bajo', 'Después'],
+  ['Resumen del domingo', 'Un mensaje semanal: peso, constancia, músculo olvidado y una sola mejora.', 'Alto', 'Bajo', 'Después'],
+  ['Devolución del ejercicio ajustable', 'Elegir 0 %, 50 % o 100 % en Ajustes, con la explicación de esta página.', 'Medio', 'Bajo', 'Después'],
+  ['Músculos recuperándose', 'Pintar en el cuerpo lo trabajado en las últimas 48 h para decidir qué toca hoy.', 'Medio', 'Bajo', 'Después'],
+  ['Suplementos, versión mínima', 'Lista de lo que tomas y marcar la toma. Sin dosis ni recetas.', 'Bajo', 'Bajo', 'Más tarde'],
+  ['Sueño y pasos a mano', 'Dos cifras al día para completar la recuperación y el gasto real.', 'Medio', 'Bajo', 'Más tarde'],
+  ['Medidas y fotos de progreso', 'Cintura, pecho, brazo y una foto al mes: la báscula no lo cuenta todo.', 'Medio', 'Medio', 'Más tarde'],
+  ['Crear ejercicio desde la web', 'Hoy solo se puede por el chat.', 'Bajo', 'Bajo', 'Más tarde'],
+  ['Repositorio remoto y copia del código', 'El código vive solo en tu portátil y en el servidor.', 'Alto', 'Bajo', 'Falta tu URL'],
+];
+const TONE = { Alto: 'food', Medio: 'time', Bajo: '' };
+$('ideasGrid').innerHTML = IDEAS.map(([t, d, imp, eff, when]) => `<div class="card idea"><h3>${t}</h3><p class="small soft" style="margin:0">${d}</p>
+  <div class="meta"><span class="tag ${TONE[imp]}">Impacto ${imp.toLowerCase()}</span><span class="tag">Esfuerzo ${eff.toLowerCase()}</span><span class="tag ${when === 'Ya' ? 'micro' : ''}">${when}</span></div></div>`).join('');
+</script>
+</body>
+</html>

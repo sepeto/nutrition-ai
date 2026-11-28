@@ -25,7 +25,10 @@ export const EQUIPMENT_LABEL: Record<ExerciseEquipment, string> = { NONE: 'Peso 
  * columna en la base de datos. Un ejercicio sin clave no enseña animación (solo sus músculos). Dominada, remo, puente
  * de glúteo y abdominal se retiraron: de perfil y con una figura de palo no se entendían. Mejor 7 buenas que 11 torpes.
  */
-export const MOVE_ANIMATIONS = ['pushup', 'squat', 'plank', 'lunge', 'press', 'curl', 'boxing'] as const;
+export const MOVE_ANIMATIONS = [
+  'pushup', 'squat', 'plank', 'lunge', 'press', 'curl', 'boxing',
+  'goblet', 'backsquat', 'thruster', 'jumpsquat', 'bulgarian', 'benchpress', 'dbbench', 'pullup', 'sideplank', 'superman', 'jumprope', 'highknees',
+] as const;
 export type MoveAnimationId = (typeof MOVE_ANIMATIONS)[number];
 
 /** Nombre normalizado (minúsculas, sin tildes) → animación. Solo ejercicios cuyo gesto ES el de la animación. */
@@ -33,6 +36,11 @@ const ANIMATION_BY_NAME: Record<string, MoveAnimationId> = {
   flexiones: 'pushup', sentadillas: 'squat', plancha: 'plank', zancadas: 'lunge',
   'press de hombros con mancuernas': 'press', 'curl de biceps con mancuernas': 'curl',
   'boxeo con saco': 'boxing', 'boxeo sparring': 'boxing',
+  // De perfil la sentadilla sumo se ve igual que la normal: comparte animación.
+  'sentadilla goblet': 'goblet', 'sentadilla con barra': 'backsquat', 'sentadilla sumo': 'squat', 'sentadilla bulgara': 'bulgarian',
+  'sentadilla con salto': 'jumpsquat', 'sentadilla con press (thruster)': 'thruster',
+  'press de banca': 'benchpress', 'press de pecho con mancuernas': 'dbbench',
+  dominadas: 'pullup', 'plancha lateral': 'sideplank', superman: 'superman', comba: 'jumprope', hiit: 'highknees',
 };
 
 /** Animación de un ejercicio por su nombre, o null si no tiene. */

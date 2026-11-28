@@ -6,7 +6,7 @@
 // --m3, de apoyo --m1). Botón de pausa; con «reducir movimiento» se enseñan dos posiciones fijas.
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import type { MuscleId } from '@nutrition/shared';
-import { BONES, SAMPLES, SEAT_HIP, STAGE, moveFor, moveViewBox, sampleFrames, toFrame, type Frame, type Move } from '@/lib/moveFrames';
+import { BENCH_TOP, BONES, PULL_BAR, ROPE, SAMPLES, SEAT_HIP, STAGE, moveFor, moveViewBox, sampleFrames, toFrame, type Frame, type Move } from '@/lib/moveFrames';
 
 type Side = 'near' | 'far';
 /** Giro de cada articulación RESPECTO a su hueso padre (los grupos van anidados), más dónde está la cadera. */
@@ -85,13 +85,16 @@ function Bone({ len, width, color, plus, minus, pass }: { len: number; width: nu
 const Dot = ({ cy = 0, r, color, pass }: { cy?: number; r: number; color: string; pass: Pass }) =>
   <circle cx={0} cy={cy} r={pass === 'edge' ? r + EDGE : r} fill={pass === 'edge' ? HOLO.line : color} />;
 
-function Figure({ move, place, tone }: { move: Move; place: Placer; tone: (m: MuscleId) => Tone }) {
+/** `ropeAt`: instante del ciclo en que se pinta la comba quieta (posiciones fijas); sin él, gira con su animación. */
+function Figure({ move, place, tone, ropeAt }: { move: Move; place: Placer; tone: (m: MuscleId) => Tone; ropeAt?: number }) {
   const B = BONES;
   const has = (p: string) => move.props.includes(p as Move['props'][number]);
   const hand = (color: string, pass: Pass) => (
     <>
       <Dot cy={B.forearm} r={has('gloves') ? 6.5 : 4.8} color={has('gloves') ? HOLO.prop : color} pass={pass} />
       {has('dumbbell') && <><Dot cy={B.forearm} r={7} color={HOLO.prop} pass={pass} />{pass === 'fill' && <circle cx={0} cy={B.forearm} r={2.4} fill="#0b1626" />}</>}
+      {/* Barra con discos vista de canto: se ve el disco, con su buje. */}
+      {has('plate') && <><Dot cy={B.forearm} r={12.5} color={HOLO.prop} pass={pass} />{pass === 'fill' && <><circle cx={0} cy={B.forearm} r={9} fill="none" stroke="#0b1626" strokeWidth={1.2} opacity={0.5} /><circle cx={0} cy={B.forearm} r={3} fill="#0b1626" /></>}</>}
     </>
   );
   // Cada cadena repite los grupos del tronco (vacíos) para poder ordenar por capas: brazo y pierna de detrás,
@@ -143,6 +146,17 @@ function Figure({ move, place, tone }: { move: Move; place: Placer; tone: (m: Mu
     </Joint>
   );
   const layer = (key: string, draw: (pass: Pass) => ReactNode, far = false) => <g key={key} opacity={far ? 0.85 : 1}>{draw('edge')}{draw('fill')}</g>;
+  // Comba: vista de lado es un arco que gira alrededor de los puños; va colgada de la cadera para saltar con la figura.
+  // Arriba en p = 0 y bajo los pies en p = 0,5 (el instante del salto).
+  const rope = has('rope') && (
+    <Joint key="rope" name="root" place={place}>
+      <g transform={`translate(${ROPE.hand[0]},${ROPE.hand[1]})`}>
+        <g {...(ropeAt === undefined ? { className: 'mv-joint', style: { animationName: 'mv-rope' } } : { transform: `rotate(${n(180 + 360 * ropeAt)})` })}>
+          <path d={`M0 0 Q 9 ${ROPE.radius * 0.55} 0 ${ROPE.radius}`} fill="none" stroke={HOLO.line} strokeWidth={2.2} strokeLinecap="round" />
+        </g>
+      </g>
+    </Joint>
+  );
   return (
     <>
       {layer('far-arm', (pass) => armChain('far', HOLO.far, pass), true)}
@@ -150,6 +164,7 @@ function Figure({ move, place, tone }: { move: Move; place: Placer; tone: (m: Mu
       {layer('torso', torso)}
       {layer('near-leg', (pass) => legChain('near', HOLO.near, pass))}
       {layer('near-arm', (pass) => armChain('near', HOLO.near, pass))}
+      {rope}
     </>
   );
 }
@@ -159,11 +174,22 @@ function Scenery({ move }: { move: Move }) {
   const F = STAGE.floor;
   return (
     <g>
-      {move.props.includes('bench') && (
+      {move.props.includes('bench') && (() => {
+        const { x0, x1 } = move.bench ?? { x0: SEAT_HIP[0] - 18, x1: SEAT_HIP[0] + 26 };
+        return (
+          <g stroke={HOLO.prop} strokeLinecap="round" opacity={0.7}>
+            <line x1={x0} x2={x1} y1={BENCH_TOP + 3} y2={BENCH_TOP + 3} strokeWidth={6} />
+            <line x1={x0 + 8} x2={x0 + 8} y1={BENCH_TOP + 6} y2={F - 1} strokeWidth={3} />
+            <line x1={x1 - 8} x2={x1 - 8} y1={BENCH_TOP + 6} y2={F - 1} strokeWidth={3} />
+          </g>
+        );
+      })()}
+      {/* Barra de dominadas: un poste, su brazo y la barra vista de canto, donde agarran las manos. */}
+      {move.props.includes('bar') && (
         <g stroke={HOLO.prop} strokeLinecap="round" opacity={0.7}>
-          <line x1={SEAT_HIP[0] - 18} x2={SEAT_HIP[0] + 26} y1={SEAT_HIP[1] + 14} y2={SEAT_HIP[1] + 14} strokeWidth={6} />
-          <line x1={SEAT_HIP[0] - 10} x2={SEAT_HIP[0] - 10} y1={SEAT_HIP[1] + 17} y2={F - 1} strokeWidth={3} />
-          <line x1={SEAT_HIP[0] + 18} x2={SEAT_HIP[0] + 18} y1={SEAT_HIP[1] + 17} y2={F - 1} strokeWidth={3} />
+          <line x1={PULL_BAR[0] + 40} x2={PULL_BAR[0] + 40} y1={PULL_BAR[1] - 8} y2={F - 1} strokeWidth={4} />
+          <line x1={PULL_BAR[0]} x2={PULL_BAR[0] + 40} y1={PULL_BAR[1]} y2={PULL_BAR[1]} strokeWidth={3} />
+          <line x1={PULL_BAR[0] + 26} x2={PULL_BAR[0] + 54} y1={F - 1} y2={F - 1} strokeWidth={4} />
         </g>
       )}
       {move.props.includes('mat') && <rect x={24} y={F} width={192} height={4.5} rx={2.2} fill={HOLO.prop} opacity={0.55} />}
@@ -193,7 +219,7 @@ export function MoveAnimation({ id, primary, secondary, cues = true, className =
     <div className={className}>
       <div className={`relative overflow-hidden rounded-[20px] ${paused ? 'mv-paused' : ''}`}
         style={{ '--mv-s': `${move.seconds}s`, background: MOVE_FRAME_BG, boxShadow: 'inset 0 0 0 1px rgba(120, 205, 255, 0.16), inset 0 0 60px rgba(40, 120, 200, 0.12)' } as CSSProperties}>
-        <style>{css}</style>
+        <style>{css}{move.props.includes('rope') ? '\n@keyframes mv-rope{from{transform:rotate(180deg)}to{transform:rotate(540deg)}}' : ''}</style>
         <svg viewBox={viewBox} role="img" aria-label={`Animación: ${move.title}`} className={`mv-anim ${frame}`}>
           <Scenery move={move} />
           <Figure move={move} place={animatedPlacer(id)} tone={tone} />
@@ -205,7 +231,7 @@ export function MoveAnimation({ id, primary, secondary, cues = true, className =
               <figure key={i} className="m-0 min-w-0 pb-1.5 text-center">
                 <svg viewBox={viewBox} role="img" aria-label={`${move.title}: ${move.stillLabels[i]}`} className={frame}>
                   <Scenery move={move} />
-                  <Figure move={move} place={stillPlacer(j)} tone={tone} />
+                  <Figure move={move} place={stillPlacer(j)} tone={tone} ropeAt={move.still[i]} />
                 </svg>
                 <figcaption className="text-[11.5px] font-semibold text-[#d7ecff]">{i + 1}. {move.stillLabels[i]}</figcaption>
               </figure>
