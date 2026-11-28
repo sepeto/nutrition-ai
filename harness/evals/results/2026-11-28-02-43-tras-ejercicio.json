@@ -1,0 +1,110 @@
+{
+  "label": "tras-ejercicio",
+  "at": "2026-11-28T02:43:08.447Z",
+  "visionModel": "claude-haiku-5-5",
+  "visionEffort": "md",
+  "passed": 7,
+  "total": 8,
+  "meanGramsError": 0.48852927609606134,
+  "medianGramsError": 0.16216216216216217,
+  "meanCostUsd": 0.042024973125000004,
+  "meanSeconds": 32.776125,
+  "outcomes": [
+    {
+      "photo": "salteado-verduras.jpg",
+      "rep": 1,
+      "ok": true,
+      "grams": 182,
+      "expectedGrams": 147,
+      "error": 0.23809523809523808,
+      "kcal": 118,
+      "costUsd": 0.07277152999999999,
+      "seconds": 34.071,
+      "items": "Champiñones 60 g · Pimiento verde 25 g · Pimiento rojo 15 g · Zanahoria 30 g · Cebolla 18 g · Calabacín 20 g · Brócoli 6 g · Aceite de oliva 8 g"
+    },
+    {
+      "photo": "ensaladilla.jpg",
+      "rep": 1,
+      "ok": false,
+      "grams": 200,
+      "expectedGrams": 55,
+      "error": 2.6363636363636362,
+      "kcal": 360,
+      "costUsd": 0.029222730000000002,
+      "seconds": 29.29,
+      "items": "Ensaladilla rusa 200 g"
+    },
+    {
+      "photo": "fideos-gambas.jpg",
+      "rep": 1,
+      "ok": true,
+      "grams": 310,
+      "expectedGrams": 370,
+      "error": 0.16216216216216217,
+      "kcal": 393,
+      "costUsd": 0.040023795,
+      "seconds": 35.305,
+      "items": "Fideos soba cocidos 150 g · Gambas cocidas 25 g · Jamón serrano 20 g · Champiñones 30 g · Cebolla 30 g · Huevo entero crudo (salsa) 45 g · Aceite de oliva 10 g"
+    },
+    {
+      "photo": "carbonara.jpg",
+      "rep": 1,
+      "ok": true,
+      "grams": 305,
+      "expectedGrams": null,
+      "error": null,
+      "kcal": 627,
+      "costUsd": 0.036303085,
+      "seconds": 31.379,
+      "items": "Pasta cocida 220 g · Panceta o guanciale dorado 35 g · Huevo entero crudo (salsa) 40 g · Queso curado 10 g"
+    },
+    {
+      "photo": "salteado-atun.jpg",
+      "rep": 1,
+      "ok": true,
+      "grams": 193,
+      "expectedGrams": 173,
+      "error": 0.11560693641618497,
+      "kcal": 169,
+      "costUsd": 0.03297885,
+      "seconds": 28.221,
+      "items": "Champiñones 60 g · Pimiento rojo 35 g · Zanahoria 25 g · Cebolla 15 g · Atún al natural 50 g · Aceite de oliva 8 g"
+    },
+    {
+      "photo": "merluza-frita.jpg",
+      "rep": 1,
+      "ok": true,
+      "grams": 180,
+      "expectedGrams": 220,
+      "error": 0.18181818181818182,
+      "kcal": 235,
+      "costUsd": 0.038529365,
+      "seconds": 35.258,
+      "items": "Merluza 170 g · Aceite de oliva 10 g"
+    },
+    {
+      "photo": "bocadillo-pollo.jpg",
+      "rep": 1,
+      "ok": true,
+      "grams": 350,
+      "expectedGrams": 380,
+      "error": 0.07894736842105263,
+      "kcal": 771,
+      "costUsd": 0.048947105000000005,
+      "seconds": 39.802,
+      "items": "Pan blanco 110 g · Pechuga de pollo a la plancha 150 g · Queso curado 45 g · Tomate 25 g · Lechuga 15 g · Aceite de oliva 5 g"
+    },
+    {
+      "photo": "fideos-soba.jpg",
+      "rep": 1,
+      "ok": true,
+      "grams": 300,
+      "expectedGrams": 298,
+      "error": 0.006711409395973154,
+      "kcal": 305,
+      "costUsd": 0.037423325,
+      "seconds": 28.883,
+      "items": "Fideos soba cocidos 90 g · Champiñones 80 g · Huevo frito 55 g · Pimiento rojo 25 g · Zanahoria 20 g · Calabacín 12 g · Pimiento verde 10 g · Aceite de oliva 8 g"
+    }
+  ]
+}

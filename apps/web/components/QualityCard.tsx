@@ -35,7 +35,7 @@ export function QualityCard({ today }: { today: string }) {
       {q.daysWithData > 0 && (
         <>
           <div className="grid grid-cols-2 gap-x-3 gap-y-3 md:grid-cols-4">
-            <Cell label="Plantas distintas" value={shown(q.plants, `${int(q.plants.count)} de ${q.plants.target}`)} hint="verdura, fruta, legumbre, integral…" />
+            <Cell label="Plantas distintas" value={shown(q.plants, `${int(q.plants.count)} de ${q.plants.target}`)} hint="verdura, fruta, legumbre…" />
             <Cell label="Fruta y verdura" value={shown(q.fruitVeg, `${dec(q.fruitVeg.servingsPerDay)} al día`)} hint={`raciones de 80 g · ref. ${q.fruitVeg.reference}`} />
             <Cell label="Fermentados" value={shown(q.fermented, `${int(q.fermented.servings)} ${q.fermented.servings === 1 ? 'ración' : 'raciones'}`)} hint="yogur, kéfir, queso curado…" />
             <Cell label="Legumbres" value={shown(q.legumes, times(q.legumes.times))} hint="comidas con legumbre" />
@@ -59,7 +59,7 @@ export function QualityCard({ today }: { today: string }) {
                     <div className="flex items-baseline justify-between gap-2 text-[12.5px]">
                       <span className="font-semibold">{MICRO_LABEL[m.key]}</span>
                       <span className="tabular-nums text-ink2">
-                        {m.coverage <= 0 ? 'sin dato' : `${m.atLeast ? '≥ ' : ''}${amount(m.dailyAvg)} ${unit} · ${m.atLeast ? '≥ ' : ''}${int(m.pct)} % de ${amount(m.reference)} ${unit}`}
+                        {m.coverage <= 0 ? 'sin dato' : `${m.atLeast ? '≥ ' : ''}${amount(m.dailyAvg)} ${unit} · ${int(m.pct)} % de ${amount(m.reference)} ${unit}`}
                       </span>
                     </div>
                     <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface2"><div className="h-full rounded-full bg-accent" style={{ width: `${Math.min(100, m.pct)}%` }} /></div>
