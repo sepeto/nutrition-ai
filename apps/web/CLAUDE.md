@@ -27,8 +27,9 @@ Móvil primero. Una sola página con cuatro pestañas (Chat · Hoy · Ejercicio 
 - `components/MuscleMap.tsx` — figura 2D de frente y de espaldas (trazados en `lib/muscleShapes.ts`, medio cuerpo espejado).
   Pinta los niveles 0-3 que da la API (`--m0`…`--m3`); también `MuscleMini` (listas), `MuscleLegend` y `LevelDot`.
 - `components/AddExerciseSheet.tsx` — panel «Añadir ejercicio» en dos pasos, de alto estable (`Sheet tall`, resumen y texto
-  de músculos con sitio reservado: nada salta): `ExercisePicker` (buscador **sin foco en táctil**, filtros de sitio y de músculo
-  como chips, «lo que sueles hacer» con un chip que añade lo último de un toque, «Para empezar» si no hay historial,
+  de músculos con sitio reservado: nada salta): `ExercisePicker` (buscador **sin foco en táctil**, filtros visuales:
+  «dónde» en cuatro botones con icono y recuento, y los 13 músculos como mini cuerpos (`MuscleMini`) en dos filas,
+  «lo que sueles hacer» con un chip que añade lo último de un toque, «Para empezar» si no hay historial,
   esqueleto y «Reintentar» si el catálogo falla) y cantidades (`AmountControls`: atajos, − / + grandes con los topes de
   `AMOUNT_LIMITS`, carga opcional). Cuerpo y kcal en vivo con `usePreview` (`POST /api/exercise/preview`, 220 ms de espera,
   con `workoutId` al añadir a una sesión que ya existe, y dos reintentos callados). El subtítulo dice dónde se guarda

@@ -1,16 +1,29 @@
 'use client';
 // Selector de ejercicio del catálogo (paso 1 del panel «Añadir ejercicio», y el mismo en el editor de rutina):
-// buscador (con el foco puesto solo en escritorio: en el móvil no se abre el teclado sin pedirlo), filtros rápidos por
-// material y por músculo en filas de chips, «lo que sueles hacer» arriba (GET /api/exercise/recent) con un atajo de un
+// buscador (con el foco puesto solo en escritorio: en el móvil no se abre el teclado sin pedirlo; con lupa y botón de
+// borrar), filtros visuales —«dónde» en cuatro botones con icono y cuántos hay, y los 13 músculos como mini cuerpos con
+// la zona en rojo, todos a la vista sin deslizar—, «lo que sueles hacer» arriba (GET /api/exercise/recent) con un atajo de un
 // toque que añade la última cantidad, y cada ejercicio con su mini figura de músculos. El catálogo viene guardado
 // (`useCatalog`): mientras llega se ve un esqueleto con forma de lista y, si falla del todo, un reintento. Lo que no
 // está en el catálogo se manda al chat, que es quien tiene criterio para estimar intensidad y músculos.
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { EQUIPMENT_LABEL, MUSCLE_LABEL, MUSCLES, type ExerciseAmount, type ExerciseDTO, type MuscleId, type RecentExerciseDTO } from '@nutrition/shared';
 import { amountText, exerciseLevels, filterExercises, PLACE_FILTERS, starterExercises, type PlaceFilter } from '@/lib/exerciseLogic';
 import { useCatalog, useRecents } from '@/lib/useCatalog';
 import { InfoIcon, hasMove, musclesLine } from './ExerciseInfo';
 import { MuscleMini } from './MuscleMap';
+
+/** Icono de cada filtro de «dónde» (trazo, 24×24). */
+const PLACE_ICON: Record<PlaceFilter, ReactNode> = {
+  home: <><path d="M4 11.5 12 5l8 6.5" /><path d="M6.5 10v9h11v-9" /><path d="M10 19v-5h4v5" /></>,
+  dumbbells: <><path d="M8 12h8" /><rect x="4.5" y="8" width="3.5" height="8" rx="1" /><rect x="16" y="8" width="3.5" height="8" rx="1" /><path d="M2.5 10.5v3M21.5 10.5v3" /></>,
+  gym: <><path d="M3 9h18" /><path d="M5 6v6M19 6v6M8 7v4M16 7v4" /><path d="M7 20h10M9 20v-5h6v5" /></>,
+  cardio: <><path d="M12 20s-7-4.4-7-9.4A3.9 3.9 0 0 1 12 8a3.9 3.9 0 0 1 7 2.6c0 5-7 9.4-7 9.4z" /><path d="M5.5 13h3l1.5-2.5 2 4.5 1.5-2h4" /></>,
+};
+/** Nombre corto de cada músculo para que quepan siete por fila en el móvil. */
+const MUSCLE_SHORT: Partial<Record<MuscleId, string>> = { antebrazos: 'Antebr.', abdominales: 'Abdomen', cuadriceps: 'Cuádr.' };
+const TILE = 'grid min-w-0 justify-items-center rounded-xl border px-0.5 text-center font-semibold transition-colors';
+const tileTone = (on: boolean) => (on ? 'border-move bg-move/10 text-ink' : 'border-line bg-surface text-ink2');
 
 /** Deja escrito en el chat un mensaje para apuntar un ejercicio que no está en el catálogo (el chat lee su borrador al abrirse). */
 function askChat(query: string) {
@@ -77,6 +90,8 @@ export function ExercisePicker({ initialMuscle = null, onPick, onQuick, onInfo }
   // En pantallas táctiles enfocar el buscador abre el teclado y tapa media lista: solo en escritorio.
   const [touch] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches);
   const filtering = Boolean(query.trim() || place || muscle);
+  // Cuántos ejercicios hay en cada «dónde» con el resto de filtros puestos: el número del botón dice lo que vas a encontrar.
+  const counts = catalog ? Object.fromEntries(PLACE_FILTERS.map((f) => [f.id, filterExercises(catalog, { query, place: f.id, muscle }).length])) as Record<PlaceFilter, number> : null;
   const list = catalog ? filterExercises(catalog, { query, place, muscle }) : [];
   const recentOf = (e: ExerciseDTO) => recents.find((r) => r.exercise.id === e.id);
   const starters = catalog && !filtering && recents.length === 0 ? starterExercises(catalog) : [];
@@ -84,17 +99,37 @@ export function ExercisePicker({ initialMuscle = null, onPick, onQuick, onInfo }
 
   return (
     <div className="flex flex-col gap-3">
-      <input {...(touch ? {} : { 'data-autofocus': true })} type="search" enterKeyHint="search" className="field h-12 w-full !rounded-2xl !px-4 text-[16px]" placeholder="Buscar: flexiones, bici, press…"
-        value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Buscar ejercicio en el catálogo" />
-      <div className="chip-row" role="group" aria-label="Filtrar por dónde o con qué">
+      <div className="relative">
+        <svg viewBox="0 0 24 24" aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-muted" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>
+        <input {...(touch ? {} : { 'data-autofocus': true })} type="text" inputMode="search" enterKeyHint="search" autoComplete="off" className="field h-12 w-full !rounded-2xl !pl-11 !pr-11 text-[16px]" placeholder="Buscar: flexiones, bici, press…"
+          value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Buscar ejercicio en el catálogo" />
+        {query && (
+          <button type="button" className="absolute right-0 top-0 grid h-12 w-11 place-items-center text-muted" onClick={() => setQuery('')} aria-label="Borrar la búsqueda">
+            <span className="grid h-6 w-6 place-items-center rounded-full bg-surface2 text-[13px] font-bold" aria-hidden>✕</span>
+          </button>
+        )}
+      </div>
+      <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Filtrar por dónde o con qué">
         {PLACE_FILTERS.map((f) => (
-          <button key={f.id} type="button" className="pill flex-none" aria-pressed={place === f.id} onClick={() => setPlace(place === f.id ? null : f.id)}>{f.label}</button>
+          <button key={f.id} type="button" className={`${TILE} min-h-[68px] content-center gap-0.5 text-[12px] ${tileTone(place === f.id)}`} aria-pressed={place === f.id}
+            aria-label={`${f.label}${counts ? `, ${counts[f.id]} ejercicios` : ''}`} onClick={() => setPlace(place === f.id ? null : f.id)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true" className={`h-6 w-6 ${place === f.id ? 'text-move' : ''}`} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{PLACE_ICON[f.id]}</svg>
+            <span className="max-w-full truncate leading-tight">{f.label}</span>
+            {counts && <span className="text-[11px] font-normal leading-none text-muted tabular-nums">{counts[f.id]}</span>}
+          </button>
         ))}
       </div>
-      <div className="chip-row -mt-1" role="group" aria-label="Filtrar por músculo">
-        <button type="button" className="pill flex-none" aria-pressed={muscle === null} onClick={() => setMuscle(null)}>Todos los músculos</button>
+      <div className="grid grid-cols-7 gap-1" role="group" aria-label="Filtrar por músculo">
+        <button type="button" className={`${TILE} min-h-[56px] content-end gap-0.5 pb-1 pt-1 text-[9.5px] tracking-tight ${tileTone(muscle === null)}`} aria-pressed={muscle === null} aria-label="Todos los músculos" onClick={() => setMuscle(null)}>
+          <MuscleMini levels={{}} height={32} />
+          <span className="whitespace-nowrap leading-tight">Todos</span>
+        </button>
         {MUSCLES.map((m) => (
-          <button key={m} type="button" className="pill flex-none" aria-pressed={muscle === m} onClick={() => setMuscle(muscle === m ? null : m)}>{MUSCLE_LABEL[m]}</button>
+          <button key={m} type="button" className={`${TILE} min-h-[56px] content-end gap-0.5 pb-1 pt-1 text-[9.5px] tracking-tight ${tileTone(muscle === m)}`} aria-pressed={muscle === m} aria-label={MUSCLE_LABEL[m]} title={MUSCLE_LABEL[m]}
+            onClick={() => setMuscle(muscle === m ? null : m)}>
+            <MuscleMini levels={{ [m]: 3 }} height={32} />
+            <span className="whitespace-nowrap leading-tight">{MUSCLE_SHORT[m] ?? MUSCLE_LABEL[m]}</span>
+          </button>
         ))}
       </div>
 
