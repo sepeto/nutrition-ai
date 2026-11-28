@@ -46,3 +46,4 @@ PostgreSQL corre en Docker en el puerto **5544** (no el 5432, que suele estar oc
 escribe: en `exercises.ts` las partes son el último argumento de `s(...)` y los estiramientos se declaran con `st(...)`.
 - En `exercises.ts` el ORDEN de los músculos de cada ejercicio importa: el primero es el que más trabaja (de ahí sale el reparto que pinta la web).
 - Migración `como_se_hace`: columna `ExerciseCatalog.howTo` (pasos de «cómo se hace»). Cada `st(...)` lleva los suyos como último argumento; hay test que exige un estiramiento por músculo y de dos a cuatro pasos en cada uno.
+- Migración `calentamientos`: columna `ExerciseCatalog.warmup`. Los calentamientos se declaran con `wu(...)` y se guardan con `stretch` = true (no suman carga). Tests: un calentamiento por músculo y un estiramiento por cada parte de cada músculo.

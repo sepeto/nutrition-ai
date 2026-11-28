@@ -51,8 +51,9 @@ attribute float aBulge;
 attribute float aRise;
 attribute vec3 aTangent;
 uniform float uSwell;
-uniform vec3 uPartAxis;
-varying float vPart;
+uniform vec3 uPartMin;
+uniform vec3 uPartSize;
+varying vec3 vQ;
 varying vec3 vN;
 varying vec3 vV;
 varying vec2 vUv;
@@ -67,7 +68,9 @@ void main() {
   vN = normalMatrix * normal;
   vV = -mv.xyz;
   vUv = uv;
-  vPart = dot(position, uPartAxis);
+  // Posición dentro de la caja del músculo: m (de la línea media hacia fuera, igual en los dos lados), y, z; de 0 a 1.
+  vec3 q = (position - uPartMin) / uPartSize;
+  vQ = vec3(abs(q.x * 2.0 - 1.0), q.y, q.z);
   vB = aBulge;
   vR = aRise;
   gl_Position = projectionMatrix * mv;
@@ -77,10 +80,12 @@ export const MUSCLE_FRAG = /* glsl */ `
 uniform vec3 uColor;
 uniform float uPartOn;
 uniform float uPartSel;
-uniform vec2 uPartRange;
+uniform vec4 uPartNum;
+uniform vec4 uPartDen;
+uniform float uPartGain;
 uniform vec2 uPartCuts;
 uniform vec3 uPartColors[3];
-varying float vPart;
+varying vec3 vQ;
 uniform vec3 uBase;
 uniform vec3 uRim;
 uniform vec3 uSelColor;
@@ -97,8 +102,8 @@ varying float vB;
 varying float vR;
 varying vec3 vT;
 void main() {
-  // Partes del músculo (solo en el seleccionado): franjas a lo largo de un eje, cada una con el color de su carga.
-  float pt = clamp((vPart - uPartRange.x) / max(uPartRange.y - uPartRange.x, 1e-4), 0.0, 1.0);
+  // Partes del músculo (solo en el seleccionado): un abanico que sigue sus fibras (partT en logic.ts), cada parte con el color de su carga.
+  float pt = clamp(0.5 + uPartGain * (dot(uPartNum.xyz, vQ) + uPartNum.w) / max(dot(uPartDen.xyz, vQ) + uPartDen.w, 0.05), 0.0, 1.0);
   float pIdx = step(uPartCuts.x, pt) + step(uPartCuts.y, pt);
   vec3 pCol = pIdx < 0.5 ? uPartColors[0] : (pIdx < 1.5 ? uPartColors[1] : uPartColors[2]);
   vec3 cMus = mix(uColor, pCol, uPartOn);

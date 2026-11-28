@@ -184,8 +184,14 @@ describe('partes del músculo y estiramientos', () => {
     for (const m of Object.keys(MUSCLE_PARTS)) expect(EXERCISES.filter((e) => e.stretch && e.primary.includes(m)).length, m).toBeGreaterThanOrEqual(2);
   });
 
+  it('cada parte de un músculo tiene su estiramiento y cada músculo, su calentamiento; un calentamiento nunca suma carga', () => {
+    for (const p of MUSCLE_PART_IDS) expect(EXERCISES.filter((e) => e.stretch && !e.warmup && e.parts.includes(p)).length, p).toBeGreaterThanOrEqual(1);
+    for (const m of MUSCLES) expect(EXERCISES.filter((e) => e.warmup && e.primary.includes(m)).length, m).toBeGreaterThanOrEqual(1);
+    for (const e of EXERCISES.filter((x) => x.warmup)) expect(e.stretch, e.name).toBe(true);
+  });
+
   it('todos los músculos tienen con qué estirarse y cada estiramiento explica cómo se hace en dos a cuatro pasos', () => {
-    for (const m of MUSCLES) expect(EXERCISES.filter((e) => e.stretch && e.primary.includes(m)).length, m).toBeGreaterThanOrEqual(1);
+    for (const m of MUSCLES) expect(EXERCISES.filter((e) => e.stretch && !e.warmup && e.primary.includes(m)).length, m).toBeGreaterThanOrEqual(1);
     for (const m of ['lumbares', 'gluteos', 'isquios', 'cuadriceps', 'pecho']) expect(EXERCISES.filter((e) => e.stretch && e.primary[0] === m).length, m).toBeGreaterThanOrEqual(2);
     for (const e of EXERCISES.filter((x) => x.stretch)) {
       expect(e.howTo?.length ?? 0, e.name).toBeGreaterThanOrEqual(2);
@@ -220,7 +226,7 @@ describe('los primeros cubren todas las partes; estirar no es cardio; las partes
 
   it('un ejercicio con dos partes cuenta entero para cada una: las partes pueden sumar más que el músculo', () => {
     const e = [{ kind: 'STRENGTH' as const, primaryMuscles: ['gluteos' as const], secondaryMuscles: [], minutes: null, sets: 4, kcal: 10, parts: ['gluteos.mayor', 'gluteos.medio'] }];
-    expect(exercise.partLoads(e, 'gluteos').map((p) => p.sets)).toEqual([4, 4]);
+    expect(exercise.partLoads(e, 'gluteos').map((p) => p.sets)).toEqual([4, 4, 0]);
   });
 });
 
@@ -240,7 +246,7 @@ describe('cuánto trabaja cada músculo en un ejercicio', () => {
     expect(shares('pecho', ['pecho.medio'])).toEqual([['pecho.medio', 65], ['pecho.superior', 18], ['pecho.inferior', 17]]); // 17,5 y 17,5: el punto que sobra, a una sola
     expect(shares('pecho', ['pecho.medio', 'pecho.medio', 'pecho.medio', 'pecho.medio'])).toEqual(shares('pecho', ['pecho.medio'])); // repetidas no rompen
     expect(shares('hombros', ['hombros.lateral', 'hombros.posterior'])).toEqual([['hombros.lateral', 50], ['hombros.posterior', 35], ['hombros.anterior', 15]]);
-    expect(shares('gluteos', ['gluteos.medio', 'gluteos.mayor'])).toEqual([['gluteos.medio', 60], ['gluteos.mayor', 40]]);
+    expect(shares('gluteos', ['gluteos.medio', 'gluteos.mayor'])).toEqual([['gluteos.medio', 50], ['gluteos.mayor', 35], ['gluteos.menor', 15]]);
     expect(shares('biceps', [])).toEqual([]);
     for (const m of ['pecho', 'hombros', 'gluteos'] as const) for (const parts of [[], [MUSCLE_PARTS[m][0]], [...MUSCLE_PARTS[m]]]) {
       expect(exercise.partSplit(m, parts).reduce((s, p) => s + p.share, 0)).toBe(100);
@@ -293,8 +299,8 @@ describe('reparto por partes: aislamiento y partes grandes', () => {
   const split = (name: string, muscle: string) => { const e = EXERCISES.find((x) => x.name === name)!; return exercise.exerciseFocus(e.primary, e.secondary, e.parts).find((f) => f.muscle === muscle)!.parts.map((p) => [p.part, p.share]); };
 
   it('nombrar el centro del glúteo nunca le da menos que no nombrar nada', () => {
-    expect(split('Hip thrust', 'gluteos')[0]).toEqual(['gluteos.mayor', 87]);
-    expect(exercise.partSplit('gluteos', [])[0]).toEqual({ part: 'gluteos.mayor', label: 'Centro', share: 75 });
+    expect(split('Hip thrust', 'gluteos')[0]).toEqual(['gluteos.mayor', 82]);
+    expect(exercise.partSplit('gluteos', [])[0]).toEqual({ part: 'gluteos.mayor', label: 'Mayor', share: 70 });
   });
 
   it('un aislamiento concentra más (80 %) que un compuesto (65 %)', () => {

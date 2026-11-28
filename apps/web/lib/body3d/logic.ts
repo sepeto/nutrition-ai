@@ -296,17 +296,40 @@ export function ariaSummary(levels: MuscleLevels | null | undefined): string {
 // ---------- Partes de un músculo sobre el modelo ----------
 
 /**
- * Cómo se reparte un músculo en partes sobre el modelo 3D: en franjas a lo largo de un eje de su caja (y = de abajo
- * arriba, z = de atrás adelante). `cuts` son los cortes (0-1 de la caja) y `parts`, las partes de menor a mayor.
- * Es un reparto esquemático, como el dibujo plano: sirve para ver y elegir la parte, no es una lámina de anatomía.
+ * Cómo se reparte un músculo en partes sobre el modelo 3D. Las fibras de estos músculos no van en franjas rectas: salen
+ * en abanico de un hueso ancho y se juntan en un punto (el pectoral, en el brazo junto a la axila; el deltoides, a media
+ * altura del brazo; los glúteos medio y menor, en el saliente lateral del fémur). El reparto sigue ese abanico.
+ *
+ * Cada punto del músculo se mide dentro de su caja como q = (m, y, z), de 0 a 1: m = de la línea media hacia fuera
+ * (igual en los dos lados), y = de abajo arriba, z = de atrás adelante. Su posición en el abanico es
+ * t = 0,5 + gain · num(q) / den(q), con num y den lineales en q ([m, y, z, término fijo]): num mide lo lejos que cae
+ * del eje del abanico y den, lo lejos que está del punto donde se juntan las fibras (con den = 1 son franjas rectas).
+ * `cuts` parte t en las `parts` (de menor a mayor t) y `anchors` da un punto de cada parte donde enganchar su etiqueta.
+ * `view`: desde dónde se ven todas a la vez (`side` = la cámara se va al costado).
  */
-export interface PartBands { axis: 'y' | 'z'; cuts: number[]; parts: MusclePartId[] }
+export type PartLine = [m: number, y: number, z: number, k: number];
+export interface PartBands { num: PartLine; den: PartLine; gain: number; cuts: number[]; parts: MusclePartId[]; anchors: [number, number, number][]; view: 'front' | 'side' }
 export const PART_BANDS: Partial<Record<MuscleId, PartBands>> = {
-  pecho: { axis: 'y', cuts: [0.34, 0.66], parts: ['pecho.inferior', 'pecho.medio', 'pecho.superior'] },
-  hombros: { axis: 'z', cuts: [0.36, 0.64], parts: ['hombros.posterior', 'hombros.lateral', 'hombros.anterior'] },
-  gluteos: { axis: 'y', cuts: [0.64], parts: ['gluteos.mayor', 'gluteos.medio'] },
-  cuello: { axis: 'z', cuts: [0.36, 0.64], parts: ['cuello.detras', 'cuello.lados', 'cuello.delante'] },
+  // Pectoral: del esternón y la clavícula hacia la axila. Arriba, las fibras bajan desde la clavícula; abajo, suben desde las costillas.
+  pecho: { num: [0, 1, 0, -0.55], den: [-1, 0, 0, 1.1], gain: 1, cuts: [0.36, 0.64], view: 'front',
+    parts: ['pecho.inferior', 'pecho.medio', 'pecho.superior'], anchors: [[0.4, 0.18, 0.5], [0.35, 0.55, 0.5], [0.4, 0.88, 0.5]] },
+  // Deltoides: tres haces (detrás, lado, delante) que bajan y se juntan a media altura del brazo.
+  hombros: { num: [0, 0, 1, -0.5], den: [0, 1, 0, 0.25], gain: 1.25, cuts: [0.36, 0.64], view: 'side',
+    parts: ['hombros.posterior', 'hombros.lateral', 'hombros.anterior'], anchors: [[1, 0.75, 0.15], [1, 0.75, 0.5], [1, 0.75, 0.85]] },
+  // Glúteos, vistos por detrás: el mayor cruza en diagonal del sacro al lateral del muslo (la nalga); el medio es un
+  // abanico que baja de la cresta de la cadera al saliente del fémur; el menor va debajo del medio, lo más hacia fuera.
+  gluteos: { num: [0, 1, 0, -0.45], den: [-1, 0, 0, 1.05], gain: 0.4, cuts: [0.66, 0.8], view: 'front',
+    parts: ['gluteos.mayor', 'gluteos.medio', 'gluteos.menor'], anchors: [[0.4, 0.3, 0.5], [0.5, 0.76, 0.5], [0.6, 0.88, 0.5]] },
+  // Cuello: franjas rectas de la nuca a la garganta.
+  cuello: { num: [0, 0, 1, -0.5], den: [0, 0, 0, 1], gain: 1, cuts: [0.36, 0.64], view: 'side',
+    parts: ['cuello.detras', 'cuello.lados', 'cuello.delante'], anchors: [[0.6, 0.5, 0.15], [0.6, 0.5, 0.5], [0.6, 0.5, 0.85]] },
 };
+
+/** Posición de un punto q = (m, y, z) en el abanico de un músculo (0-1). Es la misma cuenta que hace el sombreador. */
+export function partT(b: Pick<PartBands, 'num' | 'den' | 'gain'>, q: readonly [number, number, number]): number {
+  const line = (l: PartLine) => l[0] * q[0] + l[1] * q[1] + l[2] * q[2] + l[3];
+  return Math.min(1, Math.max(0, 0.5 + (b.gain * line(b.num)) / Math.max(line(b.den), 0.05)));
+}
 
 /** En qué franja cae un punto (t = 0-1 a lo largo del eje). */
 export function bandOf(t: number, cuts: readonly number[]): number {

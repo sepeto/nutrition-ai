@@ -4,7 +4,8 @@
 // ejercicios sin animación no dejan hueco: simplemente no hay bloque de animación. Se abre desde cualquier lista.
 import type { ReactNode } from 'react';
 import { EQUIPMENT_LABEL, type ExerciseDTO } from '@nutrition/shared';
-import { STRETCH_NOTE, amountMode, exerciseLevels, muscleNames } from '@/lib/exerciseLogic';
+import { STRETCH_NOTE, WARMUP_NOTE, amountMode, aroundExercise, exerciseLevels, muscleNames, shortName } from '@/lib/exerciseLogic';
+import { useCatalog } from '@/lib/useCatalog';
 import { moveFor } from '@/lib/moveFrames';
 import { MoveAnimation } from './MoveAnimation';
 import { FocusBars } from './FocusBars';
@@ -44,7 +45,16 @@ export function musclesLine(e: Pick<ExerciseDTO, 'primaryMuscles' | 'secondaryMu
   return [main, support && `${main ? 'apoyo: ' : ''}${support}`].filter(Boolean).join(' · ');
 }
 
-export function ExerciseInfoSheet({ exercise, onClose, footer }: { exercise: ExerciseDTO; onClose: () => void; footer?: ReactNode }) {
+export function ExerciseInfoSheet({ exercise, onClose, footer, onOpen }: { exercise: ExerciseDTO; onClose: () => void; footer?: ReactNode; /** Abrir la ficha de otro ejercicio (su calentamiento o su estiramiento). */ onOpen?: (e: ExerciseDTO) => void }) {
+  const { catalog } = useCatalog();
+  const around = catalog && onOpen ? aroundExercise(catalog, exercise) : { warmup: null, stretch: null };
+  const link = (label: string, e: ExerciseDTO) => (
+    <button key={e.id} type="button" className="press flex min-h-11 w-full items-center gap-2 border-t border-grid text-left first:border-t-0" onClick={() => onOpen?.(e)}>
+      <span className="w-[62px] flex-none text-[11.5px] font-bold uppercase tracking-wide text-muted">{label}</span>
+      <span className="min-w-0 flex-1 truncate text-[14px] font-semibold">{shortName(e)}</span>
+      <span aria-hidden className="flex-none text-accent">›</span>
+    </button>
+  );
   return (
     <Sheet title={exercise.name} subtitle={hasMove(exercise) || hasSteps(exercise) ? 'Cómo se hace' : 'Qué trabaja'} onClose={onClose} footer={footer}>
       <div className="flex flex-col gap-4">
@@ -60,11 +70,11 @@ export function ExerciseInfoSheet({ exercise, onClose, footer }: { exercise: Exe
                 </li>
               ))}
             </ol>
-            {exercise.stretch && <p className="mt-3 border-t border-grid pt-2 text-[12.5px] text-ink2">{STRETCH_NOTE}</p>}
+            {exercise.stretch && <p className="mt-3 border-t border-grid pt-2 text-[12.5px] text-ink2">{exercise.warmup ? WARMUP_NOTE : STRETCH_NOTE}</p>}
           </div>
         )}
         <div className="card vol-soft">
-          <div className="card-title">{exercise.stretch ? 'Qué estira' : 'Qué trabaja y cuánto'}</div>
+          <div className="card-title">{exercise.warmup ? 'Qué calienta' : exercise.stretch ? 'Qué estira' : 'Qué trabaja y cuánto'}</div>
           {!exercise.stretch && <div className="card-sub !mb-1">Comparado con el músculo que más trabaja en este ejercicio. {exercise.focus?.some((f) => f.parts.length) ? 'Toca un músculo con partes para ver su reparto.' : ''}</div>}
           <div className="mt-2 flex items-start gap-3">
             <div className="w-[128px] flex-none"><MuscleMap levels={exerciseLevels(exercise)} size={128} /></div>
@@ -76,6 +86,12 @@ export function ExerciseInfoSheet({ exercise, onClose, footer }: { exercise: Exe
             {exercise.source === 'ESTIMATED' && ' Ejercicio fuera del catálogo: intensidad y músculos estimados.'}
           </p>
         </div>
+        {(around.warmup || around.stretch) && (
+          <div className="card vol-soft !py-1">
+            {around.warmup && link('Antes', around.warmup)}
+            {around.stretch && link('Después', around.stretch)}
+          </div>
+        )}
       </div>
     </Sheet>
   );

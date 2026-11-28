@@ -420,7 +420,7 @@ export function ExerciseView() {
         </Sheet>
       )}
       {muscleSheet && selected && <MuscleSheet load={selected} week={week} actions={focusActions} onClose={() => setMuscleSheet(false)} />}
-      {info && <ExerciseInfoSheet exercise={info} onClose={() => setInfo(null)} />}
+      {info && <ExerciseInfoSheet exercise={info} onClose={() => setInfo(null)} onOpen={setInfo} />}
     </div>
   );
 }

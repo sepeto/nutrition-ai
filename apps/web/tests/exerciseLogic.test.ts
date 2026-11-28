@@ -5,11 +5,11 @@ import { CatalogEntryInputSchema, RoutineInputSchema, type ExerciseDTO, type Rou
 import {
   AMOUNT_PRESETS, amountMode, amountText, defaultAmount, exerciseLevels, filterExercises, groupByWeekday, loadText, muscleNames, newRoutineRow, nudge, parseAmount,
   routineToRows, rowAmount, rowsToRoutineInput, toEntryInput, weekBarScale, weekdayName, withAmount, workoutTitle,
-  correctedAmount, stretchesForDay, STRETCH_AMOUNT, dayPhrase, lastWorkedText, placeLabel, suggestionsIn, REASON_LABEL, PERIOD_WHEN, setsDelta, effectiveToday, entryPatch, kcalText, lateNightNote, LEVEL_LABEL, levelHelp, sessionKind, starterExercises, workedText, shortName, suggestionWhy, suggestionsOfPart, stretchesOfPart, previewLead, stretchLead, isNeckHold, effortOf,
+  correctedAmount, stretchesForDay, STRETCH_AMOUNT, aroundExercise, WARMUP_AMOUNT, dayPhrase, lastWorkedText, placeLabel, suggestionsIn, REASON_LABEL, PERIOD_WHEN, setsDelta, effectiveToday, entryPatch, kcalText, lateNightNote, LEVEL_LABEL, levelHelp, sessionKind, starterExercises, workedText, shortName, suggestionWhy, suggestionsOfPart, stretchesOfPart, previewLead, stretchLead, isNeckHold, effortOf,
 } from '../lib/exerciseLogic';
 
 const ex = (over: Partial<ExerciseDTO> & { id: string; name: string }): ExerciseDTO => ({
-  kind: 'STRENGTH', met: 5, secondsPerRep: 3, primaryMuscles: [], secondaryMuscles: [], equipment: 'NONE', videoUrl: null, animation: null, source: 'CATALOG', parts: [], stretch: false, howTo: [], focus: [], ...over,
+  kind: 'STRENGTH', met: 5, secondsPerRep: 3, primaryMuscles: [], secondaryMuscles: [], equipment: 'NONE', videoUrl: null, animation: null, source: 'CATALOG', parts: [], stretch: false, warmup: false, howTo: [], focus: [], ...over,
 });
 const flexiones = ex({ id: 'f', name: 'Flexiones', primaryMuscles: ['pecho', 'triceps'], secondaryMuscles: ['hombros'] });
 const press = ex({ id: 'p', name: 'Press de hombros', primaryMuscles: ['hombros'], secondaryMuscles: ['triceps'], equipment: 'DUMBBELLS' });
@@ -400,4 +400,23 @@ describe('estira lo de hoy', () => {
     expect(stretchesForDay(many, ['pecho', 'gluteos', 'isquios', 'gemelos', 'biceps', 'triceps'])).toHaveLength(5);
   });
   it('se apunta con 2 × 30 s', () => { expect(STRETCH_AMOUNT).toEqual({ minutes: null, sets: 2, reps: 30, weightKg: null }); });
+});
+
+describe('calentamientos y «antes y después»', () => {
+  const st = (id: string, primaryMuscles: ExerciseDTO['primaryMuscles'], parts: ExerciseDTO['parts'] = [], warmup = false) =>
+    ex({ id, name: `${warmup ? 'Calentamiento' : 'Estiramiento'} de ${id}`, primaryMuscles, parts, stretch: true, warmup, secondsPerRep: 1 });
+  const catalog = [st('w-pecho', ['pecho'], [], true), st('s-medio', ['pecho'], ['pecho.medio']), st('s-sup', ['pecho'], ['pecho.superior']), st('s-hombro', ['hombros'])];
+
+  it('a un ejercicio le toca el calentamiento de su músculo principal y el estiramiento de la parte que más trabaja', () => {
+    const inclinado = ex({ id: 'pi', name: 'Press inclinado', primaryMuscles: ['pecho', 'hombros'], parts: ['pecho.superior'] });
+    expect(aroundExercise(catalog, inclinado)).toMatchObject({ warmup: { id: 'w-pecho' }, stretch: { id: 's-sup' } });
+    expect(aroundExercise(catalog, ex({ id: 'c', name: 'Curl', primaryMuscles: ['biceps'] }))).toEqual({ warmup: null, stretch: null });
+    expect(aroundExercise(catalog, catalog[1]!)).toEqual({ warmup: null, stretch: null }); // un estiramiento no lleva los suyos
+  });
+  it('un calentamiento no es un estiramiento del día, se llama «Calentamiento» y se apunta con 1 × 30 s', () => {
+    expect(stretchesForDay(catalog, ['pecho']).map((x) => x.exercise.id)).toEqual(['s-medio']);
+    expect(placeLabel(catalog[0]!)).toBe('Calentamiento');
+    expect(shortName(catalog[0]!)).toBe('W-pecho');
+    expect(defaultAmount(catalog[0]!, null)).toEqual(WARMUP_AMOUNT);
+  });
 });

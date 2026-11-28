@@ -347,6 +347,8 @@ model ExerciseCatalog {
   parts            String[]          @default([])
   /// Estiramiento: series × segundos, suma kcal pero no carga muscular.
   stretch          Boolean           @default(false)
+  /// Calentamiento (movilidad suave antes de entrenar). Va siempre con `stretch` = true: tampoco suma carga.
+  warmup           Boolean           @default(false)
   /// «Cómo se hace», en dos o tres pasos cortos. Hoy solo lo llevan los estiramientos del catálogo base.
   howTo            String[]          @default([])
   equipment        ExerciseEquipment @default(NONE)

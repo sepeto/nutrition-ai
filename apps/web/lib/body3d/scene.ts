@@ -3,11 +3,11 @@
 // toque y el ciclo de vida (pausa fuera de pantalla, pérdida de contexto, `dispose`). Lo carga `Body3D.tsx` en diferido.
 import {
   AdditiveBlending, Box3, BufferAttribute, BufferGeometry, CircleGeometry, Color, DoubleSide, Mesh, MeshBasicMaterial,
-  PerspectiveCamera, Raycaster, Scene, ShaderMaterial, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
+  PerspectiveCamera, Raycaster, Scene, ShaderMaterial, SRGBColorSpace, Vector2, Vector3, Vector4, WebGLRenderer,
 } from 'three';
 import { MUSCLES, type MuscleId, type MusclePartId } from '@nutrition/shared';
 import {
-  bandCenters, bandOf, clampOrbit as clampOrbitRaw, easeInOut, focusView, PART_BANDS, stackLabels, FOV_DEG, fullLevels, hexToRgb, homeView as homeViewRaw, isTap, lerpOrbit,
+  bandOf, partT, clampOrbit as clampOrbitRaw, easeInOut, focusView, PART_BANDS, stackLabels, FOV_DEG, fullLevels, hexToRgb, homeView as homeViewRaw, isTap, lerpOrbit,
   LEVEL_RAMP, levelColor, levelContour, levelGlow, levelSwell, ONE_SIDED, shortestAngle, SKIN_RGB, START_AZIMUTH,
   type MuscleLevel, type MuscleLevels, type OrbitState, type RGB,
 } from './logic';
@@ -198,8 +198,11 @@ export function createBodyScene(canvas: HTMLCanvasElement, opts: BodySceneOption
         uSel: { value: 0 },
         uDim: { value: 0 },
         uFibres: { value: 900 }, // rad/m: una fibra cada ≈ 7 mm
-        uPartAxis: { value: new Vector3(0, 1, 0) },
-        uPartRange: { value: new Vector2(0, 1) },
+        uPartMin: { value: new Vector3() },
+        uPartSize: { value: new Vector3(1, 1, 1) },
+        uPartNum: { value: new Vector4(0, 1, 0, -0.5) },
+        uPartDen: { value: new Vector4(0, 0, 0, 1) },
+        uPartGain: { value: 1 },
         uPartCuts: { value: new Vector2(2, 2) },
         uPartColors: { value: [new Color(), new Color(), new Color()] },
         uPartOn: { value: 0 },
@@ -239,18 +242,26 @@ export function createBodyScene(canvas: HTMLCanvasElement, opts: BodySceneOption
     st.both.box.union(g.boundingBox!);
   }
   for (const m of MUSCLES) for (const s of Object.values(muscles[m].sides)) s.box.getCenter(s.center);
-  // Franjas de las partes: eje, tramo de la caja del músculo y cortes (fijos; solo cambian color y elección).
+  // Partes: la caja del músculo y su abanico (fijos; solo cambian color y elección).
+  const boxSize = new Vector3();
   for (const m of MUSCLES) {
     const bands = PART_BANDS[m];
     if (!bands) continue;
     const u = muscles[m].material.uniforms;
     const box = muscles[m].sides.both.box;
-    const lo = box.min[bands.axis];
-    const hi = box.max[bands.axis];
-    (u.uPartAxis!.value as Vector3).set(0, bands.axis === 'y' ? 1 : 0, bands.axis === 'z' ? 1 : 0);
-    (u.uPartRange!.value as Vector2).set(lo, hi);
+    (u.uPartMin!.value as Vector3).copy(box.min);
+    (u.uPartSize!.value as Vector3).copy(box.getSize(boxSize)).max(new Vector3(1e-4, 1e-4, 1e-4));
+    (u.uPartNum!.value as Vector4).set(...bands.num);
+    (u.uPartDen!.value as Vector4).set(...bands.den);
+    u.uPartGain!.value = bands.gain;
     (u.uPartCuts!.value as Vector2).set(bands.cuts[0] ?? 2, bands.cuts[1] ?? 2);
   }
+  /** Un punto del modelo, medido dentro de la caja de su músculo: q = (m, y, z) de 0 a 1 (lo mismo que el sombreador). */
+  const partQ = (m: MuscleId, p: Vector3): [number, number, number] => {
+    const box = muscles[m].sides.both.box;
+    const n = (v: number, lo: number, hi: number) => (v - lo) / Math.max(1e-6, hi - lo);
+    return [Math.abs(n(p.x, box.min.x, box.max.x) * 2 - 1), n(p.y, box.min.y, box.max.y), n(p.z, box.min.z, box.max.z)];
+  };
 
   // ----- Suelo: un solo anillo fino -----
   const floorGeometry = new CircleGeometry(1.0, 72);
@@ -418,13 +429,15 @@ export function createBodyScene(canvas: HTMLCanvasElement, opts: BodySceneOption
     if (bands && selected) {
       const side = nearestSide(selected);
       const whole = muscles[selected].sides.both.box;
-      const lo = whole.min[bands.axis];
-      const hi = whole.max[bands.axis];
-      for (const t of bandCenters(bands.cuts)) {
-        partPoint.copy(side.center);
-        partPoint[bands.axis] = lo + t * (hi - lo);
-        // En las franjas verticales el punto se saca a la cara del músculo que mira a la cámara.
-        if (bands.axis === 'y') partPoint.z = camPos.z >= side.center.z ? side.box.max.z : side.box.min.z;
+      const midX = (whole.min.x + whole.max.x) / 2;
+      const out = side.center.x >= midX ? 1 : -1;
+      for (const a of bands.anchors) {
+        partPoint.set(side.center.x, whole.min.y + a[1] * (whole.max.y - whole.min.y), whole.min.z + a[2] * (whole.max.z - whole.min.z));
+        // Vistas de frente (o de espaldas), el punto va a su sitio a lo ancho y se saca a la cara que mira a la cámara.
+        if (bands.view === 'front') {
+          partPoint.x = midX + out * a[0] * (whole.max.x - whole.min.x) / 2;
+          partPoint.z = camPos.z >= side.center.z ? side.box.max.z : side.box.min.z;
+        }
         partPoint.project(camera);
         pts.push({ x: (partPoint.x * 0.5 + 0.5) * width, y: (-partPoint.y * 0.5 + 0.5) * height });
       }
@@ -712,9 +725,7 @@ export function createBodyScene(canvas: HTMLCanvasElement, opts: BodySceneOption
         const bands = activeBands();
         if (hit && bands && hit.muscle === selected) {
           // Tocar el músculo ya ampliado elige la parte que queda bajo el dedo (no lo suelta).
-          const box = muscles[hit.muscle].sides.both.box;
-          const lo = box.min[bands.axis];
-          const t = (hit.point[bands.axis] - lo) / Math.max(1e-6, box.max[bands.axis] - lo);
+          const t = partT(bands, partQ(hit.muscle, hit.point));
           opts.onPart?.(bands.parts[Math.min(bands.parts.length - 1, bandOf(t, bands.cuts))]!);
         } else {
           select(hit?.muscle ?? null, hit?.side ?? null, true, false);
@@ -833,7 +844,7 @@ export function createBodyScene(canvas: HTMLCanvasElement, opts: BodySceneOption
       // Las partes que van de delante atrás (hombros, cuello) no se distinguen de frente: al enseñarlas, la cámara
       // se va al costado (un poco hacia delante) para que se vean las tres a la vez.
       const bands = activeBands();
-      if (arriving && bands?.axis === 'z' && selected) {
+      if (arriving && bands?.view === 'side' && selected) {
         const x = nearestSide(selected).center.x;
         const want = (x < -0.01 ? -1 : 1) * (Math.PI / 2 - 0.3);
         const base = fly?.to ?? orbit;

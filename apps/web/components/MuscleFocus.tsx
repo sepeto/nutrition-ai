@@ -9,7 +9,7 @@ import { useState } from 'react';
 import useSWR from 'swr';
 import { MUSCLE_PART_LABEL, muscleOfPart, partsOf, type ExerciseAmount, type ExerciseDTO, type MuscleFocusDTO, type MuscleLoadDTO, type MusclePartId, type MusclePartLoadDTO, type MuscleSuggestionDTO, type WeeklyExerciseDTO } from '@nutrition/shared';
 import { fetcher } from '@/lib/api';
-import { STRETCH_NOTE, FOCUS_CARD_COUNT, FOCUS_SHEET_COUNT, PERIOD_WHEN, PLACE_FILTERS, amountText, filterExercises, lastWorkedText, loadText, placeLabel, effortOf, setsText, shortName, stretchLead, stretchesOfPart, NECK_NOTE, suggestionWhy, suggestionsIn, suggestionsOfPart, weekBarScale, LEVEL_LABEL, type PlaceFilter } from '@/lib/exerciseLogic';
+import { STRETCH_NOTE, WARMUP_NOTE, FOCUS_CARD_COUNT, FOCUS_SHEET_COUNT, PERIOD_WHEN, PLACE_FILTERS, amountText, filterExercises, lastWorkedText, loadText, placeLabel, effortOf, setsText, shortName, stretchesOfPart, NECK_NOTE, suggestionWhy, suggestionsIn, suggestionsOfPart, weekBarScale, LEVEL_LABEL, type PlaceFilter } from '@/lib/exerciseLogic';
 import { PART_INFO, PART_SHAPES } from '@/lib/partShapes';
 import { useCatalog } from '@/lib/useCatalog';
 import { InfoIcon, hasMove, hasSteps } from './ExerciseInfo';
@@ -112,7 +112,8 @@ function useTotal(muscle: MuscleLoadDTO['muscle']): number | null {
   return catalog ? filterExercises(catalog, { muscle }).length : null;
 }
 
-type Mode = 'train' | 'stretch';
+type Mode = 'warmup' | 'train' | 'stretch';
+const MODES: { id: Mode; label: string }[] = [{ id: 'warmup', label: 'Calentar' }, { id: 'train', label: 'Fortalecer' }, { id: 'stretch', label: 'Estirar' }];
 
 /** Pista de debajo del cuerpo cuando no hay ningún músculo tocado. */
 export const MuscleHint = () => (
@@ -130,8 +131,9 @@ export function MuscleFocusCard({ load, loadLine, actions, onMore, part: chosenP
   const [mode, setMode] = useState<Mode>('train');
   const name = load.label.toLowerCase();
   const ids = partsOf(load.muscle);
-  const stretch = data ? stretchesOfPart(data.stretches, part, load.muscle) : { list: [], whole: false };
-  const list = !data ? [] : mode === 'stretch' ? stretch.list : suggestionsOfPart(data.suggestions, part, load.muscle, part ? data.partOrder?.[part] : undefined);
+  // Calentar y estirar comparten regla: los de la parte elegida y, si no tiene propios, los del músculo entero.
+  const stretch = data ? stretchesOfPart(mode === 'warmup' ? data.warmups ?? [] : data.stretches, part, load.muscle) : { list: [], whole: false };
+  const list = !data ? [] : mode !== 'train' ? stretch.list : suggestionsOfPart(data.suggestions, part, load.muscle, part ? data.partOrder?.[part] : undefined);
   const chosen = part ? data?.parts.find((x) => x.part === part) : null;
   const chip = (on: boolean) => `press flex min-h-11 min-w-0 items-center justify-center rounded-full border px-1 text-[13px] font-semibold ${on ? 'border-ink bg-ink text-surface' : 'border-line bg-surface text-ink2'}`;
   const tab = (on: boolean) => `min-h-11 px-1 text-[13.5px] font-semibold ${on ? 'text-ink shadow-[inset_0_-2px_0_var(--ink)]' : 'text-ink2'}`;
@@ -164,19 +166,17 @@ export function MuscleFocusCard({ load, loadLine, actions, onMore, part: chosenP
           {part && <p key={part} className="pop mt-2 text-[12.5px] leading-snug text-ink2">{PART_INFO[part]}</p>}
         </>
       )}
-      {(!data || data.stretches.length > 0) && (
-        <div className="mt-1 flex gap-5 border-b border-grid" role="group" aria-label="Qué quieres hacer con este músculo">
-          <button type="button" className={tab(mode === 'train')} aria-pressed={mode === 'train'} onClick={() => setMode('train')}>Fortalecer</button>
-          <button type="button" className={tab(mode === 'stretch')} aria-pressed={mode === 'stretch'} onClick={() => setMode('stretch')}>Estirar</button>
-        </div>
-      )}
+      <div className="mt-1 flex gap-5 border-b border-grid" role="group" aria-label="Qué quieres hacer con este músculo">
+        {MODES.map((m) => <button key={m.id} type="button" className={tab(mode === m.id)} aria-pressed={mode === m.id} onClick={() => setMode(m.id)}>{m.label}</button>)}
+      </div>
       <div className="min-h-[164px]">
-        {data && mode === 'stretch' && part && list.length > 0 && <p className="pt-2 text-[12px] text-ink2">{stretchLead(stretch, part, name)}</p>}
+        {data && mode !== 'train' && part && list.length > 0 && stretch.whole && <p className="pt-2 text-[12px] text-ink2">No hay ninguno solo para esta parte: estos son de todo el músculo.</p>}
         {error && !data ? <Failed retry={() => void mutate()} />
           : !data ? <RowsSkeleton rows={FOCUS_CARD_COUNT} />
-            : list.length === 0 ? <p className="py-3 text-[13px] text-ink2">{part ? 'Ningún ejercicio del catálogo para esta parte.' : mode === 'stretch' ? 'Ningún estiramiento del catálogo para este músculo.' : 'Ningún ejercicio del catálogo lo trabaja como principal.'}</p>
+            : list.length === 0 ? <p className="py-3 text-[13px] text-ink2">{part ? 'Ningún ejercicio del catálogo para esta parte.' : mode === 'stretch' ? 'Ningún estiramiento del catálogo para este músculo.' : mode === 'warmup' ? 'Ningún calentamiento del catálogo para este músculo.' : 'Ningún ejercicio del catálogo lo trabaja como principal.'}</p>
               : <Rows list={list.slice(0, part ? FOCUS_SHEET_COUNT : FOCUS_CARD_COUNT)} muscle={load.muscle} actions={actions} part={mode === 'train' ? part : null} key={`${mode}-${part ?? 'todo'}`} />}
         {mode === 'stretch' && list.length > 0 && <p className="pb-1 text-[12px] text-muted">{STRETCH_NOTE}</p>}
+        {mode === 'warmup' && list.length > 0 && <p className="pb-1 text-[12px] text-muted">{WARMUP_NOTE}</p>}
         {mode === 'train' && load.muscle === 'cuello' && list.length > 0 && <p className="pb-1 text-[12px] text-muted">{NECK_NOTE}</p>}
       </div>
       <div className="flex items-center justify-between gap-3 border-t border-grid text-[13px] font-semibold">

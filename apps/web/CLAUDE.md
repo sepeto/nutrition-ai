@@ -124,6 +124,12 @@ Móvil primero. Una sola página con cuatro pestañas (Chat · Hoy · Ejercicio 
   La pestaña «Estirar» de la tarjeta enseña el primer paso en cada fila; `ExerciseInfoSheet` los lista numerados.
   `components/StretchToday.tsx` («Estira lo de hoy», bajo las sesiones): un estiramiento por músculo principal trabajado
   ese día (`stretchesForDay`), que se apunta de un toque con 2 × 30 s; el músculo ya estirado sale de la lista.
+- Calentamientos: `ExerciseDTO.warmup` (van siempre con `stretch`: no suman carga). La tarjeta del músculo tiene tres
+  pestañas, «Calentar · Fortalecer · Estirar»; calentar y estirar enseñan los de la parte elegida y, si no tiene propios,
+  los del músculo entero. La ficha de un ejercicio de fuerza lleva «Antes / Después» (`aroundExercise`): su calentamiento
+  y su estiramiento, que abren su propia ficha.
+- Partes sobre el 3D: `PART_BANDS` (`lib/body3d/logic.ts`) ya no son franjas rectas sino abanicos que siguen las fibras
+  (`partT`: la misma cuenta en el sombreador y en el toque). El glúteo tiene tres partes: mayor, medio y menor.
 - El cuello tiene trazado en `muscleShapes.ts` (frente y nuca) y dos relieves en `body3d/anatomy.ts`.
 - `ExercisePicker` — quinto filtro «Estirar» (un estiramiento solo sale ahí, no en «En casa») y los 14 músculos más
   «Todos» en rejilla de cinco.

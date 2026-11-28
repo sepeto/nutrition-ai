@@ -153,8 +153,8 @@ export const FOCUS_SHEET_COUNT = 5;
 export const REASON_LABEL: Record<MuscleSuggestionReason, string> = { usual: 'Lo sueles hacer', primary: 'Músculo principal' };
 
 /** Dónde se hace un ejercicio, en dos palabras: «Cardio», «En casa», «Mancuernas», «Gimnasio» u «Otro material». */
-export const placeLabel = (e: Pick<ExerciseDTO, 'kind' | 'equipment'> & { stretch?: boolean }) =>
-  e.stretch ? 'Estiramiento' : e.kind === 'CARDIO' ? 'Cardio' : e.equipment === 'NONE' ? 'En casa' : e.equipment === 'DUMBBELLS' ? 'Mancuernas' : e.equipment === 'GYM' ? 'Gimnasio' : 'Otro material';
+export const placeLabel = (e: Pick<ExerciseDTO, 'kind' | 'equipment'> & { stretch?: boolean; warmup?: boolean }) =>
+  e.warmup ? 'Calentamiento' : e.stretch ? 'Estiramiento' : e.kind === 'CARDIO' ? 'Cardio' : e.equipment === 'NONE' ? 'En casa' : e.equipment === 'DUMBBELLS' ? 'Mancuernas' : e.equipment === 'GYM' ? 'Gimnasio' : 'Otro material';
 
 /** Las sugerencias de un músculo que se hacen en un sitio (o todas), SIN cambiar el orden que dio el servidor. */
 export const suggestionsIn = (list: readonly MuscleSuggestionDTO[], place: PlaceFilter | null) => (place ? list.filter((s) => inPlace(s.exercise, place)) : [...list]);
@@ -201,7 +201,7 @@ export const NECK_NOTE = 'Cuello: empuja suave (la mitad de tu fuerza) y sin que
 /** Nombre para listas ya tituladas «Estiramientos»: «Estiramiento de cuello: oreja al hombro» → «Cuello: oreja al hombro». */
 export function shortName(e: Pick<ExerciseDTO, 'name' | 'stretch'>): string {
   if (!e.stretch) return e.name;
-  const rest = e.name.replace(/^estiramiento\s+(de\s+la\s+|del\s+|de\s+)?/i, '');
+  const rest = e.name.replace(/^(estiramiento|calentamiento)\s+(de\s+la\s+|del\s+|de\s+)?/i, '');
   return rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : e.name;
 }
 
@@ -265,6 +265,7 @@ export function defaultAmount(exercise: ExerciseDTO, last?: ExerciseAmount | nul
   const mode = amountMode(exercise);
   if (mode === 'minutes') return { minutes: last?.minutes ?? 30, sets: null, reps: null, weightKg: null };
   if (last?.sets != null && last.reps != null) return { minutes: null, sets: last.sets, reps: last.reps, weightKg: last.weightKg ?? null };
+  if (exercise.warmup) return { ...WARMUP_AMOUNT };
   if (exercise.stretch) return { ...STRETCH_AMOUNT };
   if (isNeckHold(exercise)) return { minutes: null, sets: 3, reps: 10, weightKg: null };
   return { minutes: null, sets: 3, reps: mode === 'hold' ? 30 : 12, weightKg: null };
@@ -450,11 +451,11 @@ export const STRETCH_NOTE = 'Aguanta 20-30 s sin rebotes: debe tirar, no doler. 
 export function stretchesForDay(catalog: readonly ExerciseDTO[], muscles: readonly MuscleId[], done: ReadonlySet<string> = new Set(), max = 5): { muscle: MuscleId; exercise: ExerciseDTO }[] {
   const out: { muscle: MuscleId; exercise: ExerciseDTO }[] = [];
   const used = new Set(done);
-  const stretched = new Set(catalog.filter((e) => e.stretch && done.has(e.id)).flatMap((e) => e.primaryMuscles));
+  const stretched = new Set(catalog.filter((e) => e.stretch && !e.warmup && done.has(e.id)).flatMap((e) => e.primaryMuscles));
   for (const muscle of muscles) {
     if (out.length >= max) break;
     if (stretched.has(muscle)) continue;
-    const mine = catalog.filter((e) => e.stretch && !used.has(e.id) && e.primaryMuscles.includes(muscle));
+    const mine = catalog.filter((e) => e.stretch && !e.warmup && !used.has(e.id) && e.primaryMuscles.includes(muscle));
     const score = (e: ExerciseDTO) => (e.primaryMuscles[0] === muscle ? 0 : 2) + (e.parts.some((p) => muscleOfPart(p) === muscle) ? 1 : 0);
     const best = [...mine].sort((a, b) => score(a) - score(b))[0];
     if (!best) continue;
@@ -462,4 +463,24 @@ export function stretchesForDay(catalog: readonly ExerciseDTO[], muscles: readon
     out.push({ muscle, exercise: best });
   }
   return out;
+}
+
+/** Con qué se apunta un calentamiento de un toque: 1 × 30 s. */
+export const WARMUP_AMOUNT: ExerciseAmount = { minutes: null, sets: 1, reps: 30, weightKg: null };
+export const WARMUP_NOTE = 'Suave y sin dolor, unos 30 s cada uno: es para entrar en calor, no para cansarte. No cuentan como series.';
+
+/**
+ * «Antes y después» de un ejercicio de fuerza o cardio: un calentamiento y un estiramiento del catálogo para su músculo
+ * principal (y, si puede ser, para la parte que más trabaja). Es una selección del catálogo: no calcula nada.
+ */
+export function aroundExercise(catalog: readonly ExerciseDTO[], e: Pick<ExerciseDTO, 'primaryMuscles' | 'parts' | 'stretch'>): { warmup: ExerciseDTO | null; stretch: ExerciseDTO | null } {
+  const muscle = e.primaryMuscles[0];
+  if (!muscle || e.stretch) return { warmup: null, stretch: null };
+  const part = e.parts.find((p) => muscleOfPart(p) === muscle);
+  const pick = (list: ExerciseDTO[]) => {
+    const score = (x: ExerciseDTO) => (x.primaryMuscles[0] === muscle ? 0 : 4) + (part && x.parts.includes(part) ? 0 : x.parts.some((p) => muscleOfPart(p) === muscle) ? 2 : 1);
+    return [...list].sort((a, b) => score(a) - score(b))[0] ?? null;
+  };
+  const of = (warm: boolean) => catalog.filter((x) => x.stretch && Boolean(x.warmup) === warm && x.primaryMuscles.includes(muscle));
+  return { warmup: pick(of(true)), stretch: pick(of(false)) };
 }

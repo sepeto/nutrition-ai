@@ -230,7 +230,7 @@ const SECONDARY_SHARE = [0.5, 0.4, 0.3, 0.25];
 export const DEFAULT_PART_SHARE: Record<MusclePartId, number> = {
   'pecho.superior': 0.25, 'pecho.medio': 0.5, 'pecho.inferior': 0.25,
   'hombros.anterior': 0.5, 'hombros.lateral': 0.3, 'hombros.posterior': 0.2,
-  'gluteos.mayor': 0.75, 'gluteos.medio': 0.25,
+  'gluteos.mayor': 0.7, 'gluteos.medio': 0.2, 'gluteos.menor': 0.1,
   'cuello.delante': 0.34, 'cuello.lados': 0.33, 'cuello.detras': 0.33,
 };
 /** Lo que se llevan las partes que el ejercicio NOMBRA (por orden); el resto se reparte entre las demás como en el reparto normal. */

@@ -291,17 +291,23 @@ describe('anatomía generada', () => {
 });
 
 describe('partes de un músculo sobre el modelo', () => {
-  it('cada músculo con partes las reparte todas en franjas, una por parte', async () => {
-    const { PART_BANDS, bandOf, bandCenters } = await import('../lib/body3d/logic');
+  it('cada músculo con partes las reparte todas, y el punto de enganche de cada una cae en su parte', async () => {
+    const { PART_BANDS, bandOf, partT } = await import('../lib/body3d/logic');
     const { partsOf } = await import('@nutrition/shared');
     for (const [muscle, bands] of Object.entries(PART_BANDS)) {
       expect([...bands!.parts].sort(), muscle).toEqual([...partsOf(muscle as never)].sort());
       expect(bands!.cuts.length, muscle).toBe(bands!.parts.length - 1);
-      // el centro de cada franja cae en su franja
-      expect(bandCenters(bands!.cuts).map((t) => bandOf(t, bands!.cuts)), muscle).toEqual(bands!.parts.map((_, i) => i));
+      expect(bands!.anchors.map((a) => bandOf(partT(bands!, a), bands!.cuts)), muscle).toEqual(bands!.parts.map((_, i) => i));
     }
     expect(PART_BANDS.pecho!.parts.at(-1)).toBe('pecho.superior'); // arriba del todo
     expect(PART_BANDS.hombros!.parts.at(-1)).toBe('hombros.anterior'); // delante del todo
+    // Abanicos: junto al esternón el pecho se reparte de abajo arriba; hacia la axila, las tres partes se juntan.
+    const chest = (m: number, y: number) => PART_BANDS.pecho!.parts[bandOf(partT(PART_BANDS.pecho!, [m, y, 0.5]), PART_BANDS.pecho!.cuts)];
+    expect([chest(0, 0.1), chest(0, 0.55), chest(0, 0.95)]).toEqual(['pecho.inferior', 'pecho.medio', 'pecho.superior']);
+    expect([chest(0.9, 0.4), chest(0.9, 0.7)]).toEqual(['pecho.inferior', 'pecho.superior']);
+    // Glúteo: la nalga es el mayor; por encima, el medio; y pegado al borde de arriba, el menor.
+    const glute = (m: number, y: number) => PART_BANDS.gluteos!.parts[bandOf(partT(PART_BANDS.gluteos!, [m, y, 0.5]), PART_BANDS.gluteos!.cuts)];
+    expect([glute(0.3, 0.3), glute(0.9, 0.2), glute(0.3, 0.9), glute(0.6, 0.95)]).toEqual(['gluteos.mayor', 'gluteos.mayor', 'gluteos.medio', 'gluteos.menor']);
     expect(bandOf(-0.2, [0.3, 0.6])).toBe(0);
     expect(bandOf(1.4, [0.3, 0.6])).toBe(2);
   });

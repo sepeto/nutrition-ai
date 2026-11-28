@@ -678,3 +678,19 @@ Se integran en tres sitios: la pestaña «Estirar» de la tarjeta del músculo (
 ejercicio (pasos numerados) y «Estira lo de hoy», que tras una sesión propone un estiramiento por músculo principal
 trabajado y lo apunta de un toque (2 × 30 s). Siguen sin contar como series ni carga. No hay «aductores» en la lista
 cerrada de músculos, así que no hay estiramiento propio de la cara interna del muslo; añadirlo es añadir un músculo.
+
+## Glúteo en tres partes, partes que siguen las fibras, y calentar y estirar cada zona (2026-11-28)
+
+- **Glúteo: mayor, medio y menor.** Antes medio y menor iban juntos («Lateral»). El usuario los quiere separados y con sus
+  nombres. El menor trabaja al separar la pierna y girarla hacia dentro: tiene dos ejercicios en los que va primero.
+  Reparto por defecto 70 / 20 / 10. Las sesiones antiguas no se recalculan: el menor empieza a contar desde ahora.
+- **Las partes siguen el recorrido de las fibras.** En el modelo 3D eran franjas rectas. Ahora son abanicos: cada punto
+  del músculo se mide en su caja y su parte sale de t = 0,5 + g · num / den (`partT`), que con den variable hace que las
+  líneas se junten donde se juntan las fibras (la axila en el pecho, media altura del brazo en el hombro, el lateral de
+  la cadera en el glúteo). Sigue siendo una regla sobre una malla por músculo, no una malla por parte: en el glúteo la
+  malla es casi toda glúteo mayor y el medio y el menor quedan pequeños arriba, que es donde asoman de verdad.
+- **Cada parte tiene con qué trabajarse y con qué estirarse** (lo exige un test). Para el pecho, el mismo estiramiento
+  en la puerta con el codo bajo, a la altura del hombro o alto, que es lo que cambia qué fibras tiran.
+- **Calentamientos.** Uno o más por músculo, con sus pasos. Se guardan como `stretch` + `warmup`: «no suma carga» ya
+  estaba resuelto en una docena de sitios para los estiramientos y un calentamiento se comporta igual; `warmup` solo
+  los distingue al enseñarlos. Se apuntan con 1 × 30 s. En el buscador salen dentro del filtro «Estirar».

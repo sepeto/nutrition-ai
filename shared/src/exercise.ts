@@ -16,22 +16,21 @@ export const MUSCLE_LABEL: Record<MuscleId, string> = {
 
 /**
  * Partes dentro de un músculo (solo los que las tienen). Un ejercicio dice qué partes trabaja en `parts`; el que no
- * dice ninguna trabaja el músculo entero y solo cuenta en su total. Glúteo medio y menor van juntos: se trabajan con
- * los mismos ejercicios y separarlos no cambiaría ninguna sugerencia.
+ * dice ninguna trabaja el músculo entero y solo cuenta en su total. El glúteo son sus tres músculos: mayor, medio y menor.
  */
 export const MUSCLE_PARTS = {
   pecho: ['pecho.superior', 'pecho.medio', 'pecho.inferior'],
   hombros: ['hombros.anterior', 'hombros.lateral', 'hombros.posterior'],
-  gluteos: ['gluteos.mayor', 'gluteos.medio'],
+  gluteos: ['gluteos.mayor', 'gluteos.medio', 'gluteos.menor'],
   cuello: ['cuello.delante', 'cuello.lados', 'cuello.detras'],
 } as const satisfies Partial<Record<MuscleId, readonly string[]>>;
 export type MusclePartId = (typeof MUSCLE_PARTS)[keyof typeof MUSCLE_PARTS][number];
 export const MUSCLE_PART_IDS = Object.values(MUSCLE_PARTS).flat() as MusclePartId[];
-/** Nombres llanos, de una palabra (caben en el dibujo): «delante» y no «anterior»; en glúteos, el centro es el glúteo mayor y el lateral, el medio y el menor. */
+/** Nombres llanos, de una palabra (caben en el dibujo): «delante» y no «anterior»; en glúteos, los de sus tres músculos. */
 export const MUSCLE_PART_LABEL: Record<MusclePartId, string> = {
   'pecho.superior': 'Superior', 'pecho.medio': 'Medio', 'pecho.inferior': 'Inferior',
   'hombros.anterior': 'Delante', 'hombros.lateral': 'Lado', 'hombros.posterior': 'Detrás',
-  'gluteos.mayor': 'Centro', 'gluteos.medio': 'Lateral',
+  'gluteos.mayor': 'Mayor', 'gluteos.medio': 'Medio', 'gluteos.menor': 'Menor',
   'cuello.delante': 'Delante', 'cuello.lados': 'Lados', 'cuello.detras': 'Detrás',
 };
 /** Partes de un músculo, o lista vacía si no se divide. */
@@ -115,7 +114,9 @@ export interface ExerciseDTO {
   parts: MusclePartId[];
   /** Es un estiramiento: se apunta en series × segundos, suma sus pocas kcal y NO suma carga (series, color ni «última vez»). */
   stretch: boolean;
-  /** «Cómo se hace», en pasos cortos (hoy, los estiramientos del catálogo). Vacío si no hay. */
+  /** Es un calentamiento (movilidad suave antes de entrenar). Siempre va con `stretch`: tampoco suma carga. */
+  warmup: boolean;
+  /** «Cómo se hace», en pasos cortos (hoy, los estiramientos y calentamientos del catálogo). Vacío si no hay. */
   howTo: string[];
   /** Qué músculos trabaja y cuánto cada uno, del que más al que menos, con el reparto entre sus partes. Lo calcula `services`. */
   focus: ExerciseFocusDTO[];
@@ -256,6 +257,8 @@ export interface MuscleFocusDTO {
   parts: MusclePartLoadDTO[];
   /** Estiramientos de ese músculo, en el mismo orden que las sugerencias (lo que sueles hacer primero). */
   stretches: MuscleSuggestionDTO[];
+  /** Calentamientos de ese músculo, igual ordenados. */
+  warmups: MuscleSuggestionDTO[];
   /** Último día en que se trabajó (de principal o de apoyo) y cuántos días hace; null si nunca. */
   lastDate: string | null;
   daysSince: number | null;

@@ -48,7 +48,7 @@ function Row({ exercise, hint, part, quick, onPick, onQuick, onInfo }: {
           {hint ? <span className="block truncate text-[12.5px] text-muted first-letter:uppercase">{hint}</span>
             : exercise.focus?.length ? <FocusMini focus={exercise.focus} /> : <span className="block truncate text-[12.5px] text-muted first-letter:uppercase">{musclesLine(exercise)}</span>}
           {part && effortOf(exercise, part.muscle, part.part) && <span className="block truncate text-[12px] font-semibold text-ink">{effortOf(exercise, part.muscle, part.part)!.text}</span>}
-          {!hint && <span className="block truncate text-[12px] text-muted">{exercise.stretch ? 'Estiramiento · se cuenta en segundos' : exercise.kind === 'CARDIO' ? 'Cardio · minutos' : EQUIPMENT_LABEL[exercise.equipment]}</span>}
+          {!hint && <span className="block truncate text-[12px] text-muted">{exercise.warmup ? 'Calentamiento · se cuenta en segundos' : exercise.stretch ? 'Estiramiento · se cuenta en segundos' : exercise.kind === 'CARDIO' ? 'Cardio · minutos' : EQUIPMENT_LABEL[exercise.equipment]}</span>}
         </span>
       </button>
       {quick && onQuick && (

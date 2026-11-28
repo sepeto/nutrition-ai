@@ -6,6 +6,8 @@
 // no para medir un gasto real. Los músculos son ids de la lista cerrada de `shared` (MUSCLES) y las partes, de MUSCLE_PARTS.
 // EL ORDEN IMPORTA: en cada lista va primero el músculo (o la parte) que más trabaja; de ahí sale el reparto que se pinta.
 // Estiramientos: «stretching, mild» del Compendium (2,3 MET); se apuntan en series × segundos y no suman carga.
+// Calentamientos (`wu`): movilidad suave para antes de entrenar; se guardan como estiramientos (no suman carga) con
+// `warmup`. Hay al menos un calentamiento por músculo y un estiramiento por músculo y por cada una de sus partes.
 // Hay al menos uno por músculo y cada uno lleva su «cómo se hace» (`howTo`): postura, qué mover y dónde se nota o qué evitar.
 
 export type SeedExercise = {
@@ -22,6 +24,8 @@ export type SeedExercise = {
   stretch: boolean;
   /** «Cómo se hace», en dos o tres pasos cortos. */
   howTo?: string[];
+  /** Calentamiento: va con `stretch` (no suma carga). */
+  warmup?: boolean;
 };
 
 const s = (name: string, met: number, equipment: SeedExercise['equipment'], primary: string[], secondary: string[] = [], secondsPerRep?: number, parts: string[] = []): SeedExercise =>
@@ -31,6 +35,8 @@ const c = (name: string, met: number, equipment: SeedExercise['equipment'], prim
 /** Estiramiento: series × segundos a 2,3 MET, sin material. */
 const st = (name: string, primary: string[], parts: string[], howTo: string[]): SeedExercise =>
   ({ name, kind: 'STRENGTH', met: 2.3, equipment: 'NONE', primary, secondary: [], secondsPerRep: 1, parts, stretch: true, howTo });
+/** Calentamiento: movilidad suave, series × segundos, sin material; no suma carga. */
+const wu = (name: string, primary: string[], parts: string[], howTo: string[]): SeedExercise => ({ ...st(name, primary, parts, howTo), warmup: true });
 
 export const EXERCISES: SeedExercise[] = [
   // ── Peso corporal ──
@@ -83,9 +89,11 @@ export const EXERCISES: SeedExercise[] = [
   s('Face pull (tirón a la cara)', 3.5, 'GYM', ['hombros'], ['trapecio'], undefined, ['hombros.posterior']),
   s('Hip thrust', 6.0, 'GYM', ['gluteos'], ['isquios', 'cuadriceps'], undefined, ['gluteos.mayor']),
   s('Patada de glúteo', 3.5, 'NONE', ['gluteos'], ['isquios', 'lumbares'], undefined, ['gluteos.mayor']),
-  s('Abducción de cadera tumbado', 3.5, 'NONE', ['gluteos'], [], undefined, ['gluteos.medio']),
+  s('Abducción de cadera tumbado', 3.5, 'NONE', ['gluteos'], [], undefined, ['gluteos.medio', 'gluteos.menor']),
+  s('Abducción tumbado con la punta del pie hacia dentro', 3.5, 'NONE', ['gluteos'], [], undefined, ['gluteos.menor', 'gluteos.medio']),
+  s('Rotación interna de cadera con banda', 3.5, 'OTHER', ['gluteos'], [], undefined, ['gluteos.menor']),
   s('Almeja con banda', 3.5, 'OTHER', ['gluteos'], [], undefined, ['gluteos.medio']),
-  s('Pasos laterales con banda', 3.8, 'OTHER', ['gluteos'], ['cuadriceps'], undefined, ['gluteos.medio']),
+  s('Pasos laterales con banda', 3.8, 'OTHER', ['gluteos'], ['cuadriceps'], undefined, ['gluteos.medio', 'gluteos.menor']),
   s('Cuello: barbilla hacia atrás (sacar papada)', 2.5, 'NONE', ['cuello'], [], undefined, ['cuello.delante']),
   s('Cuello: empujar la frente contra la mano', 2.5, 'NONE', ['cuello'], [], 1, ['cuello.delante']),
   s('Cuello: empujar la sien contra la mano', 2.5, 'NONE', ['cuello'], [], 1, ['cuello.lados']),
@@ -97,15 +105,23 @@ export const EXERCISES: SeedExercise[] = [
   s('Elevaciones laterales en polea', 3.5, 'GYM', ['hombros'], ['trapecio'], undefined, ['hombros.lateral']),
   s('Elevaciones laterales con banda', 3.5, 'OTHER', ['hombros'], ['trapecio'], undefined, ['hombros.lateral']),
   s('Pájaros tumbado boca abajo', 3.5, 'NONE', ['hombros'], ['trapecio', 'dorsales'], undefined, ['hombros.posterior']),
-  s('Máquina de abductores', 3.5, 'GYM', ['gluteos'], [], undefined, ['gluteos.medio']),
+  s('Máquina de abductores', 3.5, 'GYM', ['gluteos'], [], undefined, ['gluteos.medio', 'gluteos.menor']),
   s('Puente de glúteo a una pierna', 3.8, 'NONE', ['gluteos'], ['isquios', 'lumbares'], undefined, ['gluteos.mayor', 'gluteos.medio']),
   // ── Estiramientos (para después de entrenar; no suman carga) ──
   // Pecho y hombros
-  st('Estiramiento de pecho en la puerta', ['pecho'], [], [
+  st('Estiramiento de pecho en la puerta', ['pecho'], ['pecho.medio'], [
     'Apoya el antebrazo en el marco de una puerta, con el codo a la altura del hombro.',
     'Da un paso adelante y gira el tronco hacia el lado contrario hasta notar que tira el pecho.',
-    'Con el codo más alto estiras la parte de abajo del pecho; más bajo, la de arriba. Cambia de lado.']),
-  st('Estiramiento de pecho y hombro con manos atrás', ['pecho', 'hombros'], ['hombros.anterior'], [
+    'A esa altura estira el centro del pecho. Cambia de lado.']),
+  st('Estiramiento de pecho en la puerta: codo bajo', ['pecho'], ['pecho.superior'], [
+    'Apoya la mano y el antebrazo en el marco con el codo por debajo del hombro, a la altura de las costillas.',
+    'Da un paso adelante y gira el tronco hacia el lado contrario.',
+    'Se nota arriba, bajo la clavícula: son las fibras que suben hacia ella. Cambia de lado.']),
+  st('Estiramiento de pecho en la puerta: codo alto', ['pecho'], ['pecho.inferior'], [
+    'Apoya el antebrazo en el marco con el codo por encima del hombro, a la altura de la frente.',
+    'Da un paso adelante y deja que el pecho avance y baje un poco.',
+    'Se nota en el borde de abajo del pecho, hacia las costillas. Cambia de lado.']),
+  st('Estiramiento de pecho y hombro con manos atrás', ['pecho', 'hombros'], ['pecho.superior', 'hombros.anterior'], [
     'De pie, entrelaza las manos detrás de la espalda.',
     'Estira los brazos y sepáralos del cuerpo, sacando pecho y juntando los omóplatos.',
     'No arquees la zona lumbar ni adelantes la cabeza.']),
@@ -113,6 +129,10 @@ export const EXERCISES: SeedExercise[] = [
     'Cruza un brazo estirado por delante del pecho.',
     'Con la otra mano, acércalo a ti empujando por encima del codo.',
     'El hombro, bajo y lejos de la oreja: se nota en su parte de atrás.']),
+  st('Estiramiento de hombro: brazo por detrás de la espalda', ['hombros'], ['hombros.lateral'], [
+    'De pie, lleva un brazo por detrás de la espalda y coge esa muñeca con la otra mano.',
+    'Tira de ella hacia el lado contrario, sin girar el tronco.',
+    'Inclina un poco la cabeza hacia ese mismo lado: se nota en el lado del hombro. Cambia de lado.']),
   // Brazos
   st('Estiramiento de bíceps en la pared', ['biceps'], [], [
     'De pie junto a una pared, apoya la palma detrás de ti a la altura del hombro, con el brazo estirado.',
@@ -160,11 +180,11 @@ export const EXERCISES: SeedExercise[] = [
     'Empuja y levanta el pecho dejando la cadera en el suelo.',
     'Sube solo hasta donde la zona lumbar no moleste; hombros lejos de las orejas.']),
   // Glúteos y piernas
-  st('Estiramiento de glúteo: tobillo sobre la rodilla', ['gluteos'], [], [
+  st('Estiramiento de glúteo: tobillo sobre la rodilla', ['gluteos'], ['gluteos.mayor'], [
     'Tumbado boca arriba, cruza un tobillo sobre la rodilla contraria.',
     'Agarra el muslo de la pierna de abajo y tráelo hacia el pecho.',
     'Se nota en el glúteo de la pierna cruzada. Cabeza y hombros, apoyados. Cambia de lado.']),
-  st('Estiramiento de glúteo: postura de la paloma', ['gluteos'], [], [
+  st('Estiramiento de glúteo: postura de la paloma', ['gluteos'], ['gluteos.mayor', 'gluteos.medio'], [
     'Desde cuatro apoyos, lleva una rodilla adelante, hacia la mano de su lado, y estira la otra pierna atrás.',
     'Con la cadera mirando al frente, baja el tronco sobre la pierna doblada hasta donde llegues.',
     'Si molesta la rodilla, cámbialo por el de tobillo sobre la rodilla.']),
@@ -172,6 +192,10 @@ export const EXERCISES: SeedExercise[] = [
     'Sentado en el suelo con una pierna estirada, cruza el otro pie por encima y apóyalo junto a la rodilla.',
     'Abraza la rodilla doblada y llévala hacia el hombro contrario, con la espalda recta.',
     'Se nota en el lateral de la cadera. Cambia de lado.']),
+  st('Estiramiento de cadera lateral: pierna cruzada por detrás', ['gluteos'], ['gluteos.menor', 'gluteos.medio'], [
+    'De pie junto a una pared, cruza la pierna de ese lado por detrás de la otra.',
+    'Deja caer la cadera hacia la pared e inclina el tronco hacia el lado contrario.',
+    'Se nota en el lateral de la cadera, por delante del glúteo. Cambia de lado.']),
   st('Estiramiento de isquios tumbado', ['isquios'], [], [
     'Tumbado boca arriba, sube una pierna y agárrala por detrás del muslo (o pasa una toalla por el pie).',
     'Estira la rodilla poco a poco hasta notar la parte de atrás del muslo.',
@@ -201,10 +225,71 @@ export const EXERCISES: SeedExercise[] = [
     'Con la espalda recta, baja la barbilla hacia el pecho.',
     'Se nota en la nuca y en la parte alta de la espalda.',
     'Sin rebotes ni empujar con las manos.']),
+  st('Estiramiento de cuello: barbilla al techo', ['cuello'], ['cuello.delante'], [
+    'Sentado y con la espalda recta, sube la barbilla despacio hasta mirar al techo.',
+    'Cierra la boca y adelanta un poco la mandíbula: se nota por delante del cuello.',
+    'No dejes caer la cabeza atrás: súbela solo hasta donde no moleste la nuca.']),
   st('Estiramiento de cuello: giro a cada lado', ['cuello'], ['cuello.lados'], [
     'Gira la cabeza despacio hacia un hombro, hasta donde llegue sin forzar.',
     'Aguanta, vuelve al centro y gira al otro lado.',
     'La barbilla se mantiene a la misma altura.']),
+  // ── Calentamientos (antes de entrenar; movilidad suave, no suman carga) ──
+  wu('Calentamiento de pecho: abrazos y aperturas', ['pecho'], [], [
+    'De pie, abre los brazos en cruz y ciérralos abrazándote, alternando el brazo que queda arriba.',
+    'Cada vez abre un poco más, sin tirones.',
+    'Unas 15 repeticiones a ritmo cómodo.']),
+  wu('Calentamiento de hombros: círculos de brazos', ['hombros'], [], [
+    'De pie, brazos estirados a los lados.',
+    'Dibuja círculos pequeños y ve agrandándolos; después, en el otro sentido.',
+    'Hombros lejos de las orejas. Unos 10 círculos por sentido.']),
+  wu('Calentamiento de brazos: flexión y extensión de codos', ['biceps', 'triceps'], [], [
+    'De pie, con los codos pegados al cuerpo.',
+    'Dobla los codos llevando las manos a los hombros y estíralos del todo apretando detrás del brazo.',
+    'Sin peso y sin prisa, unas 15 repeticiones.']),
+  wu('Calentamiento de muñecas: círculos', ['antebrazos'], [], [
+    'Entrelaza las manos o cierra los puños.',
+    'Gira las muñecas en círculos amplios, primero en un sentido y luego en el otro.',
+    'Termina abriendo y cerrando las manos con fuerza unas 10 veces.']),
+  wu('Calentamiento de tronco: giros de pie', ['abdominales'], [], [
+    'De pie, pies al ancho de la cadera y brazos sueltos.',
+    'Gira el tronco a un lado y al otro dejando que los brazos acompañen.',
+    'La cadera mira al frente; sube el ritmo poco a poco durante 30 segundos.']),
+  wu('Calentamiento de espalda: remo al aire', ['dorsales', 'trapecio'], [], [
+    'De pie, brazos estirados al frente.',
+    'Lleva los codos atrás juntando los omóplatos, como si remaras, y vuelve.',
+    'Pecho alto y hombros bajos. Unas 15 repeticiones.']),
+  wu('Calentamiento de trapecio: hombros arriba y atrás', ['trapecio'], [], [
+    'De pie, brazos colgando.',
+    'Sube los hombros hacia las orejas, llévalos atrás y bájalos, dibujando un círculo.',
+    'Despacio, 10 veces hacia atrás y 10 hacia delante.']),
+  wu('Calentamiento lumbar: bisagra de cadera sin peso', ['lumbares', 'isquios'], [], [
+    'De pie, manos en la cadera y rodillas un poco dobladas.',
+    'Lleva la cadera atrás e inclina el tronco con la espalda recta, hasta notar los isquios.',
+    'Vuelve apretando los glúteos. Unas 12 repeticiones lentas.']),
+  wu('Calentamiento de glúteos: puente suave', ['gluteos'], ['gluteos.mayor'], [
+    'Tumbado boca arriba, rodillas dobladas y pies apoyados.',
+    'Sube la cadera apretando los glúteos y baja controlando.',
+    'Sin arquear la zona lumbar. Unas 12 repeticiones.']),
+  wu('Calentamiento de cadera: pierna al lado de pie', ['gluteos'], ['gluteos.medio', 'gluteos.menor'], [
+    'De pie, con una mano en la pared.',
+    'Separa una pierna hacia el lado con la punta del pie mirando al frente y vuelve sin apoyarla.',
+    'El tronco no se inclina. Unas 12 por pierna.']),
+  wu('Calentamiento de piernas: sentadilla a medio recorrido', ['cuadriceps', 'gluteos'], [], [
+    'Pies al ancho de los hombros.',
+    'Baja solo hasta la mitad, con los talones apoyados, y sube.',
+    'Cada repetición baja un poco más. Unas 12, sin peso.']),
+  wu('Calentamiento de isquios: balanceo de pierna', ['isquios'], [], [
+    'De pie, con una mano en la pared.',
+    'Balancea una pierna estirada adelante y atrás, como un péndulo.',
+    'Sube un poco más cada vez, sin tirones. Unas 12 por pierna.']),
+  wu('Calentamiento de gemelos: talones arriba', ['gemelos'], [], [
+    'De pie, con las manos en una pared si hace falta.',
+    'Ponte de puntillas y baja despacio.',
+    'Unas 15 repeticiones y, para acabar, 20 segundos de saltitos muy bajos.']),
+  wu('Calentamiento de cuello: medio círculo', ['cuello'], [], [
+    'Sentado, lleva la barbilla al pecho.',
+    'Rueda la cabeza despacio de un hombro al otro, por delante.',
+    'Nunca hacia atrás. Unas 6 veces por lado.']),
   // ── Cardio ──
   c('Boxeo con saco', 5.5, 'OTHER', ['hombros', 'abdominales'], ['triceps', 'pecho', 'dorsales']),
   c('Boxeo sparring', 7.8, 'OTHER', ['hombros', 'abdominales'], ['triceps', 'gemelos', 'dorsales']),

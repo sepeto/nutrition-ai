@@ -10,7 +10,7 @@ import { fetcher } from './api';
 import { clog } from './clientLog';
 
 const KEY = '/api/exercise/catalog';
-const STORE = 'ejercicio.catalogo.v6';
+const STORE = 'ejercicio.catalogo.v7';
 const RETRIES = 2;
 const HOUR = 3600_000;
 

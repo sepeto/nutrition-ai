@@ -20,7 +20,7 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 export const toExerciseDTO = (e: ExerciseCatalog): ExerciseDTO => ({
   id: e.id, name: e.name, kind: e.kind, met: e.met, secondsPerRep: e.secondsPerRep,
   primaryMuscles: cleanMuscles(e.primaryMuscles), secondaryMuscles: cleanMuscles(e.secondaryMuscles),
-  parts: cleanParts(e.parts), stretch: e.stretch, howTo: e.howTo, focus: exerciseFocus(e.primaryMuscles, e.secondaryMuscles, e.parts),
+  parts: cleanParts(e.parts), stretch: e.stretch, warmup: e.warmup, howTo: e.howTo, focus: exerciseFocus(e.primaryMuscles, e.secondaryMuscles, e.parts),
   equipment: e.equipment, videoUrl: e.videoUrl, animation: animationFor(e.name), source: e.source,
 });
 
@@ -410,7 +410,8 @@ export async function muscleFocus(userId: string, muscle: MuscleId, todayDate: s
     parts,
     suggestions: [...mine, ...rest].map(suggest),
     partOrder: Object.fromEntries(partsOf(muscle).map((p) => [p, orderForPart([...mine, ...rest], p, new Set(lastOf.keys()))])),
-    stretches: ranked.filter((e) => e.stretch).map(suggest),
+    stretches: ranked.filter((e) => e.stretch && !e.warmup).map(suggest),
+    warmups: ranked.filter((e) => e.warmup).map(suggest),
   };
 }
 
