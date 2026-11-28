@@ -18,7 +18,7 @@ import { friendlyError } from '@/lib/usePreview';
 import { AddExerciseSheet, type DraftEntry } from './AddExerciseSheet';
 import { ExerciseInfoSheet, InfoIcon, hasMove } from './ExerciseInfo';
 import { BodyFigure } from './BodyFigure';
-import { MuscleFocusCard, MuscleSheet, MuscleTip, MuscleZoom, useFocus, type MuscleFocusActions } from './MuscleFocus';
+import { MuscleFocusCard, MuscleHint, MuscleSheet, MuscleZoom, useFocus, type MuscleFocusActions } from './MuscleFocus';
 import { hasPartDiagram } from './PartDiagram';
 import { LevelDot } from './MuscleMap';
 import { RoutineEditor } from './RoutineEditor';
@@ -364,9 +364,10 @@ export function ExerciseView() {
                 parts={selectedParts} part={part} onPart={setPart}
                 flatZoom={selected && zoomed && hasPartDiagram(selected.muscle) ? <MuscleZoom key={selected.muscle} load={selected} part={part} onPart={setPart} onClose={() => setZoomed(false)} /> : null} />
 
-              {/* Etiqueta del músculo tocado y su detalle desplegable. El detalle sale por encima: no mueve lo de debajo. */}
-              <MuscleTip load={selected ?? null} loadLine={selected ? loadText(selected, showWeek ? 'week' : 'day', when) : ''} actions={focusActions} onPart={setPart} />
-              {selected && <MuscleFocusCard key={selected.muscle} load={selected} actions={focusActions} onMore={() => setMuscleSheet(true)} part={part} onPart={setPart} />}
+              {/* Debajo del cuerpo, una sola pieza: la pista o la tarjeta del músculo tocado. */}
+              {selected
+                ? <MuscleFocusCard key={selected.muscle} load={selected} loadLine={loadText(selected, showWeek ? 'week' : 'day', when)} actions={focusActions} onMore={() => setMuscleSheet(true)} part={part} onPart={setPart} />
+                : <MuscleHint />}
               {/* Todos los músculos como botones para teclado y lector de pantalla (la figura es decorativa). */}
               <ul className="sr-only" aria-label="Músculos">
                 {MUSCLES.map((m) => {

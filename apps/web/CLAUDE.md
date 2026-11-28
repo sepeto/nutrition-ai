@@ -115,16 +115,17 @@ Móvil primero. Una sola página con cuatro pestañas (Chat · Hoy · Ejercicio 
 
 ## Partes del músculo, cuello y estiramientos
 
-- `MuscleFocusCard` — `PartPicker` (dibujo ampliado de `lib/partShapes.ts` + un botón por parte con sus series de
-  7 días; el dibujo se puede tocar, los botones son el control accesible), conmutador «Fortalecer / Estirar» y la lista
-  filtrada por la parte (`suggestionsOfPart`). `useFocus` lo comparten la tarjeta, la ficha y la etiqueta del músculo,
-  que lleva un avance («Mejor ejercicio») que baja a la tarjeta.
+- `MuscleFocusCard` — **lo único que hay debajo del cuerpo** al tocar un músculo (sin músculo, `MuscleHint`): título
+  («Pecho · superior») y una línea con su carga, sus partes en UNA fila de botones («Todo» + una por parte; las series
+  de cada parte están en las etiquetas del cuerpo 3D), pestañas «Fortalecer / Estirar» y la lista filtrada por la parte
+  (`suggestionsOfPart`). Cada fila: nombre y una sola línea (con parte, «N % a esta parte»; sin ella, dónde se hace).
+  No añadir aquí paneles desplegables ni repetir datos que ya salen en el cuerpo: se quitaron por liosos.
 - El cuello tiene trazado en `muscleShapes.ts` (frente y nuca) y dos relieves en `body3d/anatomy.ts`.
 - `ExercisePicker` — quinto filtro «Estirar» (un estiramiento solo sale ahí, no en «En casa») y los 14 músculos más
   «Todos» en rejilla de cinco.
 - Un músculo nuevo con partes: su entrada en `PART_SHAPES` (hay test que lo exige).
 - `components/FocusBars.tsx` — «qué trabaja y cuánto» un ejercicio: una barra por músculo (`ExerciseDTO.focus`) y, al tocar uno con partes,
-  su reparto. `MuscleTip` (en `MuscleFocus.tsx`) es la etiqueta del músculo tocado con su detalle desplegable, que sale por encima.
+  su reparto.
   La figura de un ejercicio suelto y el cuerpo del panel de añadir pintan el reparto (`focus`), no la carga.
 - Efectos de Ejercicio en `globals.css`: `.vol` / `.vol-soft` (volumen), `.pop`, `.row-in`, `.bar-grow`, `.press`, `.part-on` / `.part-dim`.
   Cualquier animación nueva se anula en el bloque `prefers-reduced-motion`.

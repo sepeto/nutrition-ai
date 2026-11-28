@@ -657,3 +657,12 @@ el pecho se trabajan más que el hombro y los abdominales», y que cada ejercici
 - El reparto es **esquemático** (`PART_BANDS` en `lib/body3d/logic.ts`): pecho y glúteos de abajo arriba; hombros y cuello de
   atrás adelante, y para estos la cámara se va al costado, porque de frente no se distinguen. No hay mallas por parte.
 - El dibujo plano ampliado (`MuscleZoom`) queda solo para la figura 2D (sin WebGL o por preferencia).
+
+## Debajo del cuerpo, una sola tarjeta (2026-11-28)
+
+Al tocar un músculo había tres capas con lo mismo: la etiqueta con su desplegable, los botones de partes con sus series
+y un panel plegable por parte, además de las etiquetas del cuerpo 3D. El usuario lo vio como un batiburrillo. Ahora hay
+una sola tarjeta que se lee de arriba abajo: qué músculo (y parte) es y cuánto lleva, sus partes en una fila, «Fortalecer /
+Estirar» y la lista. Elegir una parte, en el cuerpo o en la fila, solo cambia el título, una frase y la lista. Se quitan
+`MuscleTip` y el panel plegable; las series por parte se leen en las etiquetas del cuerpo y la ficha completa sigue
+detrás de «Más detalle». Cada fila dice una cosa: con parte, cuánto le dedica; sin ella, dónde se hace.
