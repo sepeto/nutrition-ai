@@ -5,11 +5,11 @@ import { CatalogEntryInputSchema, RoutineInputSchema, type ExerciseDTO, type Rou
 import {
   AMOUNT_PRESETS, amountMode, amountText, defaultAmount, exerciseLevels, filterExercises, groupByWeekday, loadText, muscleNames, newRoutineRow, nudge, parseAmount,
   routineToRows, rowAmount, rowsToRoutineInput, toEntryInput, weekBarScale, weekdayName, withAmount, workoutTitle,
-  correctedAmount, dayPhrase, lastWorkedText, placeLabel, suggestionsIn, REASON_LABEL, PERIOD_WHEN, setsDelta, effectiveToday, entryPatch, kcalText, lateNightNote, LEVEL_LABEL, levelHelp, sessionKind, starterExercises, workedText,
+  correctedAmount, dayPhrase, lastWorkedText, placeLabel, suggestionsIn, REASON_LABEL, PERIOD_WHEN, setsDelta, effectiveToday, entryPatch, kcalText, lateNightNote, LEVEL_LABEL, levelHelp, sessionKind, starterExercises, workedText, shortName, suggestionWhy, suggestionsOfPart, stretchesOfPart, previewLead, stretchLead, isNeckHold,
 } from '../lib/exerciseLogic';
 
 const ex = (over: Partial<ExerciseDTO> & { id: string; name: string }): ExerciseDTO => ({
-  kind: 'STRENGTH', met: 5, secondsPerRep: 3, primaryMuscles: [], secondaryMuscles: [], equipment: 'NONE', videoUrl: null, animation: null, source: 'CATALOG', ...over,
+  kind: 'STRENGTH', met: 5, secondsPerRep: 3, primaryMuscles: [], secondaryMuscles: [], equipment: 'NONE', videoUrl: null, animation: null, source: 'CATALOG', parts: [], stretch: false, ...over,
 });
 const flexiones = ex({ id: 'f', name: 'Flexiones', primaryMuscles: ['pecho', 'triceps'], secondaryMuscles: ['hombros'] });
 const press = ex({ id: 'p', name: 'Press de hombros', primaryMuscles: ['hombros'], secondaryMuscles: ['triceps'], equipment: 'DUMBBELLS' });
@@ -151,7 +151,7 @@ describe('al tocar un músculo', () => {
     expect(suggestionsIn(list, null).map((s) => s.exercise.id)).toEqual(['g', 'r', 'h']);
     expect(suggestionsIn(list, 'home').map((s) => s.exercise.id)).toEqual(['h']);
     expect(suggestionsIn(list, 'gym').map((s) => s.exercise.id)).toEqual(['g', 'r']);
-    expect(REASON_LABEL).toEqual({ usual: 'Lo sueles hacer', primary: 'Principal' });
+    expect(REASON_LABEL).toEqual({ usual: 'Lo sueles hacer', primary: 'Músculo principal' });
   });
 });
 
@@ -294,5 +294,63 @@ describe('pestaña: días, textos y correcciones', () => {
     const caminar = ex({ id: 'c', name: 'Caminar a paso ligero', kind: 'CARDIO' });
     expect(starterExercises([press, flexiones, plancha, caminar]).map((e) => e.name)).toEqual(['Caminar a paso ligero', 'Flexiones', 'Plancha']);
     expect(starterExercises([press])).toEqual([]);
+  });
+});
+
+describe('partes del músculo y estiramientos', () => {
+  const sug = (exercise: ExerciseDTO, reason: 'usual' | 'primary' = 'primary') => ({ exercise, reason, last: null });
+  const inclinado = ex({ id: 'i', name: 'Press inclinado', primaryMuscles: ['pecho'], secondaryMuscles: ['hombros'], parts: ['pecho.superior', 'hombros.anterior'] });
+  const banca = ex({ id: 'bb', name: 'Press de banca', primaryMuscles: ['pecho'], parts: ['pecho.medio'] });
+  const burpees = ex({ id: 'bu', name: 'Burpees', primaryMuscles: ['pecho'] });
+  const puerta = ex({ id: 'e1', name: 'Estiramiento de pecho en la puerta', primaryMuscles: ['pecho'], secondsPerRep: 1, stretch: true });
+  const manos = ex({ id: 'e2', name: 'Estiramiento de pecho con manos atrás', primaryMuscles: ['pecho', 'hombros'], secondsPerRep: 1, stretch: true, parts: ['hombros.anterior'] });
+  const cruzado = ex({ id: 'e3', name: 'Estiramiento de hombro cruzado', primaryMuscles: ['hombros'], secondsPerRep: 1, stretch: true, parts: ['hombros.posterior'] });
+
+  it('elegir una parte deja solo lo que la trabaja, en el orden del servidor; sin parte, todo', () => {
+    const list = [sug(banca, 'usual'), sug(burpees), sug(inclinado)];
+    expect(suggestionsOfPart(list, null, 'pecho')).toEqual(list);
+    expect(suggestionsOfPart(list, 'pecho.superior', 'pecho').map((x) => x.exercise.name)).toEqual(['Press inclinado']);
+    expect(suggestionsOfPart(list, 'pecho.inferior', 'pecho')).toEqual([]);
+  });
+
+  it('un estiramiento sin parte de ese músculo vale para todas sus partes; con parte, solo para la suya', () => {
+    expect(suggestionsOfPart([sug(puerta), sug(manos)], 'pecho.superior', 'pecho').map((x) => x.exercise.id)).toEqual(['e1', 'e2']);
+    expect(suggestionsOfPart([sug(manos), sug(cruzado)], 'hombros.anterior', 'hombros').map((x) => x.exercise.id)).toEqual(['e2']);
+  });
+
+  it('una parte sin estiramiento propio enseña los del músculo entero y lo avisa; el avance dice de dónde sale', () => {
+    expect(stretchesOfPart([sug(manos), sug(cruzado)], 'hombros.lateral', 'hombros')).toEqual({ list: [sug(manos), sug(cruzado)], whole: true });
+    expect(stretchesOfPart([sug(manos), sug(cruzado)], 'hombros.posterior', 'hombros')).toEqual({ list: [sug(cruzado)], whole: false });
+    expect(stretchesOfPart([sug(manos)], null, 'hombros').whole).toBe(false);
+    expect([previewLead(sug(banca, 'usual')), previewLead(sug(banca))]).toEqual(['Lo sueles hacer', 'Prueba este']);
+    expect(stretchLead({ list: [sug(manos), sug(cruzado)], whole: true }, 'hombros.lateral', 'hombros')).toContain('de otras partes');
+    expect(stretchLead({ list: [sug(cruzado)], whole: false }, 'hombros.posterior', 'hombros')).toBe('Estiramientos para la parte: detrás');
+    expect(stretchLead({ list: [sug({ ...cruzado, parts: [] })], whole: false }, 'hombros.posterior', 'hombros')).toBe('Estiran todo: hombros, también esta parte.');
+    const neck = { ...banca, primaryMuscles: ['cuello' as const], secondsPerRep: 1 };
+    expect(isNeckHold(neck)).toBe(true);
+    expect(isNeckHold({ ...neck, stretch: true })).toBe(false);
+    expect(defaultAmount(neck)).toMatchObject({ sets: 3, reps: 10 });
+  });
+
+  it('el motivo dice la parte que trabaja; «lo sueles hacer» manda y un estiramiento sin historial no lleva motivo', () => {
+    expect(suggestionWhy(sug(inclinado), 'pecho')).toBe('Parte: superior');
+    expect(suggestionWhy(sug(inclinado), 'hombros')).toBe('Parte: delante');
+    expect(suggestionWhy(sug(burpees), 'pecho')).toBe(REASON_LABEL.primary);
+    expect(suggestionWhy(sug(banca, 'usual'), 'pecho')).toBe(REASON_LABEL.usual);
+    expect(suggestionWhy(sug(puerta), 'pecho')).toBe('');
+  });
+
+  it('un estiramiento: nombre corto en su lista, «Estiramiento» como sitio, solo en el filtro «Estirar» y 2 × 30 s de partida', () => {
+    expect(shortName(puerta)).toBe('Pecho en la puerta');
+    expect(shortName(ex({ id: 'e4', name: 'Estiramiento de la paloma', stretch: true }))).toBe('Paloma');
+    expect(shortName(ex({ id: 'e5', name: 'Estiramiento de cuello: oreja al hombro', stretch: true }))).toBe('Cuello: oreja al hombro');
+    expect(shortName(banca)).toBe('Press de banca');
+    expect(placeLabel(puerta)).toBe('Estiramiento');
+    const all = [banca, burpees, puerta];
+    expect(filterExercises(all, { place: 'stretch' }).map((e) => e.id)).toEqual(['e1']);
+    expect(filterExercises(all, { place: 'home' }).map((e) => e.id)).toEqual(['bu', 'bb']);
+    expect(amountMode(puerta)).toBe('hold');
+    expect(defaultAmount(puerta)).toEqual({ minutes: null, sets: 2, reps: 30, weightKg: null });
+    expect(defaultAmount(puerta, { minutes: null, sets: 3, reps: 20, weightKg: null })).toMatchObject({ sets: 3, reps: 20 });
   });
 });

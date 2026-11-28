@@ -380,7 +380,7 @@ describe('ejercicio', () => {
     expect((await app.inject({ method: 'POST', url: '/api/exercise/preview', payload: { entries: [] } })).statusCode).toBe(401);
     const dayBefore = (await call('/api/exercise/day')).json() as ExerciseDayDTO;
     expect(dayBefore).toMatchObject({ kcal: 0, workouts: [], bodyWeight: { kg: 70, assumed: true } });
-    expect(dayBefore.muscles).toHaveLength(13);
+    expect(dayBefore.muscles).toHaveLength(14);
     expect(dayBefore.levels).toMatchObject({ pecho: 0, hombros: 0 });
     expect(p.levels).toMatchObject({ pecho: 3, hombros: 3, gemelos: 0 });
 

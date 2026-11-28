@@ -343,6 +343,10 @@ model ExerciseCatalog {
   secondsPerRep    Float             @default(3)
   primaryMuscles   String[]          @default([])
   secondaryMuscles String[]          @default([])
+  /// Partes concretas dentro de sus músculos («pecho.superior»). Vacío = trabaja el músculo entero.
+  parts            String[]          @default([])
+  /// Estiramiento: series × segundos, suma kcal pero no carga muscular.
+  stretch          Boolean           @default(false)
   equipment        ExerciseEquipment @default(NONE)
   videoUrl         String?
   source           ExerciseSource    @default(CATALOG)

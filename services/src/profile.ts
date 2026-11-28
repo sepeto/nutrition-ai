@@ -135,7 +135,7 @@ export async function strengthDaysPerWeek(userId: string): Promise<number> {
   const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { timezone: true } });
   const end = today(user.timezone);
   const rows = await prisma.workout.findMany({
-    where: { userId, deletedAt: null, localDate: { gte: addDays(end, 1 - STRENGTH_WINDOW_DAYS), lte: end }, entries: { some: { sets: { not: null } } } },
+    where: { userId, deletedAt: null, localDate: { gte: addDays(end, 1 - STRENGTH_WINDOW_DAYS), lte: end }, entries: { some: { sets: { not: null }, exercise: { stretch: false } } } },
     select: { localDate: true }, distinct: ['localDate'],
   });
   return (rows.length * 7) / STRENGTH_WINDOW_DAYS;

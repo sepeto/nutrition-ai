@@ -64,6 +64,7 @@ const exerciseShape = {
     primary_muscles: z.array(muscle).describe('Músculos principales.'),
     secondary_muscles: z.array(muscle).optional().describe('Músculos de apoyo.'),
     seconds_per_rep: z.number().optional().describe('Solo isométricos (plancha): 1, porque las «reps» son segundos.'),
+    stretch: z.boolean().optional().describe('true si es un estiramiento: se apunta en series × segundos y no cuenta como carga de fuerza.'),
   }).optional().describe('Solo si no hay exercise_id: tu estimación del ejercicio. Las calorías NO: las calcula el sistema.'),
 };
 const amountShape = {
@@ -75,15 +76,15 @@ const amountShape = {
 type MuscleArg = (typeof MUSCLES)[number];
 type ExerciseArgs = {
   exercise_id?: string; name?: string;
-  estimate?: { kind: 'CARDIO' | 'STRENGTH'; met: number; primary_muscles: MuscleArg[]; secondary_muscles?: MuscleArg[]; seconds_per_rep?: number };
+  estimate?: { kind: 'CARDIO' | 'STRENGTH'; met: number; primary_muscles: MuscleArg[]; secondary_muscles?: MuscleArg[]; seconds_per_rep?: number; stretch?: boolean };
   minutes?: number; sets?: number; reps?: number; weight_kg?: number;
 };
 const toExerciseEntry = (e: ExerciseArgs) => ({
   exerciseId: e.exercise_id, name: e.name,
-  estimate: e.estimate && { kind: e.estimate.kind, met: e.estimate.met, primaryMuscles: e.estimate.primary_muscles, secondaryMuscles: e.estimate.secondary_muscles ?? [], secondsPerRep: e.estimate.seconds_per_rep },
+  estimate: e.estimate && { kind: e.estimate.kind, met: e.estimate.met, primaryMuscles: e.estimate.primary_muscles, secondaryMuscles: e.estimate.secondary_muscles ?? [], secondsPerRep: e.estimate.seconds_per_rep, stretch: e.estimate.stretch },
   minutes: e.minutes, sets: e.sets, reps: e.reps, weightKg: e.weight_kg,
 });
-const compactExercise = (e: ExerciseDTO) => ({ id: e.id, name: e.name, kind: e.kind, met: e.met, primary_muscles: e.primaryMuscles, secondary_muscles: e.secondaryMuscles, equipment: e.equipment, source: e.source });
+const compactExercise = (e: ExerciseDTO) => ({ id: e.id, name: e.name, kind: e.kind, met: e.met, primary_muscles: e.primaryMuscles, secondary_muscles: e.secondaryMuscles, equipment: e.equipment, source: e.source, ...(e.stretch ? { stretch: true } : {}) });
 const amountOf = (a: { minutes: number | null; sets: number | null; reps: number | null; weightKg: number | null }) =>
   ({ ...(a.minutes != null ? { minutes: a.minutes } : { sets: a.sets, reps: a.reps }), ...(a.weightKg != null ? { weight_kg: a.weightKg } : {}) });
 const compactWorkout = (w: WorkoutDTO) => ({

@@ -86,3 +86,10 @@ Tests: `tests/training.test.ts` (puro) y `tests/wellbeing.integration.test.ts`.
 - `exercise.ts` — `rankForMuscle` (puro): los ejercicios que tienen el músculo de principal, ordenados por lo que la persona
   ya hace, el material que usa y si tienen animación. `workouts.ts` — `muscleFocus` le da el historial (90 días) y añade
   cuándo se trabajó el músculo por última vez. Ver `docs/DECISIONES.md` («Del músculo tocado a sus mejores ejercicios»).
+
+## Partes y estiramientos
+
+- `exercise.ts` — `partLoads` (series por parte: 1 de principal, 0,5 de apoyo; el ejercicio sin parte no suma a
+  ninguna) y `cleanParts`. Un estiramiento (`stretch`) se salta en `muscleLoads`, `musclesWorked` y `partLoads`.
+- `workouts.ts` — `muscleFocus` devuelve las partes (7 días) y los estiramientos aparte; «última vez» los ignora.
+- `profile.ts` y `training.ts` — un día solo de estiramientos no es día de fuerza ni progreso.

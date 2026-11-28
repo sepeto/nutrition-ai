@@ -1,4 +1,4 @@
-// Mapa muscular: los 13 músculos de la lista cerrada tienen dibujo (de frente o de espaldas) y todos los trazados
+// Mapa muscular: todos los músculos de la lista cerrada tienen dibujo (de frente o de espaldas) y todos los trazados
 // caben en la mitad izquierda del lienzo, que es la que se refleja.
 import { describe, expect, it } from 'vitest';
 import { MUSCLES } from '@nutrition/shared';

@@ -1,7 +1,7 @@
 // Cálculo puro de ejercicio: fórmula de kcal (cardio y fuerza, valores concretos), músculos, reparto semanal,
 // objetivo del día ajustado, balance de energía y coherencia del catálogo base que se siembra.
 import { describe, expect, it } from 'vitest';
-import { MUSCLES } from '@nutrition/shared';
+import { MUSCLE_PART_IDS, MUSCLE_PARTS, MUSCLES, muscleOfPart } from '@nutrition/shared';
 import { EXERCISES } from '../../database/prisma/exercises';
 import { exercise, profile } from '../src/index';
 
@@ -52,7 +52,7 @@ describe('músculos y reparto semanal', () => {
     expect(w).toMatchObject({ sessions: 2, cardioMinutes: 60, kcal: 587.7, from: '2026-11-22', to: '2026-11-28', setsReference: { min: 10, max: 20 } });
     expect(w.leastWorked).toBe('biceps'); // el primero de la lista con 0 series
     expect(w.levels).toMatchObject({ pecho: 1, hombros: 3, biceps: 0 }); // 3 → poco; 5,5 + 60/10 → mucho
-    expect(Object.keys(w.levels)).toHaveLength(13);
+    expect(Object.keys(w.levels)).toHaveLength(MUSCLES.length);
     expect(w.muscles.find((m) => m.muscle === 'gluteos')!.label).toBe('Glúteos');
   });
 
@@ -106,20 +106,31 @@ describe('objetivo del día y balance de energía', () => {
 });
 
 describe('ejercicios sugeridos para un músculo', () => {
-  const e = (id: string, name: string, primaryMuscles: string[], equipment: string, animation: string | null = null) => ({ id, name, primaryMuscles, equipment, animation });
+  const e = (id: string, name: string, primaryMuscles: string[], equipment: string, animation: string | null = null, kind = 'STRENGTH') => ({ id, name, primaryMuscles, equipment, animation, kind });
   const catalog = [
     e('banca', 'Press de banca', ['pecho'], 'GYM', 'benchpress'), e('fondos', 'Fondos', ['triceps', 'pecho'], 'NONE'), e('flex', 'Flexiones', ['pecho', 'triceps'], 'NONE', 'pushup'),
     e('mancu', 'Press con mancuernas', ['pecho'], 'DUMBBELLS'), e('curl', 'Curl', ['biceps'], 'DUMBBELLS', 'curl'),
   ];
   const ids = (list: { id: string }[]) => list.map((x) => x.id);
 
-  it('solo los que lo tienen de principal; sin historial, primero peso corporal y con animación', () => {
+  it('solo los que lo tienen de principal; sin historial, primero peso corporal y lo específico del músculo; la animación solo desempata', () => {
+    // En casa pesa más que la animación: los fondos (en casa, sin animación) van antes que el press de banca (gimnasio, animado).
     expect(ids(exercise.rankForMuscle(catalog, 'pecho', new Set(), new Set()))).toEqual(['flex', 'fondos', 'banca', 'mancu']);
+    // Un puente (específico) va antes que una sentadilla animada (reparte con el cuádriceps).
+    const legs = [e('sent', 'Sentadillas', ['cuadriceps', 'gluteos'], 'NONE', 'squat'), e('puente', 'Puente de glúteo', ['gluteos'], 'NONE'), e('hip', 'Hip thrust', ['gluteos'], 'GYM')];
+    expect(ids(exercise.rankForMuscle(legs, 'gluteos', new Set(), new Set()))).toEqual(['puente', 'sent', 'hip']);
     expect(exercise.rankForMuscle(catalog, 'gemelos', new Set(), new Set())).toEqual([]);
   });
 
   it('lo que ya haces va delante, y después lo del material que usas', () => {
     expect(ids(exercise.rankForMuscle(catalog, 'pecho', new Set(['mancu']), new Set(['DUMBBELLS', 'GYM'])))).toEqual(['mancu', 'banca', 'flex', 'fondos']);
+  });
+
+  it('para fortalecer no se propone cardio si hay al menos tres ejercicios de fuerza, salvo el que ya haces', () => {
+    const hiit = e('hiit', 'HIIT', ['gluteos'], 'NONE', 'highknees', 'CARDIO');
+    expect(ids(exercise.strengthFirst([hiit, ...catalog]))).not.toContain('hiit');
+    expect(ids(exercise.strengthFirst([hiit, catalog[0]!]))).toEqual(['hiit', 'banca']);
+    expect(ids(exercise.strengthFirst([hiit, ...catalog], new Set(['hiit'])))).toContain('hiit'); // el cardio que ya haces se queda
   });
 });
 
@@ -133,5 +144,72 @@ describe('catálogo base de ejercicios', () => {
       expect(e.met, e.name).toBeLessThanOrEqual(exercise.MET_MAX);
       if (e.kind === 'STRENGTH') expect(e.primary.length, e.name).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('partes del músculo y estiramientos', () => {
+  const press = { primaryMuscles: ['pecho'], secondaryMuscles: ['hombros'], minutes: null, sets: 4, parts: ['pecho.superior', 'hombros.anterior'] };
+  const flex = { primaryMuscles: ['pecho', 'triceps'], secondaryMuscles: [], minutes: null, sets: 6, parts: ['pecho.medio'] };
+  const burpee = { primaryMuscles: ['pecho'], secondaryMuscles: [], minutes: null, sets: 3, parts: [] };
+  const stretch = { primaryMuscles: ['pecho'], secondaryMuscles: [], minutes: null, sets: 2, parts: ['pecho.superior'], stretch: true };
+
+  it('cada serie cuenta en la parte que nombra el ejercicio: 1 de principal, 0,5 de apoyo; sin parte no suma a ninguna', () => {
+    const pecho = exercise.partLoads([press, flex, burpee], 'pecho');
+    expect(pecho.map((p) => [p.part, p.sets, p.level])).toEqual([['pecho.superior', 4, 1], ['pecho.medio', 6, 2], ['pecho.inferior', 0, 0]]);
+    expect(pecho[0]!.label).toBe('Superior');
+    // El músculo suma también lo que no nombra parte (13), más que sus partes (10).
+    expect(exercise.muscleLoads([press, flex, burpee], 'week').find((m) => m.muscle === 'pecho')!.sets).toBe(13);
+    expect(exercise.partLoads([press], 'hombros').map((p) => p.sets)).toEqual([2, 0, 0]);
+    expect(exercise.partLoads([press], 'biceps')).toEqual([]); // un músculo que no se divide
+  });
+
+  it('un estiramiento no suma series, ni a la parte, ni pinta el músculo, ni cuenta como trabajado', () => {
+    expect(exercise.partLoads([stretch], 'pecho').every((p) => p.sets === 0)).toBe(true);
+    expect(exercise.muscleLoads([stretch], 'day').every((m) => m.sets === 0 && m.level === 0)).toBe(true);
+    expect(exercise.musclesWorked([stretch, { primaryMuscles: ['gemelos'], secondaryMuscles: [] }])).toEqual({ primaryMuscles: ['gemelos'], secondaryMuscles: [] });
+    // Sus kcal sí cuentan: 2 × 30 s a 2,3 MET con 70 kg = 1,3 × 70 × 60/3600 = 1,5; + 1 descanso a MET 2 = 1,2.
+    expect(exercise.entryKcal({ met: 2.3, secondsPerRep: 1 }, { sets: 2, reps: 30 }, 70)).toBe(2.7);
+  });
+
+  it('el catálogo base: partes de la lista cerrada y de un músculo del ejercicio; cada parte y cada músculo con partes tiene con qué trabajarse y estirarse', () => {
+    for (const e of EXERCISES) {
+      expect(exercise.cleanParts(e.parts), e.name).toEqual([...e.parts].sort((a, b) => MUSCLE_PART_IDS.indexOf(a as never) - MUSCLE_PART_IDS.indexOf(b as never)));
+      for (const p of exercise.cleanParts(e.parts)) expect([...e.primary, ...e.secondary], `${e.name} → ${p}`).toContain(muscleOfPart(p));
+      if (e.stretch) expect([e.kind, e.secondsPerRep, e.secondary.length], e.name).toEqual(['STRENGTH', 1, 0]);
+    }
+    for (const p of MUSCLE_PART_IDS) {
+      const main = EXERCISES.filter((e) => !e.stretch && e.parts.includes(p) && e.primary.includes(muscleOfPart(p)));
+      expect(main.length, p).toBeGreaterThanOrEqual(1);
+    }
+    for (const m of Object.keys(MUSCLE_PARTS)) expect(EXERCISES.filter((e) => e.stretch && e.primary.includes(m)).length, m).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('el cuello no se señala como carencia', () => {
+  it('con todos los demás trabajados, «lo menos trabajado» no es el cuello', () => {
+    const all = MUSCLES.filter((m) => m !== 'cuello').map((m, i) => ({ kind: 'STRENGTH' as const, primaryMuscles: [m], secondaryMuscles: [], minutes: null, sets: 3 + i, kcal: 10 }));
+    const w = exercise.weeklySummary(all, 1, '2026-11-22', '2026-11-28');
+    expect(w.muscles.find((m) => m.muscle === 'cuello')!.sets).toBe(0);
+    expect(w.leastWorked).toBe('pecho');
+  });
+});
+
+describe('los primeros cubren todas las partes; estirar no es cardio; las partes no suman el músculo', () => {
+  it('de cada parte pasa delante su mejor ejercicio, empezando por la menos trabajada y sin cambiar el orden entre ellos', () => {
+    const r = [{ id: 'press', parts: ['h.del'] }, { id: 'frontal', parts: ['h.del'] }, { id: 'lateral', parts: ['h.lado'] }, { id: 'boxeo', parts: [] }, { id: 'pajaros', parts: ['h.det'] }];
+    expect(exercise.coverParts(r, ['h.det', 'h.lado', 'h.del']).map((x) => x.id)).toEqual(['press', 'lateral', 'pajaros', 'frontal', 'boxeo']);
+    expect(exercise.coverParts(r, []).map((x) => x.id)).toEqual(['press', 'frontal', 'lateral', 'boxeo', 'pajaros']);
+    // Uno que nombra dos partes cubre las dos.
+    expect(exercise.coverParts([{ id: 'a', parts: ['x'] }, { id: 'ab', parts: ['x', 'y'] }], ['y', 'x']).map((x) => x.id)).toEqual(['ab', 'a']);
+  });
+
+  it('un estiramiento apuntado en minutos no suma minutos de cardio', () => {
+    const w = exercise.weeklySummary([{ kind: 'CARDIO', primaryMuscles: ['isquios'], secondaryMuscles: [], minutes: 15, sets: null, kcal: 30, stretch: true }], 0, 'a', 'b');
+    expect(w).toMatchObject({ cardioMinutes: 0, kcal: 30 });
+  });
+
+  it('un ejercicio con dos partes cuenta entero para cada una: las partes pueden sumar más que el músculo', () => {
+    const e = [{ kind: 'STRENGTH' as const, primaryMuscles: ['gluteos' as const], secondaryMuscles: [], minutes: null, sets: 4, kcal: 10, parts: ['gluteos.mayor', 'gluteos.medio'] }];
+    expect(exercise.partLoads(e, 'gluteos').map((p) => p.sets)).toEqual([4, 4]);
   });
 });

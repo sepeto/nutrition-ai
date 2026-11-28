@@ -32,7 +32,7 @@ Móvil primero. Una sola página con cuatro pestañas (Chat · Hoy · Ejercicio 
   Pinta los niveles 0-3 que da la API (`--m0`…`--m3`); también `MuscleMini` (listas), `MuscleLegend` y `LevelDot`.
 - `components/AddExerciseSheet.tsx` — panel «Añadir ejercicio» en dos pasos, de alto estable (`Sheet tall`, resumen y texto
   de músculos con sitio reservado: nada salta): `ExercisePicker` (buscador **sin foco en táctil**, filtros visuales:
-  «dónde» en cuatro botones con icono y recuento, y los 13 músculos como mini cuerpos (`MuscleMini`) en dos filas,
+  «dónde» en cinco botones con icono y recuento, y los 14 músculos como mini cuerpos (`MuscleMini`) en tres filas,
   «lo que sueles hacer» con un chip que añade lo último de un toque, «Para empezar» si no hay historial,
   esqueleto y «Reintentar» si el catálogo falla) y cantidades (`AmountControls`: atajos, − / + grandes con los topes de
   `AMOUNT_LIMITS`, carga opcional). Cuerpo y kcal en vivo con `usePreview` (`POST /api/exercise/preview`, 220 ms de espera,
@@ -112,3 +112,14 @@ Móvil primero. Una sola página con cuatro pestañas (Chat · Hoy · Ejercicio 
 - `components/WellbeingCard.tsx` — «Suplementos y sueño» en Hoy.
 - `ExerciseView` — periodo de la carga por músculo (chips; se recuerda en `localStorage`) y diferencia con el periodo anterior.
 - `ProfileCard` — peso dentro de la ficha y «Ajustar a mano» el objetivo.
+
+## Partes del músculo, cuello y estiramientos
+
+- `MuscleFocusCard` — `PartPicker` (dibujo ampliado de `lib/partShapes.ts` + un botón por parte con sus series de
+  7 días; el dibujo se puede tocar, los botones son el control accesible), conmutador «Fortalecer / Estirar» y la lista
+  filtrada por la parte (`suggestionsOfPart`). `useFocus` lo comparten la tarjeta, la ficha y la etiqueta del músculo,
+  que lleva un avance («Mejor ejercicio») que baja a la tarjeta.
+- El cuello tiene trazado en `muscleShapes.ts` (frente y nuca) y dos relieves en `body3d/anatomy.ts`.
+- `ExercisePicker` — quinto filtro «Estirar» (un estiramiento solo sale ahí, no en «En casa») y los 14 músculos más
+  «Todos» en rejilla de cinco.
+- Un músculo nuevo con partes: su entrada en `PART_SHAPES` (hay test que lo exige).

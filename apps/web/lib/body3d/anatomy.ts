@@ -184,7 +184,7 @@ export const PATCHES: PatchSpec[] = [
     rows: [[1.19, -89.4, -85], [1.27, -89.4, -74], [1.35, -89.4, -58], [1.41, -89.4, -34], [1.45, -89.4, -8], [1.492, -89.4, 14], [1.532, -89.4, 10]] },
   { id: 'trapecio superior', muscle: 'trapecio', loft: 'brazo', thick: 0.011, res: [12, 10],
     rows: [[0.0, -95, 38], [0.05, -95, 34], [0.095, -82, 22], [0.12, -58, 10]] },
-  { id: 'trapecio cervical', muscle: 'trapecio', loft: 'cuello', thick: 0.007, edge: [0.1, 0.6], res: [8, 8],
+  { id: 'trapecio cervical', muscle: 'cuello', loft: 'cuello', thick: 0.011, edge: [0.1, 0.6], res: [8, 8],
     rows: [[1.47, -89.4, -16], [1.55, -89.4, -36], [1.625, -89.4, -60]] },
   { id: 'dorsal ancho', muscle: 'dorsales', loft: 'torso', thick: 0.015, belly: 0.62, bellyAcross: 0.6, edge: 0.3, edgeLong: 0.3, fibres: 'across', res: [18, 22],
     rows: [[1.03, -80, -66], [1.07, -83, -44], [1.13, -84, -22], [1.2, -85, -8], [1.28, -77, 2], [1.345, -60, 8], [1.41, -36, 12]] },
@@ -239,12 +239,13 @@ export const PATCHES: PatchSpec[] = [
   { id: 'soleo', muscle: 'gemelos', loft: 'pierna', thick: 0.005, edge: 0.7, res: [8, 10],
     rows: [[0.3, -150, -30], [0.23, -130, -50], [0.15, -106, -74]] },
 
-  // Relieves de la base (no seleccionables): dan lectura anatómica a zonas que no están en la lista de 13 músculos.
+  // Relieves de la base (no seleccionables): dan lectura anatómica a zonas que no están en la lista de músculos.
+  // El esternocleidomastoideo (delante y lados) y la subida del trapecio a la nuca (detrás) SÍ: son el «cuello».
   { id: 'aductores', muscle: null, loft: 'pierna', thick: 0.008, edge: 0.8, res: [8, 12],
     rows: [[0.875, 144, 208], [0.78, 156, 202], [0.68, 162, 200], [0.6, 166, 194]] },
   { id: 'tibial anterior', muscle: null, loft: 'pierna', thick: 0.006, edge: 0.8, res: [6, 12],
     rows: [[0.46, 30, 80], [0.38, 24, 82], [0.28, 44, 84], [0.17, 68, 88]] },
-  { id: 'esternocleidomastoideo', muscle: null, loft: 'cuello', thick: 0.005, edge: 0.8, res: [6, 10],
+  { id: 'esternocleidomastoideo', muscle: 'cuello', loft: 'cuello', thick: 0.011, edge: 0.8, res: [6, 10],
     rows: [[1.492, 64, 84], [1.55, 30, 54], [1.612, -14, 16]] },
   { id: 'rotula', muscle: null, loft: 'pierna', thick: 0.006, edge: 0.8, res: [6, 6],
     rows: [[0.538, 72, 108], [0.5, 62, 118], [0.462, 76, 104]] },

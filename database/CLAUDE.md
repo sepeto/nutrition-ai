@@ -2,7 +2,7 @@
 
 - `prisma/schema.prisma` — el modelo de datos. Cada tabla lleva un comentario con su propósito.
 - `prisma/migrations/` — historial de cambios. No se editan migraciones ya aplicadas.
-- `prisma/seed.ts` — usuario inicial, objetivos, catálogo base de alimentos y de ejercicios (`prisma/exercises.ts`: ~52
+- `prisma/seed.ts` — usuario inicial, objetivos, catálogo base de alimentos y de ejercicios (`prisma/exercises.ts`: ~78
   ejercicios con MET orientativo del Compendium of Physical Activities 2011 y sus músculos). Se puede relanzar: no pisa
   lo que ya no sea `CATALOG`. En producción la relanza cada despliegue.
   Cada alimento base lleva también su calidad a mano (`QUALITY`: NOVA, etiquetas, plantas y seis micronutrientes de
@@ -39,3 +39,8 @@ PostgreSQL corre en Docker en el puerto **5544** (no el 5432, que suele estar oc
 `SupplementLog` (una fila por usuario, día y suplemento), `SleepLog` (una por usuario y día en que se levanta),
 `PushSubscription` (un dispositivo = un `endpoint` único), `ReminderSent` (un aviso de cada tipo por usuario y día) y
 `UserProfile.reminders` (JSON con las horas; `null` = las de fábrica).
+
+## Partes y estiramientos (migración `partes_y_estiramientos`)
+
+`ExerciseCatalog.parts` (ids de `MUSCLE_PARTS`) y `ExerciseCatalog.stretch`. La semilla (~78 ejercicios) los
+escribe: en `exercises.ts` las partes son el último argumento de `s(...)` y los estiramientos se declaran con `st(...)`.

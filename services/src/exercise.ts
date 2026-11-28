@@ -1,6 +1,6 @@
 // Cálculo de ejercicio PURO (sin base de datos ni LLM): kcal por fórmula fija, músculos trabajados, reparto semanal
 // por grupo muscular y objetivo del día ajustado. Todo número de ejercicio que ve el usuario sale de aquí.
-import { MUSCLE_LABEL, MUSCLES, type LoadPeriod, type Macros, type MuscleId, type MuscleLevels, type MuscleLoadDTO, type WeeklyExerciseDTO } from '@nutrition/shared';
+import { MUSCLE_LABEL, MUSCLE_PART_IDS, MUSCLE_PART_LABEL, MUSCLES, muscleOfPart, partsOf, type LoadPeriod, type Macros, type MuscleId, type MuscleLevels, type MuscleLoadDTO, type MusclePartId, type MusclePartLoadDTO, type WeeklyExerciseDTO } from '@nutrition/shared';
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
@@ -20,6 +20,11 @@ export const MET_MAX = 16;
 export const EXERCISE_GOAL_SHARE = 0.5;
 /** Zona orientativa de series semanales por grupo muscular. */
 export const WEEKLY_SETS_REFERENCE = { min: 10, max: 20 };
+/**
+ * Músculos que no compiten por «lo menos trabajado»: casi nadie los entrena aparte y saldrían siempre. Se pueden
+ * trabajar y pintan como los demás; solo no se señalan como carencia.
+ */
+export const OPTIONAL_MUSCLES: ReadonlySet<MuscleId> = new Set<MuscleId>(['cuello']);
 /** Una serie cuenta entera para el músculo principal y media para el de apoyo. */
 const SECONDARY_SET_WEIGHT = 0.5;
 
@@ -95,8 +100,15 @@ export function cleanMuscles(list: readonly string[]): MuscleId[] {
   return MUSCLES.filter((m) => set.has(m));
 }
 
-/** Músculos trabajados por un conjunto de ejercicios. Un músculo que es principal en alguno no se repite como apoyo. */
-export function musclesWorked(exercises: { primaryMuscles: readonly string[]; secondaryMuscles: readonly string[] }[]): { primaryMuscles: MuscleId[]; secondaryMuscles: MuscleId[] } {
+/** Solo las partes de la lista cerrada, sin repetir y en su orden. */
+export function cleanParts(list: readonly string[]): MusclePartId[] {
+  const set = new Set(list);
+  return MUSCLE_PART_IDS.filter((p) => set.has(p));
+}
+
+/** Músculos trabajados por un conjunto de ejercicios. Un músculo que es principal en alguno no se repite como apoyo. Los estiramientos no cuentan. */
+export function musclesWorked(all: { primaryMuscles: readonly string[]; secondaryMuscles: readonly string[]; stretch?: boolean }[]): { primaryMuscles: MuscleId[]; secondaryMuscles: MuscleId[] } {
+  const exercises = all.filter((e) => !e.stretch);
   const primary = cleanMuscles(exercises.flatMap((e) => e.primaryMuscles));
   const secondary = cleanMuscles(exercises.flatMap((e) => e.secondaryMuscles)).filter((m) => !primary.includes(m));
   return { primaryMuscles: primary, secondaryMuscles: secondary };
@@ -109,16 +121,22 @@ export interface EntryForSummary {
   minutes: number | null;
   sets: number | null;
   kcal: number;
+  /** Estiramiento: sus kcal cuentan, su carga no. */
+  stretch?: boolean;
+  /** Partes concretas que trabaja (`MUSCLE_PARTS`). */
+  parts?: readonly string[];
 }
 
 /**
- * Carga por músculo de un conjunto de entradas (los 13, en el orden de MUSCLES): series (1 por serie al principal y
+ * Carga por músculo de un conjunto de entradas (todos, en el orden de MUSCLES): series (1 por serie al principal y
  * 0,5 al de apoyo), minutos de cardio (enteros al principal, la mitad al de apoyo) y un nivel 0-3 para el mapa.
+ * Los estiramientos se saltan: no son carga.
  */
-export function muscleLoads(entries: Pick<EntryForSummary, 'primaryMuscles' | 'secondaryMuscles' | 'minutes' | 'sets'>[], scope: 'day' | 'week', weeks = 1): MuscleLoadDTO[] {
+export function muscleLoads(entries: Pick<EntryForSummary, 'primaryMuscles' | 'secondaryMuscles' | 'minutes' | 'sets' | 'stretch'>[], scope: 'day' | 'week', weeks = 1): MuscleLoadDTO[] {
   const sets = Object.fromEntries(MUSCLES.map((m) => [m, 0])) as Record<MuscleId, number>;
   const cardio = Object.fromEntries(MUSCLES.map((m) => [m, 0])) as Record<MuscleId, number>;
   for (const e of entries) {
+    if (e.stretch) continue;
     const primary = cleanMuscles(e.primaryMuscles);
     const secondary = cleanMuscles(e.secondaryMuscles).filter((m) => !primary.includes(m));
     const target = e.sets != null ? sets : e.minutes != null ? cardio : null;
@@ -137,12 +155,32 @@ export function muscleLoads(entries: Pick<EntryForSummary, 'primaryMuscles' | 's
   });
 }
 
-/** Nivel por id de músculo (los 13): el contrato que pinta el cuerpo en la web. */
+/**
+ * Series por PARTE de un músculo: cada serie de un ejercicio que nombra esa parte cuenta 1 si el músculo es principal
+ * en él y 0,5 si es de apoyo (lo mismo que para el músculo). Un ejercicio que no nombra parte no suma a ninguna: por eso
+ * las partes pueden sumar menos que el músculo. Nivel con los umbrales de la semana. Sin cardio ni estiramientos.
+ */
+// Ojo: las partes NO suman lo del músculo. Un ejercicio sin partes solo cuenta para el total, y uno que nombra dos
+// partes cuenta entero para cada una (4 series de puente a una pierna: glúteos 4, centro 4 y lateral 4).
+export function partLoads(entries: Pick<EntryForSummary, 'primaryMuscles' | 'secondaryMuscles' | 'sets' | 'stretch' | 'parts'>[], muscle: MuscleId): MusclePartLoadDTO[] {
+  const sets = new Map<MusclePartId, number>(partsOf(muscle).map((p) => [p, 0]));
+  for (const e of entries) {
+    if (e.stretch || e.sets == null) continue;
+    const weight = e.primaryMuscles.includes(muscle) ? 1 : e.secondaryMuscles.includes(muscle) ? SECONDARY_SET_WEIGHT : 0;
+    if (!weight) continue;
+    for (const p of cleanParts(e.parts ?? [])) if (muscleOfPart(p) === muscle) sets.set(p, sets.get(p)! + e.sets * weight);
+  }
+  const { mid, high } = LOAD_LEVELS.week;
+  return [...sets].map(([part, n]) => ({ part, label: MUSCLE_PART_LABEL[part], sets: r1(n), level: n <= 0 ? 0 : n < mid ? 1 : n < high ? 2 : 3 }));
+}
+
+/** Nivel por id de músculo (todos): el contrato que pinta el cuerpo en la web. */
 export const levelsOf = (muscles: readonly MuscleLoadDTO[]): MuscleLevels => Object.fromEntries(muscles.map((m) => [m.muscle, m.level]));
 
 /**
  * Reparto de un periodo por grupo muscular: 1 por serie al músculo principal y 0,5 al de apoyo. El cardio va aparte,
- * en minutos. El menos trabajado es el de menos series (a igualdad, el primero de MUSCLES); sin series, no hay.
+ * en minutos. El menos trabajado es el de menos series (a igualdad, el primero de MUSCLES; el cuello no compite,
+ * `OPTIONAL_MUSCLES`); sin series, no hay.
  */
 export function weeklySummary(
   entries: EntryForSummary[], sessions: number, from: string, to: string,
@@ -155,12 +193,12 @@ export function weeklySummary(
   let kcal = 0;
   for (const e of entries) {
     kcal += e.kcal;
-    if (e.kind === 'CARDIO' && e.minutes != null) cardioMinutes += e.minutes;
+    if (e.kind === 'CARDIO' && e.minutes != null && !e.stretch) cardioMinutes += e.minutes; // estirar no es cardio
   }
   const muscles = muscleLoads(entries, 'week', weeks);
   const previousSets = Object.fromEntries(muscleLoads(opts.previous ?? [], 'week', weeks).map((m) => [m.muscle, m.sets]));
   const anySets = muscles.some((m) => m.sets > 0);
-  const leastWorked = anySets ? muscles.reduce((least, m) => (m.sets < least.sets ? m : least)).muscle : null;
+  const leastWorked = anySets ? muscles.filter((m) => !OPTIONAL_MUSCLES.has(m.muscle)).reduce((least, m) => (m.sets < least.sets ? m : least)).muscle : null;
   return {
     from, to, period: opts.period ?? '7d', days, sessions, kcal: r1(kcal), cardioMinutes: r1(cardioMinutes), muscles, levels: levelsOf(muscles), leastWorked,
     setsReference: setsReferenceFor(days), previousSets, previousFrom: opts.previousFrom ?? from, previousTo: opts.previousTo ?? from,
@@ -169,15 +207,41 @@ export function weeklySummary(
 
 /**
  * Ejercicios que trabajan un músculo como PRINCIPAL, del más al menos interesante para esa persona. Por orden de peso:
- * ya lo ha hecho (`usual`: ids de sus recientes) · se hace con material que usa (`equipment`; sin historial, peso
- * corporal) · tiene animación. A igualdad, por nombre. Regla fija: no interviene ningún modelo.
+ * ya lo ha hecho (`usual`: ids de sus recientes, 8) · se hace con material que usa (`equipment`; sin historial, peso
+ * corporal, 5: pesa más que la animación, para que sin historial no se cuele el gimnasio) · es ESPECÍFICO de ese músculo (es su único principal, 4: un puente de glúteo antes que una
+ * sentadilla, que es ante todo de cuádriceps) · tiene animación (1, solo desempata). A igualdad, por nombre.
+ * Regla fija: no interviene ningún modelo.
  */
 export function rankForMuscle<E extends { id: string; name: string; primaryMuscles: readonly string[]; equipment: string; animation: unknown }>(
   catalog: readonly E[], muscle: MuscleId, usual: ReadonlySet<string>, equipment: ReadonlySet<string>,
 ): E[] {
   const fits = equipment.size ? equipment : new Set(['NONE']);
-  const score = (e: E) => (usual.has(e.id) ? 4 : 0) + (fits.has(e.equipment) ? 2 : 0) + (e.animation ? 1 : 0);
+  const score = (e: E) => (usual.has(e.id) ? 8 : 0) + (fits.has(e.equipment) ? 5 : 0) + (e.primaryMuscles.length === 1 ? 4 : 0) + (e.animation ? 1 : 0);
   return catalog.filter((e) => e.primaryMuscles.includes(muscle)).sort((a, b) => score(b) - score(a) || a.name.localeCompare(b.name, 'es'));
+}
+
+/**
+ * Que los primeros de la lista cubran todas las partes del músculo: de cada parte (en el orden de `partOrder`, que
+ * llega con la menos trabajada delante) se escoge su mejor ejercicio, y los escogidos pasan delante SIN alterar el orden
+ * entre ellos ni el del resto. Así, con «todo el músculo», no salen tres ejercicios de la misma parte.
+ */
+export function coverParts<E extends { parts?: readonly string[] | null }>(ranked: readonly E[], partOrder: readonly string[]): E[] {
+  const picked = new Set<E>();
+  for (const p of partOrder) {
+    if ([...picked].some((e) => e.parts?.includes(p))) continue;
+    const best = ranked.find((e) => e.parts?.includes(p));
+    if (best) picked.add(best);
+  }
+  return [...ranked.filter((e) => picked.has(e)), ...ranked.filter((e) => !picked.has(e))];
+}
+
+/**
+ * Para «fortalecer» un músculo se proponen ejercicios de fuerza. El cardio solo entra si esa persona ya lo hace
+ * (`usual`: su boxeo sigue saliendo en hombros) o si no hay al menos tres de fuerza.
+ */
+export function strengthFirst<E extends { id: string; kind: string }>(list: readonly E[], usual: ReadonlySet<string> = new Set()): E[] {
+  const kept = list.filter((e) => e.kind !== 'CARDIO' || usual.has(e.id));
+  return kept.filter((e) => e.kind !== 'CARDIO').length >= 3 ? kept : [...list];
 }
 
 const DAY_MS = 86400_000;

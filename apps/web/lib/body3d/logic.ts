@@ -15,7 +15,7 @@ export function normalizeLevel(value: unknown): MuscleLevel {
   return Math.min(3, Math.max(0, n)) as MuscleLevel;
 }
 
-/** Los 13 músculos con su nivel, rellenando con 0 los que no vengan. */
+/** Todos los músculos con su nivel, rellenando con 0 los que no vengan. */
 export function fullLevels(levels: MuscleLevels | null | undefined): Record<MuscleId, MuscleLevel> {
   const out = {} as Record<MuscleId, MuscleLevel>;
   for (const m of MUSCLES) out[m] = normalizeLevel(levels?.[m]);
@@ -217,6 +217,7 @@ export const MUSCLE_AZIMUTH: Record<MuscleId, number> = {
   cuadriceps: 0,
   isquios: Math.PI,
   gemelos: Math.PI,
+  cuello: 0.45,
 };
 
 /**

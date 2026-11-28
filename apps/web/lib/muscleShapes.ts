@@ -34,6 +34,7 @@ const UPPER_ARM = 'M48,121 Q43,135 44,149 Q50,157 56,149 Q62,132 64,114 Q57,108 
 const FOREARM = 'M39,162 Q34,178 37,197 Q40,204 44,204 Q52,186 55,164 Q47,155 39,162 Z';
 
 export const FRONT: MusclePart[] = [
+  part('cuello', 'M99,55 L89,56 L88,66 Q93,72 99,74 Z'),
   part('hombros', DELTOID),
   part('pecho', 'M98,85 Q84,81 73,85 Q66,93 67,106 Q73,118 86,119 Q94,118 98,114 Z'),
   part('biceps', UPPER_ARM),
@@ -51,6 +52,8 @@ export const FRONT: MusclePart[] = [
 
 export const BACK: MusclePart[] = [
   part('trapecio', 'M100,56 L92,59 Q86,72 63,81 Q78,89 90,96 L98,142 L100,142 Z'),
+  // La nuca se pinta encima del arranque del trapecio.
+  part('cuello', 'M99,55 L90,58 L90,68 Q95,70.5 99,69 Z'),
   part('hombros', DELTOID),
   part('dorsales', 'M68,112 Q79,105 88,101 L96,146 L98,170 Q84,166 76,158 Q71,136 68,112 Z'),
   part('triceps', UPPER_ARM),

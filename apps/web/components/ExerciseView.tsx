@@ -18,7 +18,8 @@ import { friendlyError } from '@/lib/usePreview';
 import { AddExerciseSheet, type DraftEntry } from './AddExerciseSheet';
 import { ExerciseInfoSheet, InfoIcon, hasMove } from './ExerciseInfo';
 import { BodyFigure } from './BodyFigure';
-import { MuscleFocusCard, MuscleSheet, type MuscleFocusActions } from './MuscleFocus';
+import { MuscleFocusCard, MuscleSheet, useFocus, type MuscleFocusActions } from './MuscleFocus';
+import { previewLead, shortName } from '@/lib/exerciseLogic';
 import { LevelDot } from './MuscleMap';
 import { RoutineEditor } from './RoutineEditor';
 import { Sheet } from './Sheet';
@@ -241,6 +242,8 @@ export function ExerciseView() {
   const dayKey = date ? `/api/exercise/day?date=${date}` : null;
   const { data: day, error: dayError, mutate: retryDay } = useSWR<ExerciseDayDTO>(dayKey, fetcher, { keepPreviousData: true });
   const { data: week } = useSWR<WeeklyExerciseDTO>(today ? `/api/exercise/week?end=${today}&period=${period}` : null, fetcher, { keepPreviousData: true });
+  // Avance en la etiqueta del músculo tocado: su mejor ejercicio (la misma petición que usa la tarjeta de debajo).
+  const { data: focus } = useFocus(muscle);
   const viewport = useViewport();
   // Se piden ya: cuando se abra el panel de añadir, el catálogo y «lo que sueles hacer» están listos y nada salta.
   useCatalog();
@@ -357,13 +360,21 @@ export function ExerciseView() {
                   <>
                     <LevelDot level={selected.level} />
                     <span className="min-w-0 flex-1 text-[13.5px] leading-tight"><b>{selected.label}</b><span className="block text-[12.5px] text-ink2">{loadText(selected, showWeek ? 'week' : 'day', when)}</span></span>
+                    {focus?.muscle === selected.muscle && focus.suggestions[0] && (
+                      <button type="button" className="flex min-h-11 max-w-[64%] flex-none flex-col items-end justify-center text-right text-[12px] leading-tight"
+                        aria-label={`${previewLead(focus.suggestions[0])}: ${focus.suggestions[0].exercise.name}. Ver los ejercicios para ${selected.label.toLowerCase()}`}
+                        onClick={() => document.getElementById('muscle-focus')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+                        <span className="flex max-w-full items-baseline gap-1"><span className="truncate font-semibold text-ink">{shortName(focus.suggestions[0].exercise)}</span></span>
+                        <span className="whitespace-nowrap font-bold text-accent">{previewLead(focus.suggestions[0])} · ver más ↓</span>
+                      </button>
+                    )}
                   </>
                 ) : (
                   <span className="min-w-0 flex-1 text-[13px] text-ink2">Toca un músculo para ver cuánto lo has trabajado y sus mejores ejercicios.</span>
                 )}
               </div>
               {selected && <MuscleFocusCard key={selected.muscle} load={selected} actions={focusActions} onMore={() => setMuscleSheet(true)} />}
-              {/* Los 13 músculos como botones para teclado y lector de pantalla (la figura es decorativa). */}
+              {/* Todos los músculos como botones para teclado y lector de pantalla (la figura es decorativa). */}
               <ul className="sr-only" aria-label="Músculos">
                 {MUSCLES.map((m) => {
                   const load = loads.find((l) => l.muscle === m)!;

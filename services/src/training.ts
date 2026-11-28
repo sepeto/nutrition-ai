@@ -7,6 +7,7 @@ import { getRange } from './summaries';
 import { addDays } from './time';
 import { getGoal, listWeights } from './users';
 import { wellbeingRange } from './wellbeing';
+import { OPTIONAL_MUSCLES } from './exercise';
 import { listWorkouts, weekExercise } from './workouts';
 
 /** Cuánto hacia atrás se busca la sesión anterior de un ejercicio para comparar. */
@@ -45,7 +46,7 @@ export function exerciseProgress(workouts: WorkoutDTO[], periodFrom: string): Ex
   const byExercise = new Map<string, { name: string; days: Map<string, Point> }>();
   for (const w of workouts) {
     for (const e of w.entries) {
-      if (e.sets == null || e.reps == null) continue;
+      if (e.sets == null || e.reps == null || e.exercise.stretch) continue; // estirar no es progreso de fuerza
       const point: Point = { date: w.localDate, sets: e.sets, reps: e.reps, weightKg: e.weightKg };
       const slot = byExercise.get(e.exercise.id) ?? { name: e.exercise.name, days: new Map<string, Point>() };
       const seen = slot.days.get(w.localDate);
@@ -74,7 +75,7 @@ export async function getTrainingSummary(userId: string, endDate: string, period
     getRange(userId, endDate, load.days), wellbeingRange(userId, load.from, load.to), listWeights(userId, endDate, 30),
   ]);
   const inPeriod = history.filter((w) => w.localDate >= load.from);
-  const strengthDates = new Set(inPeriod.filter((w) => w.entries.some((e) => e.sets != null)).map((w) => w.localDate));
+  const strengthDates = new Set(inPeriod.filter((w) => w.entries.some((e) => e.sets != null && !e.exercise.stretch)).map((w) => w.localDate));
   const logged = days.filter((d) => strengthDates.has(d.date) && d.mealCount > 0);
   const goalType = card.goalType ?? 'MAINTAIN';
   const perKg = proteinPerKg(goalType, perWeek);
@@ -83,7 +84,7 @@ export async function getTrainingSummary(userId: string, endDate: string, period
   return {
     from: load.from, to: load.to, days: load.days, sessions: load.sessions, strengthDays: strengthDates.size, cardioMinutes: load.cardioMinutes, kcal: load.kcal,
     setsReference: load.setsReference,
-    muscles: load.muscles.map((m) => ({ ...m, previousSets: load.previousSets[m.muscle] ?? 0, zone: zoneOf(m.sets, load.setsReference) })),
+    muscles: load.muscles.map((m) => ({ ...m, previousSets: load.previousSets[m.muscle] ?? 0, zone: zoneOf(m.sets, load.setsReference) })).filter((m) => m.sets > 0 || !OPTIONAL_MUSCLES.has(m.muscle)),
     leastWorked: load.leastWorked,
     progress: exerciseProgress(history, load.from),
     protein: {

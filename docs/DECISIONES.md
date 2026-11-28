@@ -554,3 +554,43 @@ Sale de la maqueta `docs/maqueta-musculo-ejercicios.html` (tres propuestas); el 
   «Deshacer» 10 s (como el resto de la sección). Si nunca lo has hecho no se inventa cantidad: abre el paso de cantidades.
 - **Músculo olvidado: dato, no consejo.** Se dice cuándo fue la última vez («Hace 9 días que no lo trabajas» a partir de
   una semana). No hay aviso al móvil ni recomendación: la app no opina.
+
+## 2026-11-28 · Partes de cada músculo, cuello y estiramientos
+
+Pedido por el usuario tras validar un borrador (`docs/maqueta-subgrupos-musculares.html`).
+
+- **Partes solo donde aportan, y de momento en cuatro músculos:** pecho (superior, medio, inferior), hombros (anterior,
+  lateral, posterior), glúteos (mayor; medio y menor juntos, porque se trabajan con los mismos ejercicios) y cuello
+  (delante, lados, detrás). `MUSCLE_PARTS` en `shared`; ampliar a otro músculo es una línea ahí, su dibujo en
+  `partShapes.ts` y etiquetar sus ejercicios.
+- **Una columna, no una tabla:** `ExerciseCatalog.parts` (lista de ids «pecho.superior»). Todo es aditivo: las sesiones
+  guardadas no se tocan y el total del músculo se calcula igual que antes.
+- **Un ejercicio que no nombra parte trabaja el músculo entero y no suma a ninguna parte.** Por eso las partes pueden
+  sumar menos que el músculo. Repartirlo a partes iguales habría inventado un dato.
+- **La carga por parte es de los últimos 7 días, fija,** aunque el cuerpo esté en «Este día» u otro periodo: la tarjeta
+  lo dice («Series de los últimos 7 días»). Un solo criterio es más fácil de leer que un número que cambia con el conmutador.
+- **Las partes se eligen en la tarjeta, no sobre el cuerpo 3D:** en el móvil son demasiado pequeñas para acertar con el
+  dedo. El dibujo ampliado es esquemático (dibujo propio), y los botones son el control de verdad.
+- **Cuello, músculo 14.** En el 3D son dos relieves que ya existían (esternocleidomastoideo y la subida del trapecio a
+  la nuca, que deja de contar como trapecio). Va el último de `MUSCLES` para no mover el orden de los otros 13.
+- **Un estiramiento es un ejercicio del catálogo con `stretch = true`,** no un tipo nuevo: se apunta en series ×
+  segundos como un isométrico y gasta sus kcal (2,3 MET, «stretching, mild» del Compendium). **No es carga:** no suma
+  series, no pinta el cuerpo, no cuenta como «última vez», ni como día de fuerza para la proteína, ni como progreso.
+  Así no hizo falta tocar el enum que ven los agentes.
+- **Sobre el dolor, la app no opina:** enseña los estiramientos del músculo y una nota («sin rebotes ni dolor»). No
+  diagnostica ni recomienda según lo que duela.
+- **Pendiente a propósito:** que el coach hable por partes (su herramienta no las recibe todavía; cambiarla exige pasar
+  el examen) y las animaciones de los ejercicios nuevos.
+- **Tras dos rondas de jueces (UX, visual, claridad, relevancia y rigor):**
+  - *Orden de las sugerencias:* ya hecho 8 · material que usa 5 · es su único músculo principal 4 · animación 1. Lo que la
+    persona ya hace sigue delante; detrás, lo mejor de cada parte que eso no cubra, empezando por la menos trabajada
+    (`coverParts`). El cardio no sale en «Fortalecer» salvo que ya lo haga (`strengthFirst`).
+  - *El cuello no se señala como carencia* (`OPTIONAL_MUSCLES`): casi nadie lo entrena aparte y saldría siempre como
+    «lo menos trabajado». Sus isométricos empiezan en 3 × 10 s con un aviso de prudencia, no en los 30 s de una plancha.
+  - *Estirar no es entrenar en ningún resumen:* ni series, ni color, ni día de fuerza, ni sesión, ni minutos de cardio, ni
+    progreso. El agente puede marcar `stretch` al estimar un estiramiento que no esté en el catálogo.
+  - *Las partes no suman lo del músculo:* un ejercicio sin partes solo cuenta para el total y uno con dos partes cuenta
+    entero para cada una.
+  - *Qué estiramientos se ven con una parte elegida lo decide la web* (`stretchesOfPart`): es un filtro de lo que ya
+    mandó el servidor, no un cálculo; si la parte no tiene ninguno propio se enseñan los demás y se dice.
+  - *Lo elegido se marca con tinta y ✓, nunca con rojo*, en la tarjeta, el buscador y la ficha: el rojo es carga.

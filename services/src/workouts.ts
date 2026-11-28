@@ -3,13 +3,13 @@
 import { prisma, type ExerciseCatalog, type Prisma, type Tx } from '@nutrition/database';
 import {
   CatalogEntryInputSchema, ExerciseEstimateSchema, ExercisePreviewInputSchema, LogWorkoutInputSchema, ManualWorkoutInputSchema, UpdateWorkoutEntryInputSchema,
-  MUSCLE_LABEL, animationFor, isValidAmount,
+  MUSCLE_LABEL, animationFor, isValidAmount, partsOf,
   type CatalogEntryInput, type DayExerciseDTO, type ExerciseDTO, type ExerciseEstimate, type ExercisePreviewDTO, type ExercisePreviewInput, type LogWorkoutInput,
   type LoadPeriod, type ManualWorkoutInput, type MuscleFocusDTO, type MuscleId, type RecentExerciseDTO, type UpdateWorkoutEntryInput, type WeeklyExerciseDTO, type WorkoutDTO,
 } from '@nutrition/shared';
 import { normalizeFoodName, searchWords } from './catalog';
 import { emitChange } from './events';
-import { DEFAULT_BODY_WEIGHT_KG, DEFAULT_SECONDS_PER_REP, assertEntryDuration, assertSessionDuration, clampMet, cleanMuscles, daysBetween, entryKcal, entrySeconds, levelsOf, muscleLoads, musclesWorked, periodRange, rankForMuscle, weeklySummary, type EntryForSummary } from './exercise';
+import { DEFAULT_BODY_WEIGHT_KG, DEFAULT_SECONDS_PER_REP, assertEntryDuration, assertSessionDuration, clampMet, cleanMuscles, cleanParts, daysBetween, partLoads, entryKcal, entrySeconds, levelsOf, muscleLoads, musclesWorked, periodRange, rankForMuscle, strengthFirst, coverParts, weeklySummary, type EntryForSummary } from './exercise';
 import { ConflictError, NotFoundError, isUniqueViolation } from './meals';
 import { addDays, nutritionDay, today } from './time';
 
@@ -20,6 +20,7 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 export const toExerciseDTO = (e: ExerciseCatalog): ExerciseDTO => ({
   id: e.id, name: e.name, kind: e.kind, met: e.met, secondsPerRep: e.secondsPerRep,
   primaryMuscles: cleanMuscles(e.primaryMuscles), secondaryMuscles: cleanMuscles(e.secondaryMuscles),
+  parts: cleanParts(e.parts), stretch: e.stretch,
   equipment: e.equipment, videoUrl: e.videoUrl, animation: animationFor(e.name), source: e.source,
 });
 
@@ -55,7 +56,7 @@ export async function getOrCreateEstimatedExercise(tx: Tx, name: string, raw: Ex
   return tx.exerciseCatalog.create({
     data: {
       name: name.trim(), normalizedName, source: 'ESTIMATED', kind: e.kind, met: clampMet(e.met),
-      secondsPerRep: e.secondsPerRep ?? DEFAULT_SECONDS_PER_REP, equipment: e.equipment ?? 'NONE',
+      secondsPerRep: e.stretch ? 1 : e.secondsPerRep ?? DEFAULT_SECONDS_PER_REP, equipment: e.equipment ?? 'NONE', stretch: e.stretch ?? false,
       primaryMuscles: primary, secondaryMuscles: cleanMuscles(e.secondaryMuscles).filter((m) => !primary.includes(m)),
     },
   });
@@ -383,20 +384,32 @@ export async function recentExercises(userId: string, limit = 12): Promise<Recen
  * esa persona ha hecho en 90 días (qué ejercicios y con qué material).
  */
 export async function muscleFocus(userId: string, muscle: MuscleId, todayDate: string): Promise<MuscleFocusDTO> {
-  const [catalog, recents, lastEntry] = await Promise.all([
+  const hasParts = partsOf(muscle).length > 0;
+  const [catalog, recents, lastEntry, week] = await Promise.all([
     listExercises(),
     recentExercises(userId, 1000),
     prisma.workoutEntry.findFirst({
-      where: { workout: { userId, deletedAt: null, localDate: { lte: todayDate } }, exercise: { OR: [{ primaryMuscles: { has: muscle } }, { secondaryMuscles: { has: muscle } }] } },
+      where: { workout: { userId, deletedAt: null, localDate: { lte: todayDate } }, exercise: { stretch: false, OR: [{ primaryMuscles: { has: muscle } }, { secondaryMuscles: { has: muscle } }] } },
       orderBy: { workout: { localDate: 'desc' } }, select: { workout: { select: { localDate: true } } },
     }),
+    hasParts ? listWorkouts(userId, addDays(todayDate, -6), todayDate) : Promise.resolve([]),
   ]);
   const lastOf = new Map(recents.map((r) => [r.exercise.id, r.last]));
-  const ranked = rankForMuscle(catalog, muscle, new Set(lastOf.keys()), new Set(recents.map((r) => r.exercise.equipment)));
+  // El material «que usa» sale de lo que entrena, no de lo que estira (un estiramiento no dice nada del material).
+  const ranked = rankForMuscle(catalog, muscle, new Set(lastOf.keys()), new Set(recents.filter((r) => !r.exercise.stretch).map((r) => r.exercise.equipment)));
+  const suggest = (exercise: ExerciseDTO) => ({ exercise, reason: lastOf.has(exercise.id) ? 'usual' as const : 'primary' as const, last: lastOf.get(exercise.id) ?? null });
   const lastDate = lastEntry?.workout.localDate ?? null;
+  const parts = hasParts ? partLoads(summaryEntries(week), muscle) : [];
+  const leastFirst = [...parts].sort((a, b) => a.sets - b.sets).map((p) => p.part);
+  // Lo que ya hace sigue delante; detrás, lo mejor de cada parte que eso no cubra.
+  const strength = strengthFirst(ranked.filter((e) => !e.stretch), new Set(lastOf.keys()));
+  const mine = strength.filter((e) => lastOf.has(e.id));
+  const rest = coverParts(strength.filter((e) => !lastOf.has(e.id)), leastFirst.filter((p) => !mine.some((e) => e.parts.includes(p))));
   return {
     muscle, label: MUSCLE_LABEL[muscle], lastDate, daysSince: lastDate ? daysBetween(lastDate, todayDate) - 1 : null,
-    suggestions: ranked.map((exercise) => ({ exercise, reason: lastOf.has(exercise.id) ? 'usual' as const : 'primary' as const, last: lastOf.get(exercise.id) ?? null })),
+    parts,
+    suggestions: [...mine, ...rest].map(suggest),
+    stretches: ranked.filter((e) => e.stretch).map(suggest),
   };
 }
 
@@ -423,6 +436,7 @@ export async function dayExercise(userId: string, date: string): Promise<DayExer
 
 export const summaryEntries = (list: WorkoutDTO[]): EntryForSummary[] => list.flatMap((w) => w.entries.map((e) => ({
   kind: e.exercise.kind, primaryMuscles: e.exercise.primaryMuscles, secondaryMuscles: e.exercise.secondaryMuscles, minutes: e.minutes, sets: e.sets, kcal: e.kcal,
+  stretch: e.exercise.stretch, parts: e.exercise.parts,
 })));
 
 /**
@@ -432,5 +446,6 @@ export const summaryEntries = (list: WorkoutDTO[]): EntryForSummary[] => list.fl
 export async function weekExercise(userId: string, endDate: string, period: LoadPeriod = '7d'): Promise<WeeklyExerciseDTO> {
   const range = periodRange(period, endDate);
   const [workouts, previous] = await Promise.all([listWorkouts(userId, range.from, range.to), listWorkouts(userId, range.previousFrom, range.previousTo)]);
-  return weeklySummary(summaryEntries(workouts), workouts.length, range.from, range.to, { period, previous: summaryEntries(previous), previousFrom: range.previousFrom, previousTo: range.previousTo });
+  const trained = workouts.filter((w) => w.entries.some((e) => !e.exercise.stretch)).length;
+  return weeklySummary(summaryEntries(workouts), trained, range.from, range.to, { period, previous: summaryEntries(previous), previousFrom: range.previousFrom, previousTo: range.previousTo });
 }

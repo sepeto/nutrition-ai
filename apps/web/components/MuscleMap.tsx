@@ -85,10 +85,13 @@ export const LevelDot = ({ level }: { level: MuscleLevel }) => <i className="inl
 
 /** Figura pequeña (frente y espalda juntas) para las filas de una lista. Decorativa: el texto de al lado dice lo mismo. */
 export function MuscleMini({ levels, height = 46 }: { levels: MuscleLevels; height?: number }) {
+  // A este tamaño el trazado real del cuello son dos píxeles: se engorda para que la miniatura diga algo.
+  const neckLevel = levels.cuello ?? 0;
+  const neck = neckLevel > 0 ? <ellipse cx={HEAD.cx} cy={HEAD.cy + HEAD.ry + 9} rx={17} ry={13} fill={FILL[neckLevel]} stroke="var(--surface)" strokeWidth={2} /> : null;
   return (
     <svg viewBox={`0 0 ${MAP_WIDTH * 2 - 40} ${MAP_HEIGHT}`} aria-hidden="true" className="block flex-none" style={{ height, width: (height * (MAP_WIDTH * 2 - 40)) / MAP_HEIGHT }}>
-      <g transform="translate(-20,0)"><Body /><Muscles parts={FRONT} levels={levels} /></g>
-      <g transform={`translate(${MAP_WIDTH - 60},0)`}><Body /><Muscles parts={BACK} levels={levels} /></g>
+      <g transform="translate(-20,0)"><Body /><Muscles parts={FRONT} levels={levels} />{neck}</g>
+      <g transform={`translate(${MAP_WIDTH - 60},0)`}><Body /><Muscles parts={BACK} levels={levels} />{neck}</g>
     </svg>
   );
 }

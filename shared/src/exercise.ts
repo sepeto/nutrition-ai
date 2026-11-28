@@ -4,15 +4,40 @@
 /** Lista cerrada de grupos musculares (ids en ascii). El orden es el del mapa: de arriba abajo, frente y espalda. */
 export const MUSCLES = [
   'pecho', 'hombros', 'biceps', 'triceps', 'antebrazos', 'abdominales', 'dorsales', 'trapecio', 'lumbares',
-  'gluteos', 'cuadriceps', 'isquios', 'gemelos',
+  'gluteos', 'cuadriceps', 'isquios', 'gemelos', 'cuello',
 ] as const;
 export type MuscleId = (typeof MUSCLES)[number];
 
 export const MUSCLE_LABEL: Record<MuscleId, string> = {
   pecho: 'Pecho', hombros: 'Hombros', biceps: 'Bíceps', triceps: 'Tríceps', antebrazos: 'Antebrazos', abdominales: 'Abdominales',
   dorsales: 'Dorsales', trapecio: 'Trapecio', lumbares: 'Lumbares', gluteos: 'Glúteos', cuadriceps: 'Cuádriceps',
-  isquios: 'Isquios', gemelos: 'Gemelos',
+  isquios: 'Isquios', gemelos: 'Gemelos', cuello: 'Cuello',
 };
+
+/**
+ * Partes dentro de un músculo (solo los que las tienen). Un ejercicio dice qué partes trabaja en `parts`; el que no
+ * dice ninguna trabaja el músculo entero y solo cuenta en su total. Glúteo medio y menor van juntos: se trabajan con
+ * los mismos ejercicios y separarlos no cambiaría ninguna sugerencia.
+ */
+export const MUSCLE_PARTS = {
+  pecho: ['pecho.superior', 'pecho.medio', 'pecho.inferior'],
+  hombros: ['hombros.anterior', 'hombros.lateral', 'hombros.posterior'],
+  gluteos: ['gluteos.mayor', 'gluteos.medio'],
+  cuello: ['cuello.delante', 'cuello.lados', 'cuello.detras'],
+} as const satisfies Partial<Record<MuscleId, readonly string[]>>;
+export type MusclePartId = (typeof MUSCLE_PARTS)[keyof typeof MUSCLE_PARTS][number];
+export const MUSCLE_PART_IDS = Object.values(MUSCLE_PARTS).flat() as MusclePartId[];
+/** Nombres llanos, de una palabra (caben en el dibujo): «delante» y no «anterior»; en glúteos, el centro es el glúteo mayor y el lateral, el medio y el menor. */
+export const MUSCLE_PART_LABEL: Record<MusclePartId, string> = {
+  'pecho.superior': 'Superior', 'pecho.medio': 'Medio', 'pecho.inferior': 'Inferior',
+  'hombros.anterior': 'Delante', 'hombros.lateral': 'Lado', 'hombros.posterior': 'Detrás',
+  'gluteos.mayor': 'Centro', 'gluteos.medio': 'Lateral',
+  'cuello.delante': 'Delante', 'cuello.lados': 'Lados', 'cuello.detras': 'Detrás',
+};
+/** Partes de un músculo, o lista vacía si no se divide. */
+export const partsOf = (muscle: MuscleId): readonly MusclePartId[] => (MUSCLE_PARTS as Partial<Record<MuscleId, readonly MusclePartId[]>>)[muscle] ?? [];
+/** Músculo al que pertenece una parte («pecho.superior» → «pecho»). */
+export const muscleOfPart = (part: MusclePartId): MuscleId => part.slice(0, part.indexOf('.')) as MuscleId;
 
 /** CARDIO se mide en minutos; STRENGTH en series × repeticiones. */
 export type ExerciseKind = 'CARDIO' | 'STRENGTH';
@@ -78,6 +103,10 @@ export interface ExerciseDTO {
   secondaryMuscles: MuscleId[];
   equipment: ExerciseEquipment;
   videoUrl: string | null;
+  /** Partes concretas que trabaja dentro de sus músculos (`MUSCLE_PARTS`); vacío = el músculo entero. */
+  parts: MusclePartId[];
+  /** Es un estiramiento: se apunta en series × segundos, suma sus pocas kcal y NO suma carga (series, color ni «última vez»). */
+  stretch: boolean;
   /** Clave de la animación propia del movimiento («Cómo se hace»), o null si no tiene. */
   animation: MoveAnimationId | null;
   /** ESTIMATED = lo propuso un agente (nombre, tipo, MET y músculos), sin contrastar. */
@@ -122,7 +151,7 @@ export interface DayExerciseDTO {
   weightAssumed: boolean;
   primaryMuscles: MuscleId[];
   secondaryMuscles: MuscleId[];
-  /** Los 13 músculos, en el orden de MUSCLES, con sus series, minutos de cardio y nivel del día. */
+  /** Todos los músculos, en el orden de MUSCLES, con sus series, minutos de cardio y nivel del día. */
   muscles: MuscleLoadDTO[];
   /** Lo mismo que `muscles[].level`, por id de músculo: lo que pinta el cuerpo. */
   levels: MuscleLevels;
@@ -198,13 +227,25 @@ export interface MuscleSuggestionDTO {
  * Respuesta de `GET /api/exercise/muscle/:muscle`: lo que se enseña al tocar un músculo. El orden de `suggestions` lo
  * decide `services/exercise.ts` (`rankForMuscle`): lo que sueles hacer, el material que usas, con animación.
  */
+/** Carga de una parte de un músculo en los últimos 7 días (mismas reglas que el músculo: 1 por serie de principal, 0,5 de apoyo). */
+export interface MusclePartLoadDTO {
+  part: MusclePartId;
+  label: string;
+  sets: number;
+  level: MuscleLevel;
+}
+
 export interface MuscleFocusDTO {
   muscle: MuscleId;
   label: string;
+  /** Sus partes con las series de los últimos 7 días; vacío si el músculo no se divide. */
+  parts: MusclePartLoadDTO[];
+  /** Estiramientos de ese músculo, en el mismo orden que las sugerencias (lo que sueles hacer primero). */
+  stretches: MuscleSuggestionDTO[];
   /** Último día en que se trabajó (de principal o de apoyo) y cuántos días hace; null si nunca. */
   lastDate: string | null;
   daysSince: number | null;
-  /** TODOS los ejercicios del catálogo que lo trabajan como principal, del más al menos interesante. */
+  /** TODOS los ejercicios del catálogo que lo trabajan como principal (sin estiramientos), del más al menos interesante. */
   suggestions: MuscleSuggestionDTO[];
 }
 
@@ -223,7 +264,7 @@ export interface WeeklyExerciseDTO {
   kcal: number;
   /** Minutos de los ejercicios de tipo CARDIO (aparte de las series). */
   cardioMinutes: number;
-  /** Los 13 músculos, en el orden de MUSCLES. Series: 1 por serie al músculo principal y 0,5 al de apoyo. */
+  /** Todos los músculos, en el orden de MUSCLES. Series: 1 por serie al músculo principal y 0,5 al de apoyo. */
   muscles: MuscleLoadDTO[];
   /** Nivel de la semana por id de músculo (lo mismo que `muscles[].level`): lo que pinta el cuerpo. */
   levels: MuscleLevels;

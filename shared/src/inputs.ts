@@ -103,6 +103,8 @@ export const ExerciseEstimateSchema = z.object({
   /** Segundos por repetición; 1 en isométricos (las «reps» son segundos). Por defecto 3. */
   secondsPerRep: z.number().min(0.5).max(10).optional(),
   equipment: z.enum(EXERCISE_EQUIPMENT).optional(),
+  /** Es un estiramiento: suma kcal pero no carga (series, color, día de fuerza). */
+  stretch: z.boolean().optional(),
 });
 export type ExerciseEstimate = z.input<typeof ExerciseEstimateSchema>;
 

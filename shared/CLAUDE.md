@@ -30,3 +30,10 @@ Tipos y esquemas sin lógica ni dependencias de Node: los importan el backend y 
 Suplementos (`SUPPLEMENTS`, lista cerrada), sueño, configuración de avisos (`ReminderSettings`, `DEFAULT_REMINDERS`),
 suscripción push, periodos de carga (`LOAD_PERIODS`) y el resumen de entrenamiento del coach (`TrainingSummaryDTO`).
 `WeeklyExerciseDTO` lleva `period`, `days` y `previousSets`; `SuggestedGoalDTO`, `proteinPerKg` y `strengthTraining`.
+
+## Partes del músculo y estiramientos
+
+`MUSCLES` son 14 (el último, `cuello`). `MUSCLE_PARTS` / `MusclePartId` / `MUSCLE_PART_LABEL` / `partsOf` /
+`muscleOfPart`: partes de pecho, hombros, glúteos y cuello. `ExerciseDTO.parts` (vacío = el músculo entero) y
+`ExerciseDTO.stretch` (estiramiento: suma kcal, no carga). `MuscleFocusDTO` trae `parts` (series de 7 días por
+parte) y `stretches` aparte de `suggestions`.

@@ -92,6 +92,11 @@ describe('progreso por ejercicio', () => {
     expect(list[0]).toMatchObject({ trend: 'new', previous: null });
   });
 
+  it('un estiramiento no es progreso de fuerza', () => {
+    const stretch = { localDate: '2026-11-24', entries: [{ id: 'e1', exercise: { id: 'estirar', name: 'Estiramiento', stretch: true }, sets: 2, reps: 30, weightKg: null, minutes: null, kcal: 0 }] } as unknown as WorkoutDTO;
+    expect(training.exerciseProgress([stretch, session('2026-11-24', [{ id: 'curl', sets: 3, reps: 12 }])], '2026-11-22').map((x) => x.exercise)).toEqual(['Ejercicio curl']);
+  });
+
   it('la zona de un músculo', () => {
     const ref = { min: 10, max: 20 };
     expect([0, 4, 10, 20, 21].map((s) => training.zoneOf(s, ref))).toEqual(['none', 'below', 'in', 'in', 'above']);

@@ -2,6 +2,7 @@
 // objetivo ajustado y balance, reparto semanal, y rutina + confirmar hoy. Crea sus usuarios y ejercicios y los borra.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { prisma } from '@nutrition/database';
+import * as trainingSvc from '../src/training';
 import { exercise, NotFoundError, profile, routines, summaries, time, users, workouts } from '../src/index';
 
 const PREFIX = 'Ejercicio de prueba';
@@ -272,5 +273,64 @@ describe('rutina', () => {
     await expect(routines.setRoutine(userId, { name: 'Rota', items: [{ weekday: 1, exerciseId: 'no-existe', minutes: 10 }] })).rejects.toThrow(NotFoundError);
     await expect(routines.setRoutine(userId, { name: 'Rota', items: [{ weekday: 8, ...cardio, minutes: 10 }] })).rejects.toThrow();
     expect((await routines.getRoutine(userId))!.name).toBe('Semana de prueba');
+  });
+});
+
+describe('partes y estiramientos al tocar un músculo', () => {
+  it('reparte las series de 7 días por parte, y un estiramiento va aparte: ni series, ni color, ni «última vez»', async () => {
+    const who = (await prisma.user.create({ data: { name: 'test-ejercicio-partes' } })).id;
+    const make = (name: string, extra: object) => prisma.exerciseCatalog.create({ data: { name: `${PREFIX} ${name}`, normalizedName: `ejercicio de prueba ${name}`, kind: 'STRENGTH', met: 5, primaryMuscles: ['pecho'], ...extra } });
+    const upper = await make('pecho alto', { parts: ['pecho.superior'] });
+    const stretch = await make('estirar pecho', { met: 2.3, secondsPerRep: 1, stretch: true });
+    try {
+      expect(workouts.toExerciseDTO(upper)).toMatchObject({ parts: ['pecho.superior'], stretch: false });
+      // Solo estirar: hay kcal, pero el pecho sigue sin trabajar.
+      await workouts.logWorkout(who, { source: 'MANUAL', entries: [{ exerciseId: stretch.id, sets: 2, reps: 30 }] });
+      const onlyStretch = await workouts.dayExercise(who, today);
+      expect(onlyStretch.kcal).toBeGreaterThan(0);
+      expect(onlyStretch.primaryMuscles).toEqual([]);
+      expect(onlyStretch.levels.pecho).toBe(0);
+      expect(await workouts.muscleFocus(who, 'pecho', today)).toMatchObject({ lastDate: null, daysSince: null });
+
+      await workouts.logWorkout(who, { source: 'MANUAL', entries: [{ exerciseId: upper.id, sets: 4, reps: 10 }] });
+      const focus = await workouts.muscleFocus(who, 'pecho', today);
+      expect(focus.daysSince).toBe(0);
+      expect(focus.parts.map((p) => [p.part, p.sets])).toEqual([['pecho.superior', 4], ['pecho.medio', 0], ['pecho.inferior', 0]]);
+      expect(focus.suggestions.some((s) => s.exercise.stretch)).toBe(false);
+      expect(focus.suggestions[0]).toMatchObject({ exercise: { id: upper.id }, reason: 'usual' });
+      expect(focus.stretches[0]).toMatchObject({ exercise: { id: stretch.id, stretch: true }, reason: 'usual', last: { sets: 2, reps: 30 } });
+      expect((await workouts.weekExercise(who, today)).muscles.find((m) => m.muscle === 'pecho')!.sets).toBe(4);
+      // Pasada la semana, las partes vuelven a cero; un músculo sin partes no trae ninguna.
+      expect((await workouts.muscleFocus(who, 'pecho', time.addDays(today, 8))).parts.every((p) => p.sets === 0)).toBe(true);
+      expect((await workouts.muscleFocus(who, 'biceps', today)).parts).toEqual([]);
+    } finally {
+      await prisma.user.delete({ where: { id: who } });
+    }
+  });
+});
+
+describe('estiramientos fuera del catálogo y sesiones solo de estirar', () => {
+  it('un estiramiento estimado por el chat no es carga, ni día de fuerza, ni sesión de entrenamiento, ni progreso', async () => {
+    const who = (await prisma.user.create({ data: { name: 'test-ejercicio-estirar' } })).id;
+    try {
+      const w = await workouts.logWorkout(who, { entries: [{ name: `${PREFIX} estirar isquios`, estimate: { kind: 'STRENGTH', met: 2.3, primaryMuscles: ['isquios'], stretch: true }, sets: 3, reps: 30 }] });
+      expect(w.entries[0]!.exercise).toMatchObject({ stretch: true, secondsPerRep: 1 });
+      const week = await workouts.weekExercise(who, today);
+      expect(week).toMatchObject({ sessions: 0, leastWorked: null });
+      expect(week.kcal).toBeGreaterThan(0);
+      expect(week.muscles.every((m) => m.sets === 0)).toBe(true);
+      expect(await profile.strengthDaysPerWeek(who)).toBe(0);
+      const preview = await workouts.previewWorkout(who, { entries: [{ exerciseId: w.entries[0]!.exercise.id, sets: 2, reps: 30 }] });
+      expect(preview.kcal).toBeGreaterThan(0);
+      expect(preview.primaryMuscles).toEqual([]);
+      expect(preview.levels.isquios).toBe(0);
+      // Lo que ve el coach: ni día de fuerza, ni progreso, ni el cuello señalado como músculo sin trabajar.
+      const t = await trainingSvc.getTrainingSummary(who, today);
+      expect(t).toMatchObject({ sessions: 0, strengthDays: 0, progress: [] });
+      expect(t.muscles.map((m) => m.muscle)).not.toContain('cuello');
+      expect(t.muscles).toHaveLength(13);
+    } finally {
+      await prisma.user.delete({ where: { id: who } });
+    }
   });
 });

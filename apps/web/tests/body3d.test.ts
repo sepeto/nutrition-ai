@@ -184,7 +184,7 @@ describe('anatomía generada', () => {
   const parts = buildMuscleParts();
   const base = buildBase();
 
-  it('los parches cubren los 13 músculos y se apoyan en lofts que existen, dentro de su recorrido', () => {
+  it('los parches cubren todos los músculos y se apoyan en lofts que existen, dentro de su recorrido', () => {
     const covered = new Set(PATCHES.map((p) => p.muscle).filter(Boolean));
     expect([...covered].sort()).toEqual([...MUSCLES].sort());
     for (const p of PATCHES) {
@@ -279,8 +279,8 @@ describe('anatomía generada', () => {
     // El glúteo medio no asoma de frente, y los lumbares acaban sobre el glúteo.
     for (const row of PATCHES.find((p) => p.id === 'gluteo medio')!.rows) expect(row[2]).toBeLessThan(0);
     expect(Math.min(...PATCHES.find((p) => p.id === 'erector espinal')!.rows.map((r) => r[0]))).toBeGreaterThanOrEqual(0.98);
-    // El trapecio sube a la nuca y la escápula queda cubierta.
-    expect(PATCHES.some((p) => p.muscle === 'trapecio' && p.loft === 'cuello')).toBe(true);
+    // La nuca está cubierta (es «cuello» desde que el cuello es un músculo propio) y la escápula también.
+    expect(PATCHES.filter((p) => p.muscle === 'cuello').map((p) => p.loft)).toEqual(['cuello', 'cuello']);
     expect(PATCHES.filter((p) => p.muscle === 'dorsales').length).toBe(2);
   });
 

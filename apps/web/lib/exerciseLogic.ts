@@ -2,7 +2,7 @@
 // borrador del editor de rutina (filas ↔ cuerpo del PUT) y lo del panel «Añadir ejercicio» (filtros del selector,
 // atajos, cantidad de partida, pasos de − y +). Sin React, con tests.
 // Aquí no se calcula ni una kcal: eso lo hace `services/` y la web lo pinta.
-import { AMOUNT_LIMITS, MUSCLE_LABEL, type ExerciseAmount, type ExerciseDTO, type LoadPeriod, type MuscleId, type MuscleLevels, type MuscleSuggestionDTO, type MuscleSuggestionReason, type RoutineDTO, type RoutineInput, type WorkoutDTO } from '@nutrition/shared';
+import { AMOUNT_LIMITS, MUSCLE_LABEL, MUSCLE_PART_LABEL, muscleOfPart, type ExerciseAmount, type ExerciseDTO, type LoadPeriod, type MuscleId, type MuscleLevels, type MusclePartId, type MuscleSuggestionDTO, type MuscleSuggestionReason, type RoutineDTO, type RoutineInput, type WorkoutDTO } from '@nutrition/shared';
 
 const es = (n: number, digits = 1) => n.toLocaleString('es-ES', { maximumFractionDigits: digits });
 
@@ -135,11 +135,13 @@ export const PLACE_FILTERS = [
   { id: 'dumbbells', label: 'Mancuernas' },
   { id: 'gym', label: 'Gimnasio' },
   { id: 'cardio', label: 'Cardio' },
+  { id: 'stretch', label: 'Estirar' },
 ] as const;
 export type PlaceFilter = (typeof PLACE_FILTERS)[number]['id'];
 
+// Un estiramiento solo sale en «Estirar»: no es un ejercicio «en casa» más.
 const inPlace = (e: ExerciseDTO, place: PlaceFilter) =>
-  place === 'cardio' ? e.kind === 'CARDIO' : place === 'home' ? e.equipment === 'NONE' : place === 'dumbbells' ? e.equipment === 'DUMBBELLS' : e.equipment === 'GYM';
+  place === 'stretch' ? e.stretch : e.stretch ? false : place === 'cardio' ? e.kind === 'CARDIO' : place === 'home' ? e.equipment === 'NONE' : place === 'dumbbells' ? e.equipment === 'DUMBBELLS' : e.equipment === 'GYM';
 
 // ── Al tocar un músculo ──────────────────────────────────────────────────────
 
@@ -148,14 +150,68 @@ export const FOCUS_CARD_COUNT = 3;
 export const FOCUS_SHEET_COUNT = 5;
 
 /** Etiqueta que explica por qué se sugiere un ejercicio (el motivo lo decide el servidor). */
-export const REASON_LABEL: Record<MuscleSuggestionReason, string> = { usual: 'Lo sueles hacer', primary: 'Principal' };
+export const REASON_LABEL: Record<MuscleSuggestionReason, string> = { usual: 'Lo sueles hacer', primary: 'Músculo principal' };
 
 /** Dónde se hace un ejercicio, en dos palabras: «Cardio», «En casa», «Mancuernas», «Gimnasio» u «Otro material». */
-export const placeLabel = (e: Pick<ExerciseDTO, 'kind' | 'equipment'>) =>
-  e.kind === 'CARDIO' ? 'Cardio' : e.equipment === 'NONE' ? 'En casa' : e.equipment === 'DUMBBELLS' ? 'Mancuernas' : e.equipment === 'GYM' ? 'Gimnasio' : 'Otro material';
+export const placeLabel = (e: Pick<ExerciseDTO, 'kind' | 'equipment'> & { stretch?: boolean }) =>
+  e.stretch ? 'Estiramiento' : e.kind === 'CARDIO' ? 'Cardio' : e.equipment === 'NONE' ? 'En casa' : e.equipment === 'DUMBBELLS' ? 'Mancuernas' : e.equipment === 'GYM' ? 'Gimnasio' : 'Otro material';
 
 /** Las sugerencias de un músculo que se hacen en un sitio (o todas), SIN cambiar el orden que dio el servidor. */
 export const suggestionsIn = (list: readonly MuscleSuggestionDTO[], place: PlaceFilter | null) => (place ? list.filter((s) => inPlace(s.exercise, place)) : [...list]);
+
+/**
+ * Las sugerencias que trabajan una PARTE del músculo (o todas si no se ha elegido), sin cambiar el orden del servidor.
+ * Un estiramiento que no nombra ninguna parte de ese músculo lo estira entero: vale para cualquiera de sus partes.
+ */
+export function suggestionsOfPart(list: readonly MuscleSuggestionDTO[], part: MusclePartId | null, muscle: MuscleId): MuscleSuggestionDTO[] {
+  if (!part) return [...list];
+  return list.filter((s) => s.exercise.parts.includes(part) || (s.exercise.stretch && !s.exercise.parts.some((p) => muscleOfPart(p) === muscle)));
+}
+
+/**
+ * Estiramientos que se enseñan con una parte elegida: los suyos; si esa parte no tiene ninguno propio, los del músculo
+ * entero (`whole`: la tarjeta lo dice), que es mejor que una lista vacía.
+ */
+export function stretchesOfPart(list: readonly MuscleSuggestionDTO[], part: MusclePartId | null, muscle: MuscleId): { list: MuscleSuggestionDTO[]; whole: boolean } {
+  const own = suggestionsOfPart(list, part, muscle);
+  return own.length || !part ? { list: own, whole: false } : { list: [...list], whole: true };
+}
+
+/** A quién se le dice «te propongo» en la etiqueta del músculo: «Lo sueles hacer» si ya lo hace; si no, «Prueba este». */
+export const previewLead = (s: Pick<MuscleSuggestionDTO, 'reason'>) => (s.reason === 'usual' ? 'Lo sueles hacer' : 'Prueba este');
+
+/**
+ * Qué estiramientos son los que se ven con una parte elegida, dicho en una frase: los propios de la parte no necesitan
+ * aviso; los del músculo entero y los «prestados» de otras partes, sí.
+ */
+export function stretchLead(shown: { list: readonly MuscleSuggestionDTO[]; whole: boolean }, part: MusclePartId, muscleName: string): string {
+  const partName = MUSCLE_PART_LABEL[part].toLowerCase();
+  if (shown.whole) return `No hay estiramiento solo para esta parte (${partName}): estos son de otras partes.`;
+  return shown.list.some((s) => s.exercise.parts.includes(part)) ? `Estiramientos para la parte: ${partName}` : `Estiran todo: ${muscleName}, también esta parte.`;
+}
+
+/** Ejercicios de cuello que se aguantan empujando: empiezan cortos y suaves (3 × 10 s), no con los 30 s de una plancha. */
+export const isNeckHold = (e: Pick<ExerciseDTO, 'kind' | 'secondsPerRep'> & Partial<Pick<ExerciseDTO, 'primaryMuscles' | 'stretch'>>) =>
+  !e.stretch && e.kind !== 'CARDIO' && e.secondsPerRep === 1 && Boolean(e.primaryMuscles?.includes('cuello'));
+export const NECK_PRESETS: AmountPreset[] = ([[3, 5], [3, 10], [3, 15]] as const).map(([sets, reps]) => ({ label: `${sets} × ${reps} s`, minutes: null, sets, reps }));
+export const NECK_NOTE = 'Cuello: empuja suave (la mitad de tu fuerza) y sin que la cabeza se mueva. Si notas mareo, hormigueo o dolor, para.';
+
+/** Nombre para listas ya tituladas «Estiramientos»: «Estiramiento de cuello: oreja al hombro» → «Cuello: oreja al hombro». */
+export function shortName(e: Pick<ExerciseDTO, 'name' | 'stretch'>): string {
+  if (!e.stretch) return e.name;
+  const rest = e.name.replace(/^estiramiento\s+(de\s+la\s+|del\s+|de\s+)?/i, '');
+  return rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : e.name;
+}
+
+/**
+ * Por qué interesa una sugerencia, en dos palabras: «Lo sueles hacer» manda; si no, la parte del músculo que trabaja
+ * («Parte: superior»); si no nombra parte, «Músculo principal». Un estiramiento sin historial no lleva motivo.
+ */
+export function suggestionWhy(s: MuscleSuggestionDTO, muscle: MuscleId): string {
+  if (s.reason === 'usual') return REASON_LABEL.usual;
+  const parts = s.exercise.parts.filter((p) => muscleOfPart(p) === muscle).map((p) => MUSCLE_PART_LABEL[p]);
+  return parts.length ? `Parte: ${parts.join(' y ').toLowerCase()}` : s.exercise.stretch ? '' : REASON_LABEL.primary;
+}
 
 /** Cuándo se trabajó un músculo por última vez. Es un dato, no un consejo: a partir de una semana se dice como ausencia. */
 export function lastWorkedText(daysSince: number | null): string {
@@ -198,12 +254,14 @@ export const AMOUNT_PRESETS: Record<AmountMode, AmountPreset[]> = {
 
 /**
  * Cantidad de partida al elegir un ejercicio: lo último que hizo esa persona con él, si lo hay y encaja con su tipo;
- * si no, 30 min de cardio, 3 × 30 s en isométricos o 3 × 12.
+ * si no, 30 min de cardio, 3 × 30 s en isométricos (3 × 10 s en los de cuello), 2 × 30 s en estiramientos o 3 × 12.
  */
 export function defaultAmount(exercise: ExerciseDTO, last?: ExerciseAmount | null): ExerciseAmount {
   const mode = amountMode(exercise);
   if (mode === 'minutes') return { minutes: last?.minutes ?? 30, sets: null, reps: null, weightKg: null };
   if (last?.sets != null && last.reps != null) return { minutes: null, sets: last.sets, reps: last.reps, weightKg: last.weightKg ?? null };
+  if (exercise.stretch) return { minutes: null, sets: 2, reps: 30, weightKg: null };
+  if (isNeckHold(exercise)) return { minutes: null, sets: 3, reps: 10, weightKg: null };
   return { minutes: null, sets: 3, reps: mode === 'hold' ? 30 : 12, weightKg: null };
 }
 

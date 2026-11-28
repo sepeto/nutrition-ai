@@ -4,7 +4,7 @@
 // sesión al corregir y el editor de rutina. No calculan nada: solo cambian la cantidad y avisan con `onChange`.
 import { useState } from 'react';
 import type { ExerciseAmount, ExerciseDTO } from '@nutrition/shared';
-import { AMOUNT_PRESETS, amountMode, nudge, parseAmount, type AmountField } from '@/lib/exerciseLogic';
+import { AMOUNT_PRESETS, NECK_NOTE, NECK_PRESETS, amountMode, isNeckHold, nudge, parseAmount, type AmountField } from '@/lib/exerciseLogic';
 
 const show = (v: number | null) => (v == null ? '' : String(v).replace('.', ','));
 
@@ -43,15 +43,16 @@ function Stepper({ label, unit, field, value, hold = false, optional = false, on
  * `presets` = false quita los atajos y `help` la explicación desplegable (para filas compactas).
  */
 export function AmountControls({ exercise, value, onChange, presets = true, help = true }: {
-  exercise: Pick<ExerciseDTO, 'kind' | 'secondsPerRep'>; value: ExerciseAmount; onChange: (a: ExerciseAmount) => void; presets?: boolean; help?: boolean;
+  exercise: Pick<ExerciseDTO, 'kind' | 'secondsPerRep'> & Partial<Pick<ExerciseDTO, 'primaryMuscles' | 'stretch'>>; value: ExerciseAmount; onChange: (a: ExerciseAmount) => void; presets?: boolean; help?: boolean;
 }) {
   const mode = amountMode(exercise);
   const hold = mode === 'hold';
   return (
     <div className="flex flex-col gap-3">
+      {isNeckHold(exercise) && <p className="text-[12.5px] text-ink2">{NECK_NOTE}</p>}
       {presets && (
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Cantidades habituales">
-          {AMOUNT_PRESETS[mode].map((p) => (
+          {(isNeckHold(exercise) ? NECK_PRESETS : AMOUNT_PRESETS[mode]).map((p) => (
             <button key={p.label} type="button" className="pill tabular-nums" aria-pressed={p.minutes === value.minutes && p.sets === value.sets && p.reps === value.reps}
               onClick={() => onChange({ ...value, minutes: p.minutes, sets: p.sets, reps: p.reps })}>{p.label}</button>
           ))}
