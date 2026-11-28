@@ -1,6 +1,6 @@
 // Cálculo de ejercicio PURO (sin base de datos ni LLM): kcal por fórmula fija, músculos trabajados, reparto semanal
 // por grupo muscular y objetivo del día ajustado. Todo número de ejercicio que ve el usuario sale de aquí.
-import { MUSCLE_LABEL, MUSCLES, type Macros, type MuscleId, type WeeklyExerciseDTO } from '@nutrition/shared';
+import { MUSCLE_LABEL, MUSCLES, type Macros, type MuscleId, type MuscleLevels, type MuscleLoadDTO, type WeeklyExerciseDTO } from '@nutrition/shared';
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
@@ -22,6 +22,14 @@ export const EXERCISE_GOAL_SHARE = 0.5;
 export const WEEKLY_SETS_REFERENCE = { min: 10, max: 20 };
 /** Una serie cuenta entera para el músculo principal y media para el de apoyo. */
 const SECONDARY_SET_WEIGHT = 0.5;
+
+/**
+ * Solo para el COLOR del mapa muscular: 10 minutos de cardio pintan como una serie. No toca las series que se
+ * enseñan en cifras (el cardio sigue aparte, en minutos).
+ */
+export const CARDIO_MINUTES_PER_SET = 10;
+/** Umbrales de «esfuerzo» (series + cardio/10) para los niveles 2 y 3 del mapa. La semana se mide con su zona (10 = mínimo). */
+export const LOAD_LEVELS = { day: { mid: 3, high: 6 }, week: { mid: WEEKLY_SETS_REFERENCE.min / 2, high: WEEKLY_SETS_REFERENCE.min } };
 
 export const clampMet = (met: number) => Math.min(MET_MAX, Math.max(MET_MIN, met));
 
@@ -77,25 +85,46 @@ export interface EntryForSummary {
 }
 
 /**
+ * Carga por músculo de un conjunto de entradas (los 13, en el orden de MUSCLES): series (1 por serie al principal y
+ * 0,5 al de apoyo), minutos de cardio (enteros al principal, la mitad al de apoyo) y un nivel 0-3 para el mapa.
+ */
+export function muscleLoads(entries: Pick<EntryForSummary, 'primaryMuscles' | 'secondaryMuscles' | 'minutes' | 'sets'>[], scope: 'day' | 'week'): MuscleLoadDTO[] {
+  const sets = Object.fromEntries(MUSCLES.map((m) => [m, 0])) as Record<MuscleId, number>;
+  const cardio = Object.fromEntries(MUSCLES.map((m) => [m, 0])) as Record<MuscleId, number>;
+  for (const e of entries) {
+    const primary = cleanMuscles(e.primaryMuscles);
+    const secondary = cleanMuscles(e.secondaryMuscles).filter((m) => !primary.includes(m));
+    const target = e.sets != null ? sets : e.minutes != null ? cardio : null;
+    const amount = e.sets ?? e.minutes ?? 0;
+    if (!target) continue;
+    for (const m of primary) target[m] += amount;
+    for (const m of secondary) target[m] += amount * SECONDARY_SET_WEIGHT;
+  }
+  const { mid, high } = LOAD_LEVELS[scope];
+  return MUSCLES.map((m) => {
+    const effort = sets[m] + cardio[m] / CARDIO_MINUTES_PER_SET;
+    return { muscle: m, label: MUSCLE_LABEL[m], sets: r1(sets[m]), cardioMinutes: r1(cardio[m]), level: effort <= 0 ? 0 : effort < mid ? 1 : effort < high ? 2 : 3 };
+  });
+}
+
+/** Nivel por id de músculo (los 13): el contrato que pinta el cuerpo en la web. */
+export const levelsOf = (muscles: readonly MuscleLoadDTO[]): MuscleLevels => Object.fromEntries(muscles.map((m) => [m.muscle, m.level]));
+
+/**
  * Reparto de un periodo por grupo muscular: 1 por serie al músculo principal y 0,5 al de apoyo. El cardio va aparte,
  * en minutos. El menos trabajado es el de menos series (a igualdad, el primero de MUSCLES); sin series, no hay.
  */
 export function weeklySummary(entries: EntryForSummary[], sessions: number, from: string, to: string): WeeklyExerciseDTO {
-  const sets = Object.fromEntries(MUSCLES.map((m) => [m, 0])) as Record<MuscleId, number>;
   let cardioMinutes = 0;
   let kcal = 0;
   for (const e of entries) {
     kcal += e.kcal;
     if (e.kind === 'CARDIO' && e.minutes != null) cardioMinutes += e.minutes;
-    if (e.sets == null) continue;
-    const primary = cleanMuscles(e.primaryMuscles);
-    for (const m of primary) sets[m] += e.sets;
-    for (const m of cleanMuscles(e.secondaryMuscles)) if (!primary.includes(m)) sets[m] += e.sets * SECONDARY_SET_WEIGHT;
   }
-  const muscles = MUSCLES.map((m) => ({ muscle: m, label: MUSCLE_LABEL[m], sets: sets[m] }));
+  const muscles = muscleLoads(entries, 'week');
   const anySets = muscles.some((m) => m.sets > 0);
   const leastWorked = anySets ? muscles.reduce((least, m) => (m.sets < least.sets ? m : least)).muscle : null;
-  return { from, to, sessions, kcal: r1(kcal), cardioMinutes: r1(cardioMinutes), muscles, leastWorked, setsReference: WEEKLY_SETS_REFERENCE };
+  return { from, to, sessions, kcal: r1(kcal), cardioMinutes: r1(cardioMinutes), muscles, levels: levelsOf(muscles), leastWorked, setsReference: WEEKLY_SETS_REFERENCE };
 }
 
 /** Objetivo del día: el base con las kcal subidas en la mitad del ejercicio registrado. Los macros no cambian. */

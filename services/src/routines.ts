@@ -40,6 +40,13 @@ export async function setRoutine(userId: string, raw: RoutineInput): Promise<Rou
   return (await getRoutine(userId))!;
 }
 
+/** Borra la rutina de verdad: se vuelve al estado «sin rutina». Las sesiones ya hechas no se tocan. */
+export async function deleteRoutine(userId: string): Promise<{ deleted: boolean }> {
+  const { count } = await prisma.routine.deleteMany({ where: { userId } });
+  if (count) emitChange('exercise');
+  return { deleted: count > 0 };
+}
+
 /** Id de idempotencia de la rutina confirmada de un día (con el usuario: no puede chocar con el de otro). */
 const routineRequestId = (userId: string, date: string) => `routine:${userId}:${date}`;
 

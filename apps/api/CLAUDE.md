@@ -10,7 +10,11 @@ Capa fina: valida la entrada, llama a `services/` o al `harness/` y devuelve DTO
   calidad de la dieta de los 7 días que terminan en `end` (`WeeklyQualityDTO`, de `services/quality.ts`).
 - `src/routes/exercise.ts` — sección «Ejercicio» (sin LLM), todo bajo `/api/exercise`: `day`, `week`, `catalog`, `routine`
   (GET/PUT), `routine/confirm` (POST idempotente por día; deja en el chat el par de mensajes con la tarjeta `workout`),
-  `workouts/:id` (GET/DELETE) y `entries/:id` (PATCH).
+  `workouts/:id` (GET/DELETE) y `entries/:id` (PATCH, admite carga). Para apuntar desde la web: `recent` (GET, lo que sueles
+  hacer), `preview` (POST, kcal y niveles por músculo de una lista sin guardar), `workouts` (POST, sesión MANUAL idempotente
+  por `clientRequestId`, `date` opcional de hoy a 6 días atrás), `workouts/:id/entries` (POST), `workouts/:id/restore` (POST,
+  deshacer un borrado), `entries/:id` (DELETE; la última borra la sesión y devuelve `workout: null`) y `routine` (DELETE).
+  `day`, `week` y `preview` llevan `levels` (0-3 por músculo) y `muscles` (series equivalentes).
 - `src/routes/chat.ts` — historial, `POST /api/chat` (multipart → respuesta SSE) y validación de aprendizajes.
 - `src/routes/agents.ts` — configuración de modelos, eficacia, ejecuciones, mapa de turnos (`/api/turns`), inventario del harness, logs y
   `/api/events` (canal de cambios en vivo).

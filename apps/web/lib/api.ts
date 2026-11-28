@@ -42,7 +42,7 @@ export async function logout() {
 /** Qué claves de SWR hay que revalidar ante cada tipo de cambio que anuncia el backend. */
 const AFFECTED: Record<string, string[]> = {
   meals: ['/api/day', '/api/range', '/api/meals', '/api/efficacy', '/api/quality'],
-  weights: ['/api/weights', '/api/profile'],
+  weights: ['/api/weights', '/api/profile', '/api/exercise/day'], // el peso cambia las kcal estimadas de la rutina de hoy
   goals: ['/api/day', '/api/goal', '/api/profile'],
   profile: ['/api/profile'],
   learnings: ['/api/learnings', '/api/harness'],
@@ -51,6 +51,16 @@ const AFFECTED: Record<string, string[]> = {
   chat: ['/api/chat/messages'],
   exercise: ['/api/day', '/api/exercise'],
 };
+
+/** Revalida ya lo que depende de un tipo de cambio, sin esperar al aviso del backend (que puede tardar o no llegar). */
+export const revalidate = (kind: string) => mutate((key) => typeof key === 'string' && (AFFECTED[kind] ?? []).some((p) => key.startsWith(p)));
+
+/**
+ * Escritura de la sección Ejercicio: como `send` y, al terminar, pide de nuevo el día y la semana. No toca el estado
+ * local (los datos siguen viniendo del servidor); solo evita depender del canal de avisos para ver el cambio al momento.
+ */
+export const sendExercise = (method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, body?: unknown) =>
+  send(method, url, body).then((res) => { void revalidate('exercise'); return res; });
 
 /**
  * Se suscribe al canal de cambios del backend. Cualquier escritura (desde el chat, el dashboard o un

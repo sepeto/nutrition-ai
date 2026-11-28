@@ -8,6 +8,7 @@ import { ChatView } from '@/components/ChatView';
 import { DashboardView } from '@/components/DashboardView';
 import { ExerciseView } from '@/components/ExerciseView';
 import { SettingsView } from '@/components/SettingsView';
+import { ToastHost } from '@/components/Toast';
 import { useLiveRefresh, useMe } from '@/lib/api';
 import { installClientLogging } from '@/lib/clientLog';
 import { canonicalHash, parseRoute, TABS } from '@/lib/navLogic';
@@ -59,6 +60,7 @@ export default function Home() {
         {tab === 'exercise' && <ExerciseView />}
         {tab === 'settings' && <SettingsView section={section} isAdmin={isAdmin} onNavigate={(s) => go(s ? `settings/${s}` : 'settings')} />}
       </main>
+      <ToastHost />
     </div>
   );
 }

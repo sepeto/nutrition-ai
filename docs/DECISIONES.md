@@ -410,3 +410,32 @@ calcula `services/quality.ts`, sin LLM; la web solo pinta `GET /api/quality/week
   alimentos estimados, investigados y del usuario (el % de ultraprocesados sale entonces como mínimo); renombrar un
   alimento no lo vuelve a etiquetar; un alimento revisado solo se cambia desde la base de datos; los valores de
   micronutrientes de la semilla están escritos de memoria de las tablas y conviene contrastarlos antes de fiarse.
+
+## 2026-11-28 · Ejercicio «premium»: apuntar desde la web, niveles de carga y animaciones propias
+
+- **Se puede apuntar ejercicio sin pasar por el chat.** Panel «Añadir ejercicio» en dos pasos (elegir, cuánto) que encadena
+  varios y guarda una sesión `MANUAL`. Solo ejercicios del catálogo: crear uno nuevo exige estimar MET y músculos, que es
+  trabajo del modelo, así que el panel remite al chat («¿No lo encuentras? Díselo al chat»).
+- **Vista previa en el servidor** (`POST /api/exercise/preview`): mientras se mueven los controles, kcal y músculos los
+  calcula `services` con el mismo código que al guardar. La web espera 220 ms entre toques y conserva el dato anterior
+  mientras llega el nuevo. Se mantiene la regla de que la web no calcula.
+- **Nivel de carga 0-3 por músculo, decidido en el backend** (`levels`), contrato fijo para el día, la semana y la vista
+  previa. Umbrales: día 3 y 6 series equivalentes; semana 5 y 10 (la «zona orientativa» 10-20 empieza donde el nivel 3).
+  Para el color, 10 min de cardio cuentan como una serie; ese cambio NO entra en las series semanales que se enseñan
+  como cifra, que siguen siendo solo de fuerza.
+- **El cuerpo se pinta por un único componente** (`BodyFigure`), que hoy delega en la figura 2D. El cuerpo 3D lo hace
+  otro trabajo y se enchufa ahí; la figura 2D queda como reserva, miniatura y vía accesible.
+- **Deshacer en vez de confirmar.** Se quitaron los `confirm()`. Borrar una sesión ya era marcarla, así que deshacer es
+  `POST /workouts/:id/restore`; quitar la última entrada borra la sesión y se deshace igual; quitar una entrada entre
+  varias se deshace volviéndola a añadir (cambia su id y pasa al final); borrar la rutina se deshace volviéndola a guardar.
+- **«Lo que sueles hacer» sin tabla nueva**: se saca de las sesiones de los últimos 90 días, con la última cantidad, que
+  es el valor por defecto de los controles.
+- **Los «vídeos» son animaciones propias**, sin dependencias ni ficheros de vídeo: un esqueleto de perfil con poses
+  resueltas por cinemática inversa, muestreadas y emitidas como `@keyframes` CSS. Hechas 11: flexión, sentadilla, plancha,
+  zancada, dominada, press de hombros, curl, remo, puente de glúteo, crunch y jab-cross. El burpee no se hizo. La
+  asociación va por nombre normalizado en `shared` (`animationFor`), sin columna nueva ni migración; a cambio, renombrar
+  un ejercicio del catálogo le quita la animación.
+- **Las escrituras de Ejercicio revalidan al terminar** (`sendExercise`), además del aviso por `/api/events`: en las pruebas
+  el aviso llegaba a veces tarde y la pantalla tardaba en reflejar el cambio. Anotar el peso refresca también el día de ejercicio.
+- Limitaciones conocidas: las sesiones ya guardadas no se recalculan al anotar el peso después; las animaciones son
+  esquemáticas (un muñeco, no una persona); el editor de rutina no reordena ejercicios.

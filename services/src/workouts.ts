@@ -2,15 +2,16 @@
 // leer, corregir, borrar) y los resúmenes del día y de la semana. Las cuentas son de `exercise.ts`.
 import { prisma, type ExerciseCatalog, type Prisma, type Tx } from '@nutrition/database';
 import {
-  ExerciseEstimateSchema, LogWorkoutInputSchema, UpdateWorkoutEntryInputSchema, isValidAmount,
-  type DayExerciseDTO, type ExerciseDTO, type ExerciseEstimate, type LogWorkoutInput, type UpdateWorkoutEntryInput,
-  type WeeklyExerciseDTO, type WorkoutDTO,
+  CatalogEntryInputSchema, ExerciseEstimateSchema, ExercisePreviewInputSchema, LogWorkoutInputSchema, ManualWorkoutInputSchema, UpdateWorkoutEntryInputSchema,
+  animationFor, isValidAmount,
+  type CatalogEntryInput, type DayExerciseDTO, type ExerciseDTO, type ExerciseEstimate, type ExercisePreviewDTO, type ExercisePreviewInput, type LogWorkoutInput,
+  type ManualWorkoutInput, type RecentExerciseDTO, type UpdateWorkoutEntryInput, type WeeklyExerciseDTO, type WorkoutDTO,
 } from '@nutrition/shared';
 import { normalizeFoodName, searchWords } from './catalog';
 import { emitChange } from './events';
-import { DEFAULT_BODY_WEIGHT_KG, DEFAULT_SECONDS_PER_REP, clampMet, cleanMuscles, entryKcal, musclesWorked, weeklySummary } from './exercise';
+import { DEFAULT_BODY_WEIGHT_KG, DEFAULT_SECONDS_PER_REP, clampMet, cleanMuscles, entryKcal, levelsOf, muscleLoads, musclesWorked, weeklySummary } from './exercise';
 import { NotFoundError } from './meals';
-import { addDays, nutritionDay } from './time';
+import { addDays, nutritionDay, today } from './time';
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
@@ -19,7 +20,7 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 export const toExerciseDTO = (e: ExerciseCatalog): ExerciseDTO => ({
   id: e.id, name: e.name, kind: e.kind, met: e.met, secondsPerRep: e.secondsPerRep,
   primaryMuscles: cleanMuscles(e.primaryMuscles), secondaryMuscles: cleanMuscles(e.secondaryMuscles),
-  equipment: e.equipment, videoUrl: e.videoUrl, source: e.source,
+  equipment: e.equipment, videoUrl: e.videoUrl, animation: animationFor(e.name), source: e.source,
 });
 
 /** Búsqueda por palabras, como la de alimentos: más coincidencias primero y, a igualdad, el nombre más corto. */
@@ -89,11 +90,14 @@ export async function bodyWeight(db: Tx | typeof prisma, userId: string): Promis
   return w ? { kg: w.weightKg, assumed: false } : { kg: DEFAULT_BODY_WEIGHT_KG, assumed: true };
 }
 
+/** El peso con el que se calcularía ahora una sesión nueva (para avisar en la web si es el supuesto). */
+export const currentBodyWeight = (userId: string) => bodyWeight(prisma, userId);
+
 /**
  * Registra una sesión de ejercicio HECHA. Idempotente por clientRequestId: repetir la llamada devuelve la ya creada.
  * Las kcal de cada entrada se calculan aquí, con el peso del usuario en ese momento, y se guardan.
  */
-export async function logWorkout(userId: string, raw: LogWorkoutInput): Promise<WorkoutDTO> {
+export async function logWorkout(userId: string, raw: LogWorkoutInput, opts: { localDate?: string } = {}): Promise<WorkoutDTO> {
   const input = LogWorkoutInputSchema.parse(raw);
   const id = await prisma.$transaction(async (tx) => {
     if (input.clientRequestId) {
@@ -101,7 +105,8 @@ export async function logWorkout(userId: string, raw: LogWorkoutInput): Promise<
       if (dup) return dup.id;
     }
     const user = await tx.user.findUniqueOrThrow({ where: { id: userId } });
-    const performedAt = input.performedAt ? new Date(input.performedAt) : new Date();
+    // Con `localDate` (sesión apuntada a mano en un día pasado) la hora no se conoce: mediodía de ese día.
+    const performedAt = opts.localDate ? new Date(`${opts.localDate}T12:00:00Z`) : input.performedAt ? new Date(input.performedAt) : new Date();
     const weight = await bodyWeight(tx, userId);
     const entries = [];
     for (const [position, e] of input.entries.entries()) {
@@ -111,7 +116,7 @@ export async function logWorkout(userId: string, raw: LogWorkoutInput): Promise<
     }
     const workout = await tx.workout.create({
       data: {
-        userId, localDate: nutritionDay(performedAt, user.timezone).date, performedAt, source: input.source, note: input.note?.trim() || null,
+        userId, localDate: opts.localDate ?? nutritionDay(performedAt, user.timezone).date, performedAt, source: input.source, note: input.note?.trim() || null,
         bodyWeightKg: weight.kg, weightAssumed: weight.assumed, clientRequestId: input.clientRequestId, entries: { create: entries },
       },
     });
@@ -166,6 +171,108 @@ export async function updateWorkoutEntry(userId: string, entryId: string, raw: U
   return getWorkout(userId, entry.workoutId);
 }
 
+/**
+ * Lo que saldría de unas entradas SIN guardar nada: kcal de cada una y del total (con el peso actual), músculos y su
+ * carga. Es lo que pinta la web mientras se ajusta una cantidad; usa las mismas funciones que `logWorkout`.
+ */
+export async function previewWorkout(userId: string, raw: ExercisePreviewInput): Promise<ExercisePreviewDTO> {
+  const input = ExercisePreviewInputSchema.parse(raw);
+  const ids = [...new Set(input.entries.map((e) => e.exerciseId))];
+  const [rows, weight] = await Promise.all([prisma.exerciseCatalog.findMany({ where: { id: { in: ids } } }), bodyWeight(prisma, userId)]);
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const entries = input.entries.map((e) => {
+    const exercise = byId.get(e.exerciseId);
+    if (!exercise) throw new NotFoundError(`No existe el ejercicio ${e.exerciseId}`);
+    const amount = { minutes: e.minutes ?? null, sets: e.sets ?? null, reps: e.reps ?? null };
+    return { exercise: toExerciseDTO(exercise), ...amount, weightKg: e.weightKg ?? null, kcal: entryKcal(exercise, amount, weight.kg) };
+  });
+  const muscles = muscleLoads(entries.map((e) => ({ ...e.exercise, minutes: e.minutes, sets: e.sets })), 'day');
+  return {
+    entries, kcal: r1(entries.reduce((s, e) => s + e.kcal, 0)), bodyWeightKg: weight.kg, weightAssumed: weight.assumed,
+    ...musclesWorked(entries.map((e) => e.exercise)), muscles, levels: levelsOf(muscles),
+  };
+}
+
+/** Días hacia atrás en los que se puede apuntar a mano una sesión (hoy incluido: la última semana). */
+export const MANUAL_BACKDATE_DAYS = 6;
+
+/**
+ * Sesión apuntada a mano desde la web (`MANUAL`): ejercicios del catálogo, idempotente por clientRequestId y, si se
+ * indica, en un día pasado de la última semana. Nunca en el futuro.
+ */
+export async function logManualWorkout(userId: string, raw: ManualWorkoutInput): Promise<WorkoutDTO> {
+  const input = ManualWorkoutInputSchema.parse(raw);
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { timezone: true } });
+  const now = today(user.timezone);
+  if (input.date && input.date > now) throw new RangeError('No se puede apuntar ejercicio en un día futuro');
+  if (input.date && input.date < addDays(now, -MANUAL_BACKDATE_DAYS)) throw new RangeError('Solo se puede apuntar ejercicio de la última semana');
+  // El id de idempotencia lleva el usuario: el de un cliente no puede chocar con el de otro.
+  const clientRequestId = input.clientRequestId ? `manual:${userId}:${input.clientRequestId}` : undefined;
+  return logWorkout(userId, { source: 'MANUAL', note: input.note, entries: input.entries, clientRequestId }, input.date && input.date !== now ? { localDate: input.date } : {});
+}
+
+/** Añade un ejercicio del catálogo al final de una sesión existente. Las kcal, con el peso de la sesión. */
+export async function addWorkoutEntry(userId: string, workoutId: string, raw: CatalogEntryInput): Promise<WorkoutDTO> {
+  const e = CatalogEntryInputSchema.parse(raw);
+  await prisma.$transaction(async (tx) => {
+    const workout = await tx.workout.findFirst({ where: { id: workoutId, userId, deletedAt: null }, include: { entries: { select: { position: true } } } });
+    if (!workout) throw new NotFoundError('Sesión de ejercicio no encontrada');
+    const exercise = await resolveExercise(tx, { exerciseId: e.exerciseId });
+    const amount = { minutes: e.minutes ?? null, sets: e.sets ?? null, reps: e.reps ?? null };
+    await tx.workoutEntry.create({
+      data: { workoutId, exerciseId: exercise.id, ...amount, weightKg: e.weightKg ?? null, kcal: entryKcal(exercise, amount, workout.bodyWeightKg), position: Math.max(-1, ...workout.entries.map((x) => x.position)) + 1 },
+    });
+  });
+  emitChange('exercise');
+  return getWorkout(userId, workoutId);
+}
+
+/**
+ * Quita un ejercicio de una sesión. Si era el último, la sesión se borra (marcada, con su entrada dentro, para poder
+ * recuperarla con `restoreWorkout`) y se devuelve `workout: null`.
+ */
+export async function deleteWorkoutEntry(userId: string, entryId: string): Promise<{ workout: WorkoutDTO | null }> {
+  const entry = await prisma.workoutEntry.findFirst({ where: { id: entryId, workout: { userId, deletedAt: null } }, include: { workout: { include: { _count: { select: { entries: true } } } } } });
+  if (!entry) throw new NotFoundError('Entrada de ejercicio no encontrada');
+  if (entry.workout._count.entries <= 1) {
+    await deleteWorkout(userId, entry.workoutId);
+    return { workout: null };
+  }
+  await prisma.workoutEntry.delete({ where: { id: entryId } });
+  emitChange('exercise');
+  return { workout: await getWorkout(userId, entry.workoutId) };
+}
+
+/** Deshace un borrado de sesión (el «Deshacer» de la web). Solo las del propio usuario. */
+export async function restoreWorkout(userId: string, workoutId: string): Promise<WorkoutDTO> {
+  const { count } = await prisma.workout.updateMany({ where: { id: workoutId, userId, deletedAt: { not: null } }, data: { deletedAt: null } });
+  if (!count) throw new NotFoundError('No hay ninguna sesión borrada con ese id');
+  emitChange('exercise');
+  return getWorkout(userId, workoutId);
+}
+
+/** Ventana de «recientes y frecuentes». */
+const RECENT_DAYS = 90;
+
+/**
+ * Ejercicios que la persona ya ha hecho en los últimos 90 días, sin tabla propia: salen de sus sesiones. Primero los
+ * más repetidos y, a igualdad, los más recientes. `last` es la última cantidad (para proponerla al volver a apuntarlo).
+ */
+export async function recentExercises(userId: string, limit = 12): Promise<RecentExerciseDTO[]> {
+  const rows = await prisma.workoutEntry.findMany({
+    where: { workout: { userId, deletedAt: null, performedAt: { gte: new Date(Date.now() - RECENT_DAYS * 86400_000) } } },
+    include: { exercise: true, workout: { select: { localDate: true, performedAt: true } } },
+    orderBy: [{ workout: { performedAt: 'desc' } }, { position: 'asc' }],
+  });
+  const byExercise = new Map<string, RecentExerciseDTO>();
+  for (const r of rows) {
+    const seen = byExercise.get(r.exerciseId);
+    if (seen) seen.times += 1;
+    else byExercise.set(r.exerciseId, { exercise: toExerciseDTO(r.exercise), times: 1, lastDate: r.workout.localDate, last: { minutes: r.minutes, sets: r.sets, reps: r.reps, weightKg: r.weightKg } });
+  }
+  return [...byExercise.values()].sort((a, b) => b.times - a.times || b.lastDate.localeCompare(a.lastDate)).slice(0, limit);
+}
+
 /** Ids de sesiones y entradas de los últimos 7 días, para reparar los que el modelo copia mal (ver `meals.closestId`). */
 export async function recentIds(userId: string): Promise<{ workoutIds: string[]; entryIds: string[] }> {
   const rows = await prisma.workout.findMany({
@@ -179,9 +286,11 @@ export async function recentIds(userId: string): Promise<{ workoutIds: string[];
 /** El ejercicio de un día: kcal netas, músculos trabajados y sesiones. */
 export async function dayExercise(userId: string, date: string): Promise<DayExerciseDTO> {
   const workouts = await listWorkouts(userId, date);
+  const entries = workouts.flatMap((w) => w.entries);
+  const muscles = muscleLoads(entries.map((e) => ({ ...e.exercise, minutes: e.minutes, sets: e.sets })), 'day');
   return {
     date, kcal: r1(workouts.reduce((s, w) => s + w.kcal, 0)), weightAssumed: workouts.some((w) => w.weightAssumed),
-    ...musclesWorked(workouts.flatMap((w) => w.entries.map((e) => e.exercise))), workouts,
+    ...musclesWorked(entries.map((e) => e.exercise)), muscles, levels: levelsOf(muscles), workouts,
   };
 }
 

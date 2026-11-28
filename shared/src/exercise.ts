@@ -20,6 +20,43 @@ export const EXERCISE_EQUIPMENT = ['NONE', 'DUMBBELLS', 'GYM', 'OTHER'] as const
 export type ExerciseEquipment = (typeof EXERCISE_EQUIPMENT)[number];
 export const EQUIPMENT_LABEL: Record<ExerciseEquipment, string> = { NONE: 'Peso corporal', DUMBBELLS: 'Mancuernas', GYM: 'Gimnasio', OTHER: 'Otro material' };
 
+/**
+ * Movimientos con animación propia (`MoveAnimation` en la web). La clave se deduce del nombre del ejercicio: no hay
+ * columna en la base de datos. Un ejercicio sin clave no enseña animación.
+ */
+export const MOVE_ANIMATIONS = ['pushup', 'squat', 'plank', 'lunge', 'pullup', 'press', 'curl', 'row', 'bridge', 'crunch', 'boxing'] as const;
+export type MoveAnimationId = (typeof MOVE_ANIMATIONS)[number];
+
+/** Nombre normalizado (minúsculas, sin tildes) → animación. Solo ejercicios cuyo gesto ES el de la animación. */
+const ANIMATION_BY_NAME: Record<string, MoveAnimationId> = {
+  flexiones: 'pushup', sentadillas: 'squat', plancha: 'plank', zancadas: 'lunge', dominadas: 'pullup',
+  'press de hombros con mancuernas': 'press', 'curl de biceps con mancuernas': 'curl', 'remo con mancuerna': 'row',
+  'puente de gluteo': 'bridge', abdominales: 'crunch', 'boxeo con saco': 'boxing', 'boxeo sparring': 'boxing',
+};
+
+/** Animación de un ejercicio por su nombre, o null si no tiene. */
+export function animationFor(name: string): MoveAnimationId | null {
+  const key = name.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  return ANIMATION_BY_NAME[key] ?? null;
+}
+
+/** Cuánto se ha trabajado un músculo en un periodo. Lo calcula `services/exercise.ts` (`muscleLoads`). */
+export interface MuscleLoadDTO {
+  muscle: MuscleId;
+  label: string;
+  /** Series: 1 por serie al músculo principal y 0,5 al de apoyo. */
+  sets: number;
+  /** Minutos de cardio que lo implican: enteros si es principal y la mitad si es de apoyo. */
+  cardioMinutes: number;
+  /** Intensidad para pintar el mapa: 0 = nada, 1 = poco, 2 = medio, 3 = mucho. */
+  level: MuscleLevel;
+}
+
+/** Nivel de intensidad de un músculo: 0 sin trabajar · 1 poco · 2 medio · 3 muy trabajado. Lo calcula el backend. */
+export type MuscleLevel = 0 | 1 | 2 | 3;
+/** Nivel por músculo: el contrato que pinta el cuerpo (2D o 3D), igual para Hoy, Semana y la vista previa. */
+export type MuscleLevels = Partial<Record<MuscleId, MuscleLevel>>;
+
 export interface ExerciseDTO {
   id: string;
   name: string;
@@ -32,6 +69,8 @@ export interface ExerciseDTO {
   secondaryMuscles: MuscleId[];
   equipment: ExerciseEquipment;
   videoUrl: string | null;
+  /** Clave de la animación propia del movimiento («Cómo se hace»), o null si no tiene. */
+  animation: MoveAnimationId | null;
   /** ESTIMATED = lo propuso un agente (nombre, tipo, MET y músculos), sin contrastar. */
   source: 'CATALOG' | 'ESTIMATED';
 }
@@ -74,6 +113,10 @@ export interface DayExerciseDTO {
   weightAssumed: boolean;
   primaryMuscles: MuscleId[];
   secondaryMuscles: MuscleId[];
+  /** Los 13 músculos, en el orden de MUSCLES, con sus series, minutos de cardio y nivel del día. */
+  muscles: MuscleLoadDTO[];
+  /** Lo mismo que `muscles[].level`, por id de músculo: lo que pinta el cuerpo. */
+  levels: MuscleLevels;
   workouts: WorkoutDTO[];
 }
 
@@ -107,6 +150,29 @@ export interface RoutineTodayDTO {
 /** Respuesta de `GET /api/exercise/day`: el día de ejercicio más lo que toca según la rutina. */
 export interface ExerciseDayDTO extends DayExerciseDTO {
   routine: RoutineTodayDTO;
+  /** Peso corporal con el que se calcularía HOY una sesión nueva; `assumed` = no hay ninguno anotado (70 kg). */
+  bodyWeight: { kg: number; assumed: boolean };
+}
+
+/** Respuesta de `POST /api/exercise/preview`: lo que saldría de unas entradas, SIN guardar nada. */
+export interface ExercisePreviewDTO {
+  /** En el mismo orden que la petición. */
+  entries: (ExerciseAmount & { exercise: ExerciseDTO; kcal: number })[];
+  kcal: number;
+  bodyWeightKg: number;
+  weightAssumed: boolean;
+  primaryMuscles: MuscleId[];
+  secondaryMuscles: MuscleId[];
+  muscles: MuscleLoadDTO[];
+  levels: MuscleLevels;
+}
+
+/** Un ejercicio que la persona ya ha hecho (últimos 90 días): cuántas veces y la última cantidad, para proponerla. */
+export interface RecentExerciseDTO {
+  exercise: ExerciseDTO;
+  times: number;
+  lastDate: string;
+  last: ExerciseAmount;
 }
 
 /** Reparto de los últimos 7 días por grupo muscular. */
@@ -119,7 +185,9 @@ export interface WeeklyExerciseDTO {
   /** Minutos de los ejercicios de tipo CARDIO (aparte de las series). */
   cardioMinutes: number;
   /** Los 13 músculos, en el orden de MUSCLES. Series: 1 por serie al músculo principal y 0,5 al de apoyo. */
-  muscles: { muscle: MuscleId; label: string; sets: number }[];
+  muscles: MuscleLoadDTO[];
+  /** Nivel de la semana por id de músculo (lo mismo que `muscles[].level`): lo que pinta el cuerpo. */
+  levels: MuscleLevels;
   /** El músculo con menos series de la semana; null si no hubo ninguna serie (no hay con qué comparar). */
   leastWorked: MuscleId | null;
   /** Zona orientativa de series semanales por músculo, para pintar la franja. */

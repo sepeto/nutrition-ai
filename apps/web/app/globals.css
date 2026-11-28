@@ -12,6 +12,10 @@
   --k-turn: #52514e; --k-agent: #4a5bd4; --k-llm: #8a8f98; --k-tool: #b8860b; --k-judge: #0f8f86;
   /* Ejercicio: músculo principal, músculo de apoyo y silueta del mapa muscular. */
   --move: #d43d3d; --move2: #f2a59d; --body: #d9d6cd;
+  /* Mapa muscular: músculo sin trabajar y tres niveles de carga (poco, medio, mucho). */
+  --m0: #c8c4b8; --m1: #f3b6ae; --m2: #e4685f; --m3: #c42a2a;
+  /* Figura de las animaciones (lado cercano y lado de detrás) y velo de los paneles. */
+  --fig: #b7b2a5; --fig-far: #928d80; --scrim: rgba(11, 11, 11, 0.42);
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -23,6 +27,8 @@
     --accent: #9085e9; --accent-ink: #0d0d0d; --bubble: #2b2944;
     --k-turn: #c3c2b7; --k-agent: #7f8cf0; --k-llm: #8a8f98; --k-tool: #d9a72b; --k-judge: #2bb5aa;
     --move: #f0655f; --move2: #8f3d38; --body: #3b3a36;
+    --m0: #4d4b45; --m1: #7a3834; --m2: #c04f49; --m3: #ff7a70;
+    --fig: #8d8a80; --fig-far: #5c5a53; --scrim: rgba(0, 0, 0, 0.6);
   }
 }
 
@@ -54,4 +60,31 @@ button:disabled { cursor: default; opacity: 0.5; }
   .seg { @apply inline-flex flex-wrap gap-0.5 rounded-[10px] bg-surface2 p-[3px]; }
   .seg > button { @apply rounded-lg px-3 py-1.5 text-[13.5px] font-semibold text-ink2; }
   .seg > button[aria-pressed="true"] { @apply bg-surface text-ink shadow-[0_0_0_1px_var(--line)]; }
+}
+
+/* ── Ejercicio: paneles, avisos y animaciones ─────────────────────────────── */
+.ex-scope :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@layer components {
+  /* Botones con objetivo táctil de 44 px. */
+  .btn-lg { @apply inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-line bg-surface px-4 text-[14.5px] font-semibold; }
+  .btn-lg.btn-primary { @apply border-transparent bg-accent text-accent-ink; }
+  .icon-btn { @apply inline-grid h-11 w-11 flex-none place-items-center rounded-full border border-line bg-surface2 text-[18px] font-bold leading-none; }
+  .pill { @apply inline-flex min-h-11 items-center whitespace-nowrap rounded-full border border-line bg-surface px-3.5 text-[13.5px] font-semibold text-ink2; }
+  .pill[aria-pressed="true"] { @apply border-transparent bg-accent text-accent-ink; }
+}
+.muscle { transition: fill 0.35s ease; cursor: pointer; }
+.sheet-scrim { animation: sheet-fade 0.18s ease-out both; }
+.sheet-panel { animation: sheet-up 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.toast { animation: sheet-up 0.2s ease-out both; }
+@keyframes sheet-fade { from { opacity: 0; } }
+@keyframes sheet-up { from { opacity: 0; transform: translateY(24px); } }
+/* Animaciones de movimientos: cada articulación gira con sus fotogramas (los genera MoveAnimation). */
+.mv-joint { animation-duration: var(--mv-s, 3s); animation-timing-function: linear; animation-iteration-count: infinite; }
+.mv-paused .mv-joint { animation-play-state: paused; }
+.mv-still { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .sheet-scrim, .sheet-panel, .toast { animation: none; }
+  .muscle { transition: none; }
+  .mv-anim, .mv-pause { display: none; }
+  .mv-still { display: block; }
 }

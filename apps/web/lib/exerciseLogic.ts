@@ -1,7 +1,8 @@
-// Lógica pura de la sección «Ejercicio»: textos de cantidades y músculos, ejercicios del catálogo por músculo,
-// escala de las barras de la semana y el borrador del editor de rutina (filas ↔ cuerpo del PUT). Sin React, con tests.
+// Lógica pura de la sección «Ejercicio»: textos de cantidades y músculos, escala de las barras de la semana, el
+// borrador del editor de rutina (filas ↔ cuerpo del PUT) y lo del panel «Añadir ejercicio» (filtros del selector,
+// atajos, cantidad de partida, pasos de − y +). Sin React, con tests.
 // Aquí no se calcula ni una kcal: eso lo hace `services/` y la web lo pinta.
-import { MUSCLE_LABEL, type ExerciseAmount, type ExerciseDTO, type MuscleId, type RoutineDTO, type RoutineInput, type WorkoutDTO } from '@nutrition/shared';
+import { MUSCLE_LABEL, type ExerciseAmount, type ExerciseDTO, type MuscleId, type MuscleLevels, type RoutineDTO, type RoutineInput, type WorkoutDTO } from '@nutrition/shared';
 
 const es = (n: number, digits = 1) => n.toLocaleString('es-ES', { maximumFractionDigits: digits });
 
@@ -24,28 +25,6 @@ export function muscleNames(ids: readonly MuscleId[]): string {
   return `${names.slice(0, -1).join(', ')} y ${names.at(-1)}`;
 }
 
-export interface MuscleExercise {
-  exercise: ExerciseDTO;
-  /** `primary`: es uno de sus músculos principales; `secondary`: solo de apoyo. */
-  role: 'primary' | 'secondary';
-}
-
-/** Ejercicios del catálogo que trabajan un músculo: primero los que lo tienen de principal, por nombre. */
-export function exercisesForMuscle(catalog: readonly ExerciseDTO[], muscle: MuscleId, limit = 8): MuscleExercise[] {
-  const byName = (a: ExerciseDTO, b: ExerciseDTO) => a.name.localeCompare(b.name, 'es');
-  const primary = catalog.filter((e) => e.primaryMuscles.includes(muscle)).sort(byName);
-  const secondary = catalog.filter((e) => !e.primaryMuscles.includes(muscle) && e.secondaryMuscles.includes(muscle)).sort(byName);
-  return [...primary.map((exercise) => ({ exercise, role: 'primary' as const })), ...secondary.map((exercise) => ({ exercise, role: 'secondary' as const }))].slice(0, limit);
-}
-
-/** Busca en el catálogo sin distinguir mayúsculas ni tildes. Sin texto devuelve los primeros. */
-export function searchExercises(catalog: readonly ExerciseDTO[], query: string, limit = 8): ExerciseDTO[] {
-  const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-  const q = norm(query);
-  const sorted = [...catalog].sort((a, b) => a.name.localeCompare(b.name, 'es'));
-  return (q ? sorted.filter((e) => norm(e.name).includes(q)) : sorted).slice(0, limit);
-}
-
 /**
  * Escala de las barras de la semana (en % del ancho): caben la franja de referencia con algo de aire y la barra
  * más larga. Devuelve dónde empieza y cuánto ocupa la franja, y una función para el ancho de cada barra.
@@ -64,12 +43,6 @@ export function workoutTitle(w: Pick<WorkoutDTO, 'source' | 'entries'>): string 
 }
 
 export const WORKOUT_SOURCE: Record<WorkoutDTO['source'], string> = { TEXT: 'por el chat', ROUTINE: 'rutina', MANUAL: 'a mano' };
-
-/** Siguiente valor al tocar − o + en una corrección: los minutos van de 5 en 5; series y repeticiones, de 1 en 1. Mínimo 1. */
-export function stepAmount(field: 'minutes' | 'sets' | 'reps', value: number, dir: 1 | -1): number {
-  const step = field === 'minutes' ? 5 : 1;
-  return Math.max(1, value + dir * step);
-}
 
 // ── Editor de rutina ─────────────────────────────────────────────────────────
 
@@ -98,6 +71,17 @@ export function newRoutineRow(weekday: number, exercise: ExerciseDTO, key: strin
     ? { key, weekday, exercise, minutes: '30', sets: '', reps: '', weightKg: '' }
     : { key, weekday, exercise, minutes: '', sets: '3', reps: '12', weightKg: '' };
 }
+
+/** La cantidad de una fila como números (lo no escrito o no válido, null), para los controles y la vista previa. */
+export function rowAmount(r: RoutineRow): ExerciseAmount {
+  const n = (t: string) => { const v = Number(t.trim().replace(',', '.')); return t.trim() && Number.isFinite(v) && v > 0 ? v : null; };
+  return r.exercise.kind === 'CARDIO'
+    ? { minutes: n(r.minutes), sets: null, reps: null, weightKg: null }
+    : { minutes: null, sets: n(r.sets), reps: n(r.reps), weightKg: n(r.weightKg) };
+}
+
+/** La fila con una cantidad nueva (la que devuelven los controles). */
+export const withAmount = (r: RoutineRow, a: ExerciseAmount): RoutineRow => ({ ...r, minutes: str(a.minutes), sets: str(a.sets), reps: str(a.reps), weightKg: str(a.weightKg) });
 
 /** Las filas de cada día, de lunes (índice 0) a domingo (6), en el orden en que están. */
 export function groupByWeekday<T extends { weekday: number }>(items: readonly T[]): T[][] {
@@ -141,4 +125,119 @@ export function rowsToRoutineInput(name: string, rows: readonly RoutineRow[]): {
     }
   }
   return { ok: true, input: { name: title, items } };
+}
+
+// ── Panel «Añadir ejercicio» ─────────────────────────────────────────────────
+
+/** Filtros rápidos del selector: dónde o con qué se hace. */
+export const PLACE_FILTERS = [
+  { id: 'home', label: 'En casa' },
+  { id: 'dumbbells', label: 'Mancuernas' },
+  { id: 'gym', label: 'Gimnasio' },
+  { id: 'cardio', label: 'Cardio' },
+] as const;
+export type PlaceFilter = (typeof PLACE_FILTERS)[number]['id'];
+
+const inPlace = (e: ExerciseDTO, place: PlaceFilter) =>
+  place === 'cardio' ? e.kind === 'CARDIO' : place === 'home' ? e.equipment === 'NONE' : place === 'dumbbells' ? e.equipment === 'DUMBBELLS' : e.equipment === 'GYM';
+
+const normalize = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+
+/**
+ * Lista del selector: por texto (sin tildes ni mayúsculas), material y músculo, todo a la vez. Con músculo, primero
+ * los que lo tienen de principal; después, por nombre.
+ */
+export function filterExercises(catalog: readonly ExerciseDTO[], f: { query?: string; place?: PlaceFilter | null; muscle?: MuscleId | null }): ExerciseDTO[] {
+  const words = normalize(f.query ?? '').split(/\s+/).filter(Boolean);
+  const rank = (e: ExerciseDTO) => (f.muscle && e.primaryMuscles.includes(f.muscle) ? 0 : 1);
+  return catalog
+    .filter((e) => {
+      const name = normalize(e.name);
+      return words.every((w) => name.includes(w))
+        && (!f.place || inPlace(e, f.place))
+        && (!f.muscle || e.primaryMuscles.includes(f.muscle) || e.secondaryMuscles.includes(f.muscle));
+    })
+    .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, 'es'));
+}
+
+/** Un ejercicio se mide en minutos (cardio), en series × segundos (isométrico) o en series × repeticiones. */
+export type AmountMode = 'minutes' | 'hold' | 'reps';
+export const amountMode = (e: Pick<ExerciseDTO, 'kind' | 'secondsPerRep'>): AmountMode => (e.kind === 'CARDIO' ? 'minutes' : e.secondsPerRep === 1 ? 'hold' : 'reps');
+
+export interface AmountPreset { label: string; minutes: number | null; sets: number | null; reps: number | null }
+/** Atajos de cantidad de cada modo. */
+export const AMOUNT_PRESETS: Record<AmountMode, AmountPreset[]> = {
+  minutes: [15, 30, 45, 60].map((minutes) => ({ label: `${minutes} min`, minutes, sets: null, reps: null })),
+  reps: ([[3, 10], [3, 15], [4, 12]] as const).map(([sets, reps]) => ({ label: `${sets} × ${reps}`, minutes: null, sets, reps })),
+  hold: ([[3, 30], [3, 45], [3, 60]] as const).map(([sets, reps]) => ({ label: `${sets} × ${reps} s`, minutes: null, sets, reps })),
+};
+
+/**
+ * Cantidad de partida al elegir un ejercicio: lo último que hizo esa persona con él, si lo hay y encaja con su tipo;
+ * si no, 30 min de cardio, 3 × 30 s en isométricos o 3 × 12.
+ */
+export function defaultAmount(exercise: ExerciseDTO, last?: ExerciseAmount | null): ExerciseAmount {
+  const mode = amountMode(exercise);
+  if (mode === 'minutes') return { minutes: last?.minutes ?? 30, sets: null, reps: null, weightKg: null };
+  if (last?.sets != null && last.reps != null) return { minutes: null, sets: last.sets, reps: last.reps, weightKg: last.weightKg ?? null };
+  return { minutes: null, sets: 3, reps: mode === 'hold' ? 30 : 12, weightKg: null };
+}
+
+/** Topes de cada campo (dentro de los que valida el servidor) y su paso al tocar − o +. */
+const LIMITS = { minutes: { min: 1, max: 600, step: 5 }, sets: { min: 1, max: 30, step: 1 }, reps: { min: 1, max: 300, step: 1 }, weightKg: { min: 0, max: 400, step: 2.5 } } as const;
+export type AmountField = keyof typeof LIMITS;
+
+/**
+ * Siguiente valor al tocar − o + en el panel. Los minutos van de 5 en 5 (a múltiplos de 5), los segundos de un
+ * isométrico también, y la carga de 2,5 en 2,5 kg; bajar la carga hasta 0 la quita (null).
+ */
+export function nudge(field: AmountField, value: number | null, dir: 1 | -1, hold = false): number | null {
+  const { min, max } = LIMITS[field];
+  const step = field === 'reps' && hold ? 5 : LIMITS[field].step;
+  if (field === 'weightKg') {
+    const next = (value ?? 0) + dir * step;
+    return next <= 0 ? null : Math.min(max, next);
+  }
+  const current = value ?? min;
+  const snapped = dir > 0 ? Math.floor(current / step) * step + step : Math.ceil(current / step) * step - step;
+  return Math.min(max, Math.max(min, snapped));
+}
+
+/** Lo tecleado en un campo de cantidad → número dentro de sus topes, o null si no vale (la carga vacía es «sin carga»). */
+export function parseAmount(field: AmountField, text: string): number | null {
+  const n = Number(text.trim().replace(',', '.'));
+  if (!text.trim() || !Number.isFinite(n)) return null;
+  const { min, max } = LIMITS[field];
+  const v = field === 'weightKg' || field === 'minutes' ? Math.round(n * 10) / 10 : Math.round(n);
+  if (field === 'weightKg' && v <= 0) return null;
+  return Math.min(max, Math.max(min, v));
+}
+
+/** Entrada para la API (`CatalogEntryInput`) a partir de un ejercicio y su cantidad. */
+export function toEntryInput(exercise: Pick<ExerciseDTO, 'id'>, a: ExerciseAmount): { exerciseId: string; minutes?: number; sets?: number; reps?: number; weightKg?: number } {
+  return a.minutes != null
+    ? { exerciseId: exercise.id, minutes: a.minutes }
+    : { exerciseId: exercise.id, sets: a.sets ?? 1, reps: a.reps ?? 1, ...(a.weightKg ? { weightKg: a.weightKg } : {}) };
+}
+
+/** Series con coma decimal solo si hace falta: 3 · 1,5. */
+export const setsText = (n: number) => n.toLocaleString('es-ES', { maximumFractionDigits: 1 });
+
+/** Etiqueta de un músculo al tocarlo: «3 series hoy», «60 min de cardio esta semana», o que no se ha trabajado. */
+export function loadText(load: { sets: number; cardioMinutes: number }, scope: 'day' | 'week'): string {
+  const when = scope === 'day' ? 'hoy' : 'esta semana';
+  const parts = [
+    load.sets > 0 ? `${setsText(load.sets)} ${load.sets === 1 ? 'serie' : 'series'}` : '',
+    load.cardioMinutes > 0 ? `${setsText(load.cardioMinutes)} min de cardio` : '',
+  ].filter(Boolean);
+  return parts.length ? `${parts.join(' y ')} ${when}` : `Sin trabajar ${when}`;
+}
+
+export const LEVEL_LABEL = ['Sin trabajar', 'Poco', 'Medio', 'Mucho'] as const;
+/** Niveles para la mini figura de un ejercicio suelto: principales fuerte, de apoyo suave. Solo es cómo se pinta. */
+export function exerciseLevels(e: Pick<ExerciseDTO, 'primaryMuscles' | 'secondaryMuscles'>): MuscleLevels {
+  const out: MuscleLevels = {};
+  for (const m of e.secondaryMuscles) out[m] = 1;
+  for (const m of e.primaryMuscles) out[m] = 3;
+  return out;
 }

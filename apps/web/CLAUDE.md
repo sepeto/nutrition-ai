@@ -13,17 +13,32 @@ Móvil primero. Una sola página con cuatro pestañas (Chat · Hoy · Ejercicio 
 - `components/AccountMenu.tsx` — menú de cuenta (cambiar contraseña, cerrar sesión).
 - `components/SettingsView.tsx` — Ajustes: lista → sección → volver. Para todos: «Mi ficha y objetivos» (`ProfileCard`), «Mi rutina»
   (`RoutineEditor`), «Mis comidas habituales» (con «Registrar ahora») y «Mis raciones habituales» (solo lectura). Solo admin (`useMe`): Modelos y Monitor.
-- `components/ExerciseView.tsx` — pestaña «Ejercicio»: kcal y mapa muscular del día, rutina de hoy (botón «Hecho» →
-  `POST /api/exercise/routine/confirm`, sin modelo), sesiones del día y semana (barras CSS de series por músculo con la franja
-  `setsReference`). Tocar un músculo o una barra lista ejercicios del catálogo. La rutina mostrada es siempre la de HOY.
-- `components/MuscleMap.tsx` — figura de frente y de espaldas en SVG (lienzo 200 × 400, trazados de `docs/propuesta-salud-integral.html`).
-  Principales `--move`, de apoyo `--move2`, silueta `--body` (tokens en `globals.css`, claro y oscuro). Lista de texto debajo.
-- `components/WorkoutCard.tsx` — tarjeta de sesión de ejercicio, **la misma** en el chat (artefacto `workout`, `WorkoutCardById`) y en Ejercicio:
-  corrección en línea de minutos/series/repeticiones (`PATCH /api/exercise/entries/:id`) y borrado.
+- `components/ExerciseView.tsx` — pestaña «Ejercicio», en este orden: kcal y cuerpo (conmutador Hoy/Semana fuera de la figura),
+  aviso de peso sin anotar (`WeightNudge`), sesiones del día, rutina de hoy («Hecho» → `POST /api/exercise/routine/confirm`;
+  «Editar rutina» / «Crear mi rutina» abren `RoutineEditor` en un panel), semana, y el único botón principal fijo abajo
+  («+ Añadir ejercicio»). Tocar un músculo enseña su carga y «Ver ejercicios» abre el panel filtrado por él.
+- `components/BodyFigure.tsx` — **único punto por el que se pinta el cuerpo** (`{ levels, selected, onSelect, size? }`). Hoy
+  delega en `MuscleMap`; el cuerpo 3D (`Body3D.tsx`, `lib/body3d/`) se enchufa aquí sin tocar las vistas.
+- `components/MuscleMap.tsx` — figura 2D de frente y de espaldas (trazados en `lib/muscleShapes.ts`, medio cuerpo espejado).
+  Pinta los niveles 0-3 que da la API (`--m0`…`--m3`); también `MuscleMini` (listas), `MuscleLegend` y `LevelDot`.
+- `components/AddExerciseSheet.tsx` — panel «Añadir ejercicio» en dos pasos: `ExercisePicker` (buscador con foco, filtros
+  En casa · Mancuernas · Gimnasio · Cardio y por músculo, «lo que sueles hacer» de `/api/exercise/recent`) y cantidades
+  (`AmountControls`: atajos, − / + grandes, carga opcional). Cuerpo y kcal en vivo con `usePreview` (`POST /api/exercise/preview`,
+  220 ms de espera). Encadena varios («Añadir otro»). Lo reutilizan la pestaña, la tarjeta de sesión y el editor de rutina
+  (cada uno pasa su `submit`).
+- `components/Sheet.tsx` — panel modal (hoja inferior en móvil, ventana en escritorio): foco atrapado, Esc, pila de paneles.
+- `components/Toast.tsx` — avisos con «Deshacer» (`toast`, `toastError`, `ToastHost` montado en `page.tsx`). Sustituyen a `confirm()`.
+- `components/MoveAnimation.tsx` + `lib/moveFrames.ts` — «vídeos» propios: figura articulada de perfil en SVG, poses resueltas
+  con cinemática inversa y emitidas como `@keyframes` CSS; músculos que trabajan en rojo, pausa, y con
+  `prefers-reduced-motion` dos posiciones fijas. Se asocian por `ExerciseDTO.animation` (11 movimientos). `ExerciseInfo.tsx` es
+  el panel «Cómo se hace» (animación, claves de técnica y músculos); sin animación enseña solo los músculos.
+- `components/WorkoutCard.tsx` — tarjeta de sesión, **la misma** en el chat (`WorkoutCardById`) y en Ejercicio: corregir en
+  línea (PATCH agrupado), quitar un ejercicio, añadir otro y eliminar; todo con «Deshacer», sin confirmaciones.
 - `components/EnergyCard.tsx` — «Balance del día» en Hoy (`DayDTO.energy`); con `energy.missing`, aviso con enlace a la ficha.
-- `components/RoutineEditor.tsx` — Ajustes → Mi rutina: por día, ejercicios del catálogo (buscador), cantidad y carga; guarda entera con PUT.
-- `lib/exerciseLogic.ts` — lo puro de Ejercicio: textos de cantidades y músculos, catálogo por músculo, escala de las barras y
-  filas del editor ↔ cuerpo del PUT. Con tests.
+- `components/RoutineEditor.tsx` — rutina semanal (Ajustes → Mi rutina y panel desde Ejercicio): por día, ejercicios con el
+  mismo panel de añadir, kcal y músculos del día por `/preview`; guarda entera con PUT y puede borrarse (con «Deshacer»).
+- `lib/exerciseLogic.ts` — lo puro de Ejercicio: textos, filtros del catálogo, atajos y pasos de cantidad, valores por
+  defecto (lo último hecho), filas del editor ↔ cuerpo del PUT. Con tests (también `moveFrames` y `muscleShapes`).
 - `components/ChatView.tsx` — conversación, fotos y artefactos (tarjetas, respuestas rápidas, propuestas de regla). Sobre la caja,
   los chips de «lo de siempre» (`GET /api/meals/usual`): un toque registra la comida sin modelo (`repeatMeal` en `lib/api.ts`).
   Se ocultan al escribir, con fotos, grabando o con un mensaje en curso (`usualChips` en `lib/chatLogic.ts`).
@@ -55,7 +70,11 @@ Móvil primero. Una sola página con cuatro pestañas (Chat · Hoy · Ejercicio 
 - La web no calcula nutrición: pinta lo que devuelve la API.
 - Tras escribir no se toca el estado local: el backend anuncia el cambio por `/api/events` y SWR recarga.
   Si añades un endpoint de lectura, apúntalo en `AFFECTED` (`lib/api.ts`).
-- La web tampoco calcula ejercicio: kcal, músculos, series y balance vienen de `/api/exercise/*` y de `DayDTO`.
+- La web tampoco calcula ejercicio: kcal, músculos, niveles de carga, series y balance vienen de `/api/exercise/*` y de `DayDTO`.
+  Lo que aún no está guardado se pregunta a `POST /api/exercise/preview`.
+- Las escrituras de Ejercicio van con `sendExercise` (`lib/api.ts`): además del aviso por `/api/events`, revalida al terminar
+  para que el cambio se vea al momento. Sigue sin tocarse el estado local.
+- Nada destructivo en Ejercicio pide confirmación: se hace y se ofrece «Deshacer».
 - Colores de macro fijos en toda la app: proteína azul, hidratos naranja, grasa verde, calorías violeta. El ejercicio es rojo (`--move`).
   El texto nunca lleva el color de la serie; el color va en el punto o la barra de al lado.
 - Un solo eje por gráfico. Calorías y gramos van en gráficos separados.

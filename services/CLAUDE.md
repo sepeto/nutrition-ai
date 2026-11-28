@@ -47,3 +47,14 @@ dashboard pasan por la misma función.
 
 Tests: `tests/nutrition.test.ts`, `tests/exercise.test.ts` y `tests/quality.test.ts` (puros), `tests/quality.integration.test.ts` y `tests/meals.integration.test.ts`,
 `tests/usual.integration.test.ts`, `tests/workouts.integration.test.ts` (PostgreSQL real).
+
+## Ejercicio apuntado desde la web
+
+- `exercise.ts`: `muscleLoads(entries, 'day' | 'week')` y `levelsOf` dan la carga por músculo y su NIVEL 0-3 (`LOAD_LEVELS`:
+  día 3 / 6, semana 5 / 10 series equivalentes; solo para el color, 10 min de cardio cuentan como una serie,
+  `CARDIO_MINUTES_PER_SET`). La web no decide el nivel.
+- `workouts.ts`: `previewWorkout` (sin guardar), `logManualWorkout` (fecha de hoy a `MANUAL_BACKDATE_DAYS` atrás, nunca
+  futura; idempotencia con prefijo `manual:<usuario>:`), `addWorkoutEntry`, `deleteWorkoutEntry` (la última marca la sesión
+  como borrada), `restoreWorkout` y `recentExercises` (90 días, sin tabla nueva). Desde la web no se crean ejercicios fuera
+  del catálogo: eso sigue siendo del chat.
+- `routines.ts`: `deleteRoutine`.

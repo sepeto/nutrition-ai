@@ -135,6 +135,24 @@ export const LogWorkoutInputSchema = z.object({
 });
 export type LogWorkoutInput = z.input<typeof LogWorkoutInputSchema>;
 
+/** Una entrada elegida en la web: siempre un ejercicio del catálogo (por id) y su cantidad. */
+export const CatalogEntryInputSchema = z.object({ exerciseId: z.string().min(1), ...amountShape })
+  .refine(isValidAmount, { message: AMOUNT_MESSAGE });
+export type CatalogEntryInput = z.input<typeof CatalogEntryInputSchema>;
+
+/** `POST /api/exercise/preview`: entradas a calcular sin guardar (puede ir vacío: todo a cero). */
+export const ExercisePreviewInputSchema = z.object({ entries: z.array(CatalogEntryInputSchema).max(30) });
+export type ExercisePreviewInput = z.input<typeof ExercisePreviewInputSchema>;
+
+/** `POST /api/exercise/workouts`: sesión apuntada a mano. `date`: hoy si falta; como mucho 6 días atrás, nunca futuro. */
+export const ManualWorkoutInputSchema = z.object({
+  entries: z.array(CatalogEntryInputSchema).min(1).max(30),
+  date: DateSchema.optional(),
+  note: z.string().max(300).optional(),
+  clientRequestId: z.string().min(1).max(120).optional(),
+});
+export type ManualWorkoutInput = z.input<typeof ManualWorkoutInputSchema>;
+
 /** Corrección de una entrada: solo lo que cambia. Dar minutos borra series/reps y al revés. `weightKg: null` quita la carga. */
 export const UpdateWorkoutEntryInputSchema = z.object(amountShape)
   .refine((a) => Object.values(a).some((v) => v !== undefined), { message: 'No hay nada que cambiar' });

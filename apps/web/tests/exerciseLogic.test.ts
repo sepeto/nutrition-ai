@@ -1,14 +1,14 @@
-// Lógica pura de la sección Ejercicio: textos de cantidades y músculos, catálogo por músculo, escala de barras
-// y el paso de las filas del editor de rutina al cuerpo del PUT.
+// Lógica pura de la sección Ejercicio: textos de cantidades y músculos, escala de barras, filas del editor de rutina
+// ↔ cuerpo del PUT, y el panel «Añadir ejercicio» (filtros, cantidad de partida, atajos, − y +, entrada para la API).
 import { describe, expect, it } from 'vitest';
-import { RoutineInputSchema, type ExerciseDTO, type RoutineDTO } from '@nutrition/shared';
+import { CatalogEntryInputSchema, RoutineInputSchema, type ExerciseDTO, type RoutineDTO } from '@nutrition/shared';
 import {
-  amountText, exercisesForMuscle, groupByWeekday, muscleNames, newRoutineRow, routineToRows, rowsToRoutineInput, searchExercises, stepAmount,
-  weekBarScale, weekdayName, workoutTitle,
+  AMOUNT_PRESETS, amountMode, amountText, defaultAmount, exerciseLevels, filterExercises, groupByWeekday, loadText, muscleNames, newRoutineRow, nudge, parseAmount,
+  routineToRows, rowAmount, rowsToRoutineInput, toEntryInput, weekBarScale, weekdayName, withAmount, workoutTitle,
 } from '../lib/exerciseLogic';
 
 const ex = (over: Partial<ExerciseDTO> & { id: string; name: string }): ExerciseDTO => ({
-  kind: 'STRENGTH', met: 5, secondsPerRep: 3, primaryMuscles: [], secondaryMuscles: [], equipment: 'NONE', videoUrl: null, source: 'CATALOG', ...over,
+  kind: 'STRENGTH', met: 5, secondsPerRep: 3, primaryMuscles: [], secondaryMuscles: [], equipment: 'NONE', videoUrl: null, animation: null, source: 'CATALOG', ...over,
 });
 const flexiones = ex({ id: 'f', name: 'Flexiones', primaryMuscles: ['pecho', 'triceps'], secondaryMuscles: ['hombros'] });
 const press = ex({ id: 'p', name: 'Press de hombros', primaryMuscles: ['hombros'], secondaryMuscles: ['triceps'], equipment: 'DUMBBELLS' });
@@ -40,19 +40,89 @@ describe('textos', () => {
   });
 });
 
-describe('catálogo', () => {
-  it('por músculo: primero los que lo tienen de principal, luego los de apoyo', () => {
-    expect(exercisesForMuscle(catalog, 'hombros').map((e) => [e.exercise.name, e.role])).toEqual([
-      ['Boxeo', 'primary'], ['Press de hombros', 'primary'], ['Flexiones', 'secondary'],
-    ]);
-    expect(exercisesForMuscle(catalog, 'hombros', 2)).toHaveLength(2);
-    expect(exercisesForMuscle(catalog, 'gemelos')).toEqual([]);
+describe('selector de ejercicios', () => {
+  const curl = ex({ id: 'c', name: 'Curl de bíceps', primaryMuscles: ['biceps'], equipment: 'DUMBBELLS' });
+  const banca = ex({ id: 'pb', name: 'Press de banca', primaryMuscles: ['pecho'], secondaryMuscles: ['hombros'], equipment: 'GYM' });
+  const all = [...catalog, curl, banca];
+
+  it('busca sin tildes ni mayúsculas y por varias palabras', () => {
+    expect(filterExercises(all, { query: 'BICEPS' }).map((e) => e.name)).toEqual(['Curl de bíceps']);
+    expect(filterExercises(all, { query: 'press hombros' }).map((e) => e.name)).toEqual(['Press de hombros']);
+    expect(filterExercises(all, {}).map((e) => e.name)).toEqual(['Boxeo', 'Curl de bíceps', 'Flexiones', 'Plancha', 'Press de banca', 'Press de hombros']);
+    expect(filterExercises(all, { query: 'zzz' })).toEqual([]);
   });
 
-  it('buscador sin tildes ni mayúsculas', () => {
-    expect(searchExercises(catalog, 'PRESS').map((e) => e.name)).toEqual(['Press de hombros']);
-    expect(searchExercises(catalog, '').map((e) => e.name)).toEqual(['Boxeo', 'Flexiones', 'Plancha', 'Press de hombros']);
-    expect(searchExercises(catalog, 'zzz')).toEqual([]);
+  it('filtros: en casa, mancuernas, gimnasio y cardio; se combinan con el músculo', () => {
+    expect(filterExercises(all, { place: 'home' }).map((e) => e.name)).toEqual(['Boxeo', 'Flexiones', 'Plancha']);
+    expect(filterExercises(all, { place: 'dumbbells' }).map((e) => e.name)).toEqual(['Curl de bíceps', 'Press de hombros']);
+    expect(filterExercises(all, { place: 'gym' }).map((e) => e.name)).toEqual(['Press de banca']);
+    expect(filterExercises(all, { place: 'cardio' }).map((e) => e.name)).toEqual(['Boxeo']);
+    // Por músculo: primero los que lo tienen de principal, luego los de apoyo.
+    expect(filterExercises(all, { muscle: 'hombros' }).map((e) => e.name)).toEqual(['Boxeo', 'Press de hombros', 'Flexiones', 'Press de banca']);
+    expect(filterExercises(all, { muscle: 'hombros', place: 'gym' }).map((e) => e.name)).toEqual(['Press de banca']);
+    expect(filterExercises(all, { muscle: 'gemelos' })).toEqual([]);
+  });
+
+  it('mini figura: principales fuerte y de apoyo suave', () => {
+    expect(exerciseLevels(flexiones)).toEqual({ pecho: 3, triceps: 3, hombros: 1 });
+  });
+});
+
+describe('cantidad en el panel', () => {
+  const none = { minutes: null, sets: null, reps: null, weightKg: null };
+
+  it('cómo se mide cada ejercicio y de qué cantidad se parte', () => {
+    expect([boxeo, plancha, flexiones].map(amountMode)).toEqual(['minutes', 'hold', 'reps']);
+    expect(defaultAmount(boxeo)).toEqual({ ...none, minutes: 30 });
+    expect(defaultAmount(flexiones)).toEqual({ ...none, sets: 3, reps: 12 });
+    expect(defaultAmount(plancha)).toEqual({ ...none, sets: 3, reps: 30 });
+    // Lo último que hizo esa persona, si encaja con el tipo de ejercicio.
+    expect(defaultAmount(flexiones, { ...none, sets: 4, reps: 20, weightKg: 5 })).toEqual({ ...none, sets: 4, reps: 20, weightKg: 5 });
+    expect(defaultAmount(boxeo, { ...none, minutes: 45 })).toEqual({ ...none, minutes: 45 });
+    expect(defaultAmount(flexiones, { ...none, minutes: 10 })).toEqual({ ...none, sets: 3, reps: 12 });
+    expect(AMOUNT_PRESETS.reps.map((p) => p.label)).toEqual(['3 × 10', '3 × 15', '4 × 12']);
+    expect(AMOUNT_PRESETS.minutes.map((p) => p.minutes)).toEqual([15, 30, 45, 60]);
+  });
+
+  it('− y +: minutos y segundos de 5 en 5, series de 1 en 1, carga de 2,5 en 2,5 y nunca fuera de rango', () => {
+    expect(nudge('minutes', 30, 1)).toBe(35);
+    expect(nudge('minutes', 32, 1)).toBe(35);
+    expect(nudge('minutes', 32, -1)).toBe(30);
+    expect(nudge('minutes', 3, -1)).toBe(1);
+    expect(nudge('sets', 3, -1)).toBe(2);
+    expect(nudge('sets', 1, -1)).toBe(1);
+    expect(nudge('reps', 12, 1)).toBe(13);
+    expect(nudge('reps', 30, 1, true)).toBe(35);
+    expect(nudge('weightKg', null, 1)).toBe(2.5);
+    expect(nudge('weightKg', 2.5, -1)).toBeNull();
+    expect(nudge('weightKg', 400, 1)).toBe(400);
+    expect(nudge('sets', 30, 1)).toBe(30);
+  });
+
+  it('lo tecleado: coma decimal, topes y vacío', () => {
+    expect(parseAmount('reps', '15')).toBe(15);
+    expect(parseAmount('reps', '0')).toBe(1);
+    expect(parseAmount('sets', '999')).toBe(30);
+    expect(parseAmount('weightKg', '12,5')).toBe(12.5);
+    expect(parseAmount('weightKg', '0')).toBeNull();
+    expect(parseAmount('minutes', '')).toBeNull();
+    expect(parseAmount('minutes', 'abc')).toBeNull();
+  });
+
+  it('entrada para la API: válida para el esquema del servidor', () => {
+    const strength = toEntryInput(flexiones, { ...none, sets: 3, reps: 15, weightKg: 10 });
+    const cardio = toEntryInput(boxeo, { ...none, minutes: 60, weightKg: 5 });
+    expect(strength).toEqual({ exerciseId: 'f', sets: 3, reps: 15, weightKg: 10 });
+    expect(cardio).toEqual({ exerciseId: 'b', minutes: 60 });
+    expect(toEntryInput(flexiones, { ...none, sets: 3, reps: 15 })).toEqual({ exerciseId: 'f', sets: 3, reps: 15 });
+    for (const e of [strength, cardio]) expect(CatalogEntryInputSchema.safeParse(e).success).toBe(true);
+  });
+
+  it('etiqueta de un músculo: series, cardio o sin trabajar', () => {
+    expect(loadText({ sets: 3, cardioMinutes: 0 }, 'day')).toBe('3 series hoy');
+    expect(loadText({ sets: 1, cardioMinutes: 0 }, 'day')).toBe('1 serie hoy');
+    expect(loadText({ sets: 1.5, cardioMinutes: 60 }, 'week')).toBe('1,5 series y 60 min de cardio esta semana');
+    expect(loadText({ sets: 0, cardioMinutes: 0 }, 'week')).toBe('Sin trabajar esta semana');
   });
 });
 
@@ -67,12 +137,6 @@ describe('barras de la semana', () => {
     expect(weekBarScale(0, { min: 0, max: 0 }).width(0)).toBe(0);
   });
 
-  it('pasos de corrección: minutos de 5 en 5, series de 1 en 1, nunca menos de 1', () => {
-    expect(stepAmount('minutes', 30, 1)).toBe(35);
-    expect(stepAmount('minutes', 3, -1)).toBe(1);
-    expect(stepAmount('sets', 3, -1)).toBe(2);
-    expect(stepAmount('reps', 1, -1)).toBe(1);
-  });
 });
 
 describe('editor de rutina', () => {
@@ -102,6 +166,14 @@ describe('editor de rutina', () => {
   it('fila nueva con cantidad de partida según el tipo', () => {
     expect(newRoutineRow(3, boxeo, 'k')).toMatchObject({ weekday: 3, minutes: '30', sets: '', reps: '' });
     expect(newRoutineRow(3, flexiones, 'k')).toMatchObject({ minutes: '', sets: '3', reps: '12', weightKg: '' });
+  });
+
+  it('fila ↔ cantidad en números, para los controles y la vista previa', () => {
+    const row = newRoutineRow(1, flexiones, 'k');
+    expect(rowAmount(row)).toEqual({ minutes: null, sets: 3, reps: 12, weightKg: null });
+    expect(rowAmount({ ...row, reps: '' }).reps).toBeNull();
+    expect(withAmount(row, { minutes: null, sets: 4, reps: 8, weightKg: 12.5 })).toMatchObject({ sets: '4', reps: '8', weightKg: '12,5', minutes: '' });
+    expect(rowAmount(newRoutineRow(1, boxeo, 'c'))).toEqual({ minutes: 30, sets: null, reps: null, weightKg: null });
   });
 
   it('avisa de lo evidente antes de ir al servidor', () => {

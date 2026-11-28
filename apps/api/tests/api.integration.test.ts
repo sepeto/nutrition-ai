@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { InjectOptions } from 'fastify';
 import { prisma } from '@nutrition/database';
 import { auth, catalog, meals, mockSpeechToText, time } from '@nutrition/services';
-import type { ChatMessageDTO, ChatStreamEvent, DayDTO, ExerciseDTO, ExerciseDayDTO, MealDTO, RoutineDTO, UsualMealDTO, WeeklyExerciseDTO, WeeklyQualityDTO, WorkoutDTO } from '@nutrition/shared';
+import type { ChatMessageDTO, ChatStreamEvent, DayDTO, ExerciseDTO, ExerciseDayDTO, ExercisePreviewDTO, MealDTO, RecentExerciseDTO, RoutineDTO, UsualMealDTO, WeeklyExerciseDTO, WeeklyQualityDTO, WorkoutDTO } from '@nutrition/shared';
 import { buildApp } from '../src/app';
 import { resetLoginThrottle } from '../src/lib/auth';
 
@@ -353,6 +353,80 @@ describe('ejercicio', () => {
     expect((await call({ method: 'DELETE', url: `/api/exercise/workouts/${workout.id}` })).json()).toEqual({ deleted: true });
     expect(((await call('/api/day')).json() as DayDTO).exercise.kcal).toBe(0);
     expect((await call(`/api/exercise/workouts/${workout.id}`)).statusCode).toBe(404);
+    // Deshacer el borrado y volver a borrar.
+    expect((await call({ method: 'POST', url: `/api/exercise/workouts/${workout.id}/restore` }, other)).statusCode).toBe(404);
+    expect((await call({ method: 'POST', url: `/api/exercise/workouts/${workout.id}/restore` })).json()).toMatchObject({ id: workout.id });
+    expect((await call({ method: 'DELETE', url: `/api/exercise/workouts/${workout.id}` })).statusCode).toBe(200);
+  });
+
+  it('apuntar a mano: vista previa sin guardar, sesión manual, añadir y quitar ejercicios, recientes y borrar la rutina', async () => {
+    const other = cookieOf(await login(USER.email, 'nueva-clave-456'));
+    const catalog = (await call('/api/exercise/catalog')).json() as ExerciseDTO[];
+    const pushups = catalog.find((e) => e.name === 'Flexiones')!;
+    const boxing = catalog.find((e) => e.name === 'Boxeo con saco')!;
+    expect(pushups.animation).toBe('pushup');
+    expect(boxing.animation).toBe('boxing');
+    expect(catalog.find((e) => e.name === 'Yoga')!.animation).toBeNull();
+
+    // Vista previa: mismas cifras que saldrían al guardar, y no guarda.
+    const preview = await call({ method: 'POST', url: '/api/exercise/preview', payload: { entries: [{ exerciseId: pushups.id, sets: 3, reps: 15 }, { exerciseId: boxing.id, minutes: 60 }] } });
+    expect(preview.statusCode).toBe(200);
+    const p = preview.json() as ExercisePreviewDTO;
+    expect(p).toMatchObject({ kcal: 335.7, weightAssumed: true, bodyWeightKg: 70, primaryMuscles: ['pecho', 'hombros', 'triceps'] });
+    expect(p.entries.map((e) => e.kcal)).toEqual([20.7, 315]);
+    expect(p.muscles.find((m) => m.muscle === 'pecho')).toMatchObject({ sets: 3, cardioMinutes: 30, level: 3 });
+    expect((await call({ method: 'POST', url: '/api/exercise/preview', payload: { entries: [{ exerciseId: 'no-existe', minutes: 5 }] } })).statusCode).toBe(404);
+    expect((await call({ method: 'POST', url: '/api/exercise/preview', payload: { entries: [{ exerciseId: pushups.id, sets: 3 }] } })).statusCode).toBe(400);
+    expect((await app.inject({ method: 'POST', url: '/api/exercise/preview', payload: { entries: [] } })).statusCode).toBe(401);
+    const dayBefore = (await call('/api/exercise/day')).json() as ExerciseDayDTO;
+    expect(dayBefore).toMatchObject({ kcal: 0, workouts: [], bodyWeight: { kg: 70, assumed: true } });
+    expect(dayBefore.muscles).toHaveLength(13);
+    expect(dayBefore.levels).toMatchObject({ pecho: 0, hombros: 0 });
+    expect(p.levels).toMatchObject({ pecho: 3, hombros: 3, gemelos: 0 });
+
+    // Sesión manual, idempotente por clientRequestId.
+    const payload = { clientRequestId: 'panel-test-api-1', entries: [{ exerciseId: pushups.id, sets: 3, reps: 15 }, { exerciseId: boxing.id, minutes: 60 }] };
+    const created = await call({ method: 'POST', url: '/api/exercise/workouts', payload });
+    expect(created.statusCode).toBe(200);
+    const w = created.json() as WorkoutDTO;
+    expect(w).toMatchObject({ source: 'MANUAL', kcal: 335.7, weightAssumed: true });
+    expect(((await call({ method: 'POST', url: '/api/exercise/workouts', payload })).json() as WorkoutDTO).id).toBe(w.id);
+    expect((await call({ method: 'POST', url: '/api/exercise/workouts', payload: { entries: [] } })).statusCode).toBe(400);
+    expect((await call({ method: 'POST', url: '/api/exercise/workouts', payload: { date: time.addDays(time.today('Europe/Madrid'), 2), entries: payload.entries } })).statusCode).toBe(400);
+    expect((await call({ method: 'POST', url: '/api/exercise/workouts', payload: { entries: [{ name: 'Inventado', estimate: { kind: 'CARDIO', met: 5 }, minutes: 5 }] } })).statusCode).toBe(400); // desde la web, solo catálogo
+    const day = (await call('/api/exercise/day')).json() as ExerciseDayDTO;
+    expect(day.muscles.find((m) => m.muscle === 'hombros')).toMatchObject({ sets: 1.5, cardioMinutes: 60, level: 3 });
+    expect(day.levels.hombros).toBe(3);
+    expect(((await call('/api/exercise/week')).json() as WeeklyExerciseDTO).levels).toMatchObject({ hombros: 2, pecho: 2, gemelos: 0 });
+
+    // Añadir un ejercicio, cambiarle la carga y quitar entradas; lo ajeno, 404.
+    const added = await call({ method: 'POST', url: `/api/exercise/workouts/${w.id}/entries`, payload: { exerciseId: pushups.id, sets: 2, reps: 10 } });
+    expect((added.json() as WorkoutDTO).entries).toHaveLength(3);
+    expect((await call({ method: 'POST', url: `/api/exercise/workouts/${w.id}/entries`, payload: { exerciseId: pushups.id, sets: 2, reps: 10 } }, other)).statusCode).toBe(404);
+    const extraId = (added.json() as WorkoutDTO).entries[2]!.id;
+    const loaded = await call({ method: 'PATCH', url: `/api/exercise/entries/${extraId}`, payload: { weightKg: 7.5 } });
+    expect((loaded.json() as WorkoutDTO).entries[2]).toMatchObject({ sets: 2, reps: 10, weightKg: 7.5 });
+    expect((await call({ method: 'DELETE', url: `/api/exercise/entries/${extraId}` }, other)).statusCode).toBe(404);
+    const removed = (await call({ method: 'DELETE', url: `/api/exercise/entries/${extraId}` })).json() as { deleted: boolean; workout: WorkoutDTO | null };
+    expect(removed).toMatchObject({ deleted: true, workout: { id: w.id, kcal: 335.7 } });
+    await call({ method: 'DELETE', url: `/api/exercise/entries/${w.entries[0]!.id}` });
+    const last = (await call({ method: 'DELETE', url: `/api/exercise/entries/${w.entries[1]!.id}` })).json() as { workout: WorkoutDTO | null };
+    expect(last.workout).toBeNull(); // era el último: la sesión se borra
+    expect(((await call('/api/exercise/day')).json() as ExerciseDayDTO).workouts).toEqual([]);
+
+    // Recientes: de las sesiones vivas del propio usuario.
+    expect((await call({ method: 'POST', url: `/api/exercise/workouts/${w.id}/restore` })).statusCode).toBe(200);
+    const recent = (await call('/api/exercise/recent')).json() as RecentExerciseDTO[];
+    expect(recent.find((r) => r.exercise.id === boxing.id)).toMatchObject({ last: { minutes: 60 } });
+    expect((await call('/api/exercise/recent', other)).json()).toEqual([]);
+    await call({ method: 'DELETE', url: `/api/exercise/workouts/${w.id}` });
+
+    // Borrar la rutina de verdad.
+    expect((await call('/api/exercise/routine')).json()).not.toBeNull();
+    expect((await call({ method: 'DELETE', url: '/api/exercise/routine' }, other)).json()).toEqual({ deleted: false });
+    expect((await call({ method: 'DELETE', url: '/api/exercise/routine' })).json()).toEqual({ deleted: true });
+    expect((await call('/api/exercise/routine')).json()).toBeNull();
+    expect(((await call('/api/exercise/day')).json() as ExerciseDayDTO).routine).toMatchObject({ routineName: null, items: [] });
   });
 });
 

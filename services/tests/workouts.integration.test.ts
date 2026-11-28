@@ -122,6 +122,82 @@ describe('sesiones', () => {
   });
 });
 
+describe('apuntar a mano desde la web', () => {
+  let exerciseId: string;
+  let cardioId: string;
+
+  beforeAll(async () => {
+    exerciseId = (await prisma.exerciseCatalog.findUniqueOrThrow({ where: { normalizedName: 'ejercicio de prueba fuerza' } })).id;
+    cardioId = (await prisma.exerciseCatalog.findUniqueOrThrow({ where: { normalizedName: 'ejercicio de prueba cardio' } })).id;
+  });
+
+  it('la vista previa calcula kcal, músculos y carga sin guardar nada', async () => {
+    const before = await prisma.workout.count({ where: { userId } });
+    const p = await workouts.previewWorkout(userId, { entries: [{ exerciseId, sets: 3, reps: 15, weightKg: 10 }, { exerciseId: cardioId, minutes: 60 }] });
+    expect(p).toMatchObject({ kcal: 567.7, bodyWeightKg: 80, weightAssumed: false, primaryMuscles: ['pecho', 'hombros', 'triceps'], secondaryMuscles: ['abdominales'] }); // 23,7 + 6,8 × 80
+    expect(p.entries.map((e) => [e.exercise.id, e.kcal, e.weightKg])).toEqual([[exerciseId, 23.7, 10], [cardioId, 544, null]]);
+    expect(p.muscles.find((m) => m.muscle === 'pecho')).toMatchObject({ sets: 3, level: 2 });
+    expect(p.muscles.find((m) => m.muscle === 'hombros')).toMatchObject({ sets: 1.5, cardioMinutes: 60, level: 3 });
+    expect(p.levels).toMatchObject({ pecho: 2, hombros: 3, triceps: 2, gemelos: 0 });
+    expect(await prisma.workout.count({ where: { userId } })).toBe(before);
+
+    // Sin peso anotado: 70 kg y lo dice. Vacío: todo a cero. Un ejercicio que no existe: 404.
+    expect(await workouts.previewWorkout(otherId, { entries: [{ exerciseId: cardioId, minutes: 60 }] })).toMatchObject({ kcal: 476, bodyWeightKg: 70, weightAssumed: true });
+    expect(await workouts.previewWorkout(userId, { entries: [] })).toMatchObject({ kcal: 0, entries: [], primaryMuscles: [] });
+    await expect(workouts.previewWorkout(userId, { entries: [{ exerciseId: 'no-existe', minutes: 5 }] })).rejects.toThrow(NotFoundError);
+    await expect(workouts.previewWorkout(userId, { entries: [{ exerciseId, minutes: 5, sets: 2, reps: 2 }] })).rejects.toThrow();
+  });
+
+  it('sesión manual: idempotente, en un día pasado de la última semana y nunca en el futuro', async () => {
+    const input = { clientRequestId: 'toque-1', entries: [{ exerciseId, sets: 3, reps: 15 }, { exerciseId: cardioId, minutes: 30 }] };
+    const w = await workouts.logManualWorkout(userId, input);
+    expect(w).toMatchObject({ source: 'MANUAL', localDate: today, kcal: 295.7, weightAssumed: false }); // 23,7 + 272
+    expect((await workouts.logManualWorkout(userId, input)).id).toBe(w.id);
+    // El mismo id de cliente en otro usuario no choca ni devuelve la sesión ajena.
+    const foreign = await workouts.logManualWorkout(otherId, input);
+    expect(foreign.id).not.toBe(w.id);
+
+    const past = time.addDays(today, -3);
+    const old = await workouts.logManualWorkout(userId, { date: past, entries: [{ exerciseId: cardioId, minutes: 10 }] });
+    expect(old.localDate).toBe(past);
+    expect((await workouts.dayExercise(userId, past)).workouts.map((x) => x.id)).toEqual([old.id]);
+    await expect(workouts.logManualWorkout(userId, { date: time.addDays(today, 1), entries: [{ exerciseId, sets: 1, reps: 1 }] })).rejects.toThrow(RangeError);
+    await expect(workouts.logManualWorkout(userId, { date: time.addDays(today, -7), entries: [{ exerciseId, sets: 1, reps: 1 }] })).rejects.toThrow(RangeError);
+    await expect(workouts.logManualWorkout(userId, { entries: [] })).rejects.toThrow();
+    await workouts.deleteWorkout(userId, old.id);
+    await workouts.deleteWorkout(otherId, foreign.id);
+
+    // Añadir un ejercicio, cambiar la carga, quitarlo y, al quitar el último, la sesión se borra y se puede recuperar.
+    let s = await workouts.addWorkoutEntry(userId, w.id, { exerciseId, sets: 2, reps: 10, weightKg: 8 });
+    expect(s.entries.map((e) => [e.exercise.id, e.sets, e.weightKg])).toEqual([[exerciseId, 3, null], [cardioId, null, null], [exerciseId, 2, 8]]);
+    expect(s.kcal).toBe(306.4); // + 7 × 80 × (60/3600) + 80 × (60/3600) = 9,3 + 1,3 → 10,7
+    await expect(workouts.addWorkoutEntry(otherId, w.id, { exerciseId, sets: 1, reps: 1 })).rejects.toThrow(NotFoundError);
+    await expect(workouts.addWorkoutEntry(userId, w.id, { exerciseId: 'no-existe', minutes: 1 })).rejects.toThrow(NotFoundError);
+    s = await workouts.updateWorkoutEntry(userId, s.entries[2]!.id, { weightKg: 12.5 });
+    expect(s.entries[2]).toMatchObject({ sets: 2, reps: 10, weightKg: 12.5 });
+    expect(s.kcal).toBe(306.4); // la carga no entra en las kcal
+
+    await expect(workouts.deleteWorkoutEntry(otherId, s.entries[2]!.id)).rejects.toThrow(NotFoundError);
+    let res = await workouts.deleteWorkoutEntry(userId, s.entries[2]!.id);
+    expect(res.workout!.entries).toHaveLength(2);
+    res = await workouts.deleteWorkoutEntry(userId, s.entries[1]!.id);
+    expect(res.workout).toMatchObject({ kcal: 23.7 });
+    res = await workouts.deleteWorkoutEntry(userId, s.entries[0]!.id);
+    expect(res.workout).toBeNull();
+    await expect(workouts.getWorkout(userId, w.id)).rejects.toThrow(NotFoundError);
+    await expect(workouts.restoreWorkout(otherId, w.id)).rejects.toThrow(NotFoundError);
+    const back = await workouts.restoreWorkout(userId, w.id);
+    expect(back.entries).toHaveLength(1);
+    await expect(workouts.restoreWorkout(userId, w.id)).rejects.toThrow(NotFoundError); // ya no está borrada
+
+    // Recientes: sale de las sesiones vivas, con la última cantidad.
+    const recent = await workouts.recentExercises(userId);
+    expect(recent.find((r) => r.exercise.id === exerciseId)).toMatchObject({ lastDate: today, last: { sets: 3, reps: 15, minutes: null } });
+    expect(await workouts.recentExercises(otherId)).toEqual([]);
+    await workouts.deleteWorkout(userId, w.id);
+  });
+});
+
 describe('rutina', () => {
   it('se guarda entera, dice lo que toca hoy y confirmar registra una sola sesión', async () => {
     expect(await routines.getRoutine(userId)).toBeNull();
@@ -165,6 +241,18 @@ describe('rutina', () => {
     expect(third.created).toBe(true);
     expect(third.workout.entries).toHaveLength(2);
     await expect(routines.confirmRoutineToday(otherId)).rejects.toThrow(RangeError);
+  });
+
+  it('borrar la rutina vuelve al estado «sin rutina» y no toca la de otro', async () => {
+    expect(await routines.deleteRoutine(otherId)).toEqual({ deleted: false });
+    const saved = (await routines.getRoutine(userId))!;
+    expect(await routines.deleteRoutine(userId)).toEqual({ deleted: true });
+    expect(await routines.getRoutine(userId)).toBeNull();
+    expect(await routines.routineToday(userId)).toMatchObject({ routineName: null, items: [] });
+    expect(await prisma.routineItem.count({ where: { routineId: saved.id } })).toBe(0);
+    // Deshacer = volver a guardarla con lo que había.
+    await routines.setRoutine(userId, { name: saved.name, items: saved.items.map((i) => ({ weekday: i.weekday, exerciseId: i.exercise.id, minutes: i.minutes, sets: i.sets, reps: i.reps, weightKg: i.weightKg })) });
+    expect((await routines.getRoutine(userId))!.items).toHaveLength(saved.items.length);
   });
 
   it('una rutina con un ejercicio que no existe no se guarda', async () => {

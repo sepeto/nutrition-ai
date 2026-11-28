@@ -51,7 +51,24 @@ describe('músculos y reparto semanal', () => {
     expect(sets).toMatchObject({ pecho: 3, triceps: 5, hombros: 5.5, abdominales: 1.5, dorsales: 0 });
     expect(w).toMatchObject({ sessions: 2, cardioMinutes: 60, kcal: 587.7, from: '2026-11-22', to: '2026-11-28', setsReference: { min: 10, max: 20 } });
     expect(w.leastWorked).toBe('biceps'); // el primero de la lista con 0 series
+    expect(w.levels).toMatchObject({ pecho: 1, hombros: 3, biceps: 0 }); // 3 → poco; 5,5 + 60/10 → mucho
+    expect(Object.keys(w.levels)).toHaveLength(13);
     expect(w.muscles.find((m) => m.muscle === 'gluteos')!.label).toBe('Glúteos');
+  });
+
+  it('carga por músculo: series, minutos de cardio y nivel 0-3 para el mapa (día y semana)', () => {
+    const entries = [{ ...pushups, minutes: null, sets: 3 }, { ...boxing, minutes: 60, sets: null }];
+    const day = Object.fromEntries(exercise.muscleLoads(entries, 'day').map((m) => [m.muscle, m]));
+    expect(exercise.muscleLoads(entries, 'day').map((m) => m.muscle)).toEqual([...MUSCLES]);
+    expect(day.pecho).toEqual({ muscle: 'pecho', label: 'Pecho', sets: 3, cardioMinutes: 0, level: 2 }); // 3 series → medio
+    expect(day.hombros).toMatchObject({ sets: 1.5, cardioMinutes: 60, level: 3 }); // 1,5 + 60/10 = 7,5 → mucho
+    expect(day.abdominales).toMatchObject({ sets: 1.5, cardioMinutes: 30, level: 2 }); // 1,5 + 3 = 4,5
+    expect(day.gemelos).toMatchObject({ sets: 0, cardioMinutes: 0, level: 0 });
+    // La semana se mide con su zona: por debajo de 5 poco, de 5 a 10 medio, desde 10 (mínimo de la zona) mucho.
+    const week = Object.fromEntries(exercise.muscleLoads(entries, 'week').map((m) => [m.muscle, m.level]));
+    expect(week).toMatchObject({ pecho: 1, hombros: 2, abdominales: 1, gemelos: 0 });
+    expect(exercise.muscleLoads([{ ...pushups, minutes: null, sets: 10 }], 'week').find((m) => m.muscle === 'pecho')!.level).toBe(3);
+    expect(exercise.muscleLoads([{ ...pushups, minutes: null, sets: 1 }], 'day').find((m) => m.muscle === 'hombros')).toMatchObject({ sets: 0.5, level: 1 });
   });
 
   it('sin ninguna serie no hay «menos trabajado»', () => {
