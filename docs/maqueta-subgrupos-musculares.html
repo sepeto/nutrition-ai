@@ -1,0 +1,242 @@
+<!doctype html>
+<!-- Borrador para validar (28-11-2026): avance en el globo del músculo, partes dentro de cada músculo (pecho, hombros, glúteos, cuello), ejercicios nuevos por parte y estiramientos. Maqueta interactiva; la carga es de ejemplo. No es código de la app. -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Borrador · Partes del músculo y estiramientos</title>
+<style>
+  :root { --bg:#f7f6f2; --surface:#fff; --surface2:#f0eee8; --ink:#14130f; --soft:#5d5b55; --line:#e3e0d8; --move:#d43d3d; --move-bg:#fbe6e4; --accent:#6250d6; --accent-bg:#eceafb; --ok:#147a56; --ok-bg:#dff3ea; --holo:#0b1626; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#0f0f0e; --surface:#1a1a18; --surface2:#252522; --ink:#f1efea; --soft:#aaa79f; --line:#33322e; --move:#f0655f; --move-bg:#3c1b19; --accent:#9d90f2; --accent-bg:#25223f; --ok:#35c796; --ok-bg:#12332a; } }
+  :root[data-theme="dark"] { --bg:#0f0f0e; --surface:#1a1a18; --surface2:#252522; --ink:#f1efea; --soft:#aaa79f; --line:#33322e; --move:#f0655f; --move-bg:#3c1b19; --accent:#9d90f2; --accent-bg:#25223f; --ok:#35c796; --ok-bg:#12332a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width:1100px; margin:0 auto; padding:28px 16px 80px; }
+  h1 { font-size:clamp(28px,4.4vw,42px); line-height:1.08; letter-spacing:-.03em; margin:4px 0 12px; }
+  h2 { font-size:22px; letter-spacing:-.01em; margin:34px 0 8px; } h3 { font-size:16px; margin:0 0 4px; }
+  p { margin:0 0 10px; max-width:70ch; } .soft { color:var(--soft); } .small { font-size:13.5px; }
+  .eyebrow { font-size:12px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--accent); }
+  button { font:inherit; color:inherit; cursor:pointer; }
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:18px; padding:18px; }
+  .tag { display:inline-block; font-size:11.5px; font-weight:700; border-radius:999px; padding:1px 9px; background:var(--surface2); white-space:nowrap; }
+  .tag.new { background:var(--accent-bg); color:var(--accent); } .tag.ok { background:var(--ok-bg); color:var(--ok); }
+  .layout { display:grid; grid-template-columns:360px 1fr; gap:32px; align-items:start; margin-top:22px; }
+  .phone { width:360px; max-width:100%; background:#14130f; border-radius:42px; padding:10px; box-shadow:0 24px 60px -24px rgba(0,0,0,.5); position:sticky; top:16px; }
+  .screen { position:relative; background:var(--bg); border-radius:33px; height:720px; overflow:hidden; display:flex; flex-direction:column; }
+  .scroll { flex:1; overflow-y:auto; padding:14px 14px 24px; }
+  .head small { color:var(--soft); font-size:12.5px; } .head b { display:block; font-size:19px; }
+  .viewer { position:relative; margin-top:10px; border-radius:20px; background:radial-gradient(120% 70% at 50% 18%, #17304c 0%, #0b1626 46%, #05080f 100%); padding:8px 0 4px; }
+  .viewer > svg { display:block; margin:0 auto; width:260px; height:216px; }
+  .viewer .hint { text-align:center; color:#9fc4e6; font-size:11.5px; padding-bottom:4px; }
+  .base { fill:#16324f; stroke:#62d6ff; stroke-width:.5; }
+  .z { fill:#27527d; stroke:#62d6ff; stroke-width:.6; cursor:pointer; }
+  .z.l1 { fill:#b9675f; } .z.l2 { fill:#d4504a; } .z.l3 { fill:#f0352f; } .z.sel { stroke:#fff; stroke-width:1.8; }
+  .lbl { fill:#9fc4e6; font-size:8px; text-anchor:middle; }
+  .bubble { position:absolute; z-index:3; width:206px; background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:9px 11px; box-shadow:0 12px 30px -10px rgba(0,0,0,.6); font-size:12.5px; line-height:1.35; }
+  .bubble b.t { font-size:14px; } .bubble .x { position:absolute; right:6px; top:4px; border:0; background:none; font-weight:700; color:var(--soft); padding:4px 6px; }
+  .bubble .best { margin-top:6px; padding-top:6px; border-top:1px solid var(--line); display:flex; align-items:center; gap:6px; }
+  .bubble .best .p { width:22px; height:22px; border-radius:7px; background:var(--holo); color:#62d6ff; font-size:9px; display:grid; place-items:center; flex:none; }
+  .bubble .go { display:block; margin-top:6px; font-weight:700; color:var(--accent); border:0; background:none; padding:2px 0; font-size:12.5px; }
+  .mini { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:12px; margin-top:10px; font-size:13.5px; }
+  .mini .t { display:flex; justify-content:space-between; align-items:baseline; gap:8px; } .mini .t b { font-size:16px; }
+  .zoom { display:block; width:100%; height:118px; margin:6px 0 2px; }
+  .pt { fill:var(--surface2); stroke:var(--line); stroke-width:1.2; cursor:pointer; }
+  .pt.l1 { fill:#f2c1bb; } .pt.l2 { fill:#e88c85; } .pt.l3 { fill:#d43d3d; } .pt.sel { stroke:var(--ink); stroke-width:2.4; }
+  .zl { font-size:9.5px; fill:var(--soft); text-anchor:middle; pointer-events:none; }
+  .chips { display:flex; gap:5px; flex-wrap:wrap; margin-top:6px; }
+  .chips button { border:1px solid var(--line); background:var(--surface); border-radius:999px; padding:6px 11px; font-size:12.5px; font-weight:600; min-height:34px; }
+  .chips button[aria-pressed=true] { border-color:var(--move); background:var(--move-bg); color:var(--move); }
+  .chips button small { font-weight:500; color:var(--soft); }
+  .tabs { display:flex; gap:4px; margin:10px 0 2px; background:var(--surface2); border-radius:999px; padding:3px; }
+  .tabs button { flex:1; border:0; background:none; border-radius:999px; padding:7px 4px; font-size:13px; font-weight:700; color:var(--soft); }
+  .tabs button[aria-pressed=true] { background:var(--surface); color:var(--ink); box-shadow:0 1px 3px rgba(0,0,0,.15); }
+  .ex { display:flex; align-items:center; gap:9px; padding:8px 0; border-top:1px solid var(--line); } .ex:first-child { border-top:0; }
+  .ex .n { flex:1; min-width:0; } .ex .n b { display:block; font-size:13.5px; } .ex .n span { font-size:11.5px; color:var(--soft); }
+  .ex .play { flex:none; width:30px; height:30px; border-radius:9px; background:var(--surface2); display:grid; place-items:center; color:var(--soft); font-size:12px; font-weight:700; }
+  .ex .add { flex:none; border:1px solid var(--line); background:var(--surface2); border-radius:999px; padding:6px 11px; font-weight:700; font-size:12.5px; white-space:nowrap; }
+  .ex .add span { color:var(--accent); }
+  .note { font-size:12px; color:var(--soft); margin-top:8px; }
+  .toast { position:absolute; left:14px; right:14px; bottom:16px; z-index:6; background:var(--ink); color:var(--bg); border-radius:14px; padding:10px 14px; font-size:13px; font-weight:600; opacity:0; transition:opacity .2s; pointer-events:none; }
+  .toast.on { opacity:1; }
+  .tw { overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; font-size:14px; } th,td { text-align:left; padding:8px 10px; border-top:1px solid var(--line); vertical-align:top; }
+  th { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--soft); border-top:0; }
+  .size { font-weight:700; white-space:nowrap; }
+  ol.dec { padding-left:20px; margin:0; } ol.dec li { margin-bottom:10px; max-width:72ch; }
+  .rec { color:var(--accent); font-weight:700; }
+  @media (max-width:860px) { .layout { grid-template-columns:1fr; } .phone { position:static; margin:0 auto; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">Borrador para validar · 28-11-2026</div>
+  <h1>Partes de cada músculo, avance en el globo y estiramientos</h1>
+  <p class="soft">Toca en el móvil de la izquierda: pecho, hombros, cuello o glúteos. Sale el globo con un avance y, debajo, la tarjeta ampliada donde eliges la parte concreta y cambias entre «Fortalecer» y «Estirar». La carga que se ve es de ejemplo.</p>
+
+  <div class="layout">
+    <div class="phone"><div class="screen">
+      <div class="scroll" id="scroll">
+        <div class="head"><small>Ejercicio · últimos 7 días</small><b>Tu cuerpo esta semana</b></div>
+        <div class="viewer" id="viewer">
+          <svg viewBox="0 0 260 216" aria-label="Cuerpo de frente y de espalda">
+            <!-- frente -->
+            <circle class="base" cx="70" cy="22" r="13"/>
+            <rect class="base" x="50" y="46" width="40" height="72" rx="8"/>
+            <rect class="base" x="28" y="52" width="12" height="70" rx="6"/><rect class="base" x="100" y="52" width="12" height="70" rx="6"/>
+            <rect class="base" x="51" y="118" width="17" height="88" rx="7"/><rect class="base" x="72" y="118" width="17" height="88" rx="7"/>
+            <rect class="z" data-m="cuello" x="63" y="34" width="14" height="13" rx="3"/>
+            <ellipse class="z" data-m="hombros" cx="43" cy="55" rx="11" ry="9"/><ellipse class="z" data-m="hombros" cx="97" cy="55" rx="11" ry="9"/>
+            <rect class="z" data-m="pecho" x="52" y="50" width="17" height="24" rx="6"/><rect class="z" data-m="pecho" x="71" y="50" width="17" height="24" rx="6"/>
+            <text class="lbl" x="70" y="214">Frente</text>
+            <!-- espalda -->
+            <circle class="base" cx="190" cy="22" r="13"/>
+            <rect class="base" x="170" y="46" width="40" height="72" rx="8"/>
+            <rect class="base" x="148" y="52" width="12" height="70" rx="6"/><rect class="base" x="220" y="52" width="12" height="70" rx="6"/>
+            <rect class="base" x="171" y="118" width="17" height="88" rx="7"/><rect class="base" x="192" y="118" width="17" height="88" rx="7"/>
+            <rect class="z" data-m="cuello" x="183" y="34" width="14" height="13" rx="3"/>
+            <ellipse class="z" data-m="hombros" cx="163" cy="55" rx="11" ry="9"/><ellipse class="z" data-m="hombros" cx="217" cy="55" rx="11" ry="9"/>
+            <ellipse class="z" data-m="gluteos" cx="180" cy="122" rx="10" ry="12"/><ellipse class="z" data-m="gluteos" cx="200" cy="122" rx="10" ry="12"/>
+            <text class="lbl" x="190" y="214">Espalda</text>
+          </svg>
+          <div class="hint">Toca pecho, hombros, cuello o glúteos</div>
+          <div id="bubble"></div>
+        </div>
+        <div id="card"></div>
+      </div>
+      <div class="toast" id="toast"></div>
+    </div></div>
+
+    <div>
+      <div class="card">
+        <h3>Qué cambia respecto a lo que tienes hoy</h3>
+        <p class="small"><b>1 · El globo ya dice algo.</b> Al tocar un músculo, el globo junto al cuerpo enseña la carga, cuándo lo trabajaste y su mejor ejercicio. La tarjeta de abajo sigue siendo la versión completa.</p>
+        <p class="small"><b>2 · Cada músculo se abre en partes.</b> Un dibujo ampliado con las partes coloreadas por carga; tocas una y la lista se queda con los ejercicios que la trabajan.</p>
+        <p class="small"><b>3 · Cuello, músculo nuevo.</b> Hoy hay 13 grupos; el cuello sería el 14.</p>
+        <p class="small" style="margin:0"><b>4 · Pestaña «Estirar».</b> Estiramientos del músculo elegido, para después de entrenar o cuando esté cargado. Se apuntan por segundos y no suman carga.</p>
+      </div>
+
+      <h2>¿Es muy complejo?</h2>
+      <p>Menos de lo que parece, porque casi todo es añadir y nada obliga a rehacer lo que hay. Las series que ya tienes guardadas siguen valiendo: una flexión cuenta para «pecho» como hasta ahora y, además, para su parte.</p>
+      <div class="card tw">
+        <table>
+          <tr><th>Pieza</th><th>Qué hay que tocar</th><th>Tamaño</th></tr>
+          <tr><td>Partes en los datos</td><td>Lista de partes por músculo y una columna nueva en el catálogo de ejercicios. No se modifica nada existente.</td><td class="size">Pequeño</td></tr>
+          <tr><td>Etiquetar y ampliar el catálogo</td><td>Decir qué parte trabaja cada ejercicio de estos cuatro músculos y añadir los 18 nuevos de la tabla de abajo.</td><td class="size">Pequeño</td></tr>
+          <tr><td>Carga por parte</td><td>El servidor reparte las series por parte. El total del músculo no cambia.</td><td class="size">Medio</td></tr>
+          <tr><td>Selector de partes en la tarjeta</td><td>El dibujo ampliado y los botones de parte, como en la maqueta.</td><td class="size">Medio</td></tr>
+          <tr><td>Avance en el globo</td><td>Usa datos que la tarjeta ya pide; solo es pintarlo.</td><td class="size">Pequeño</td></tr>
+          <tr><td>Estiramientos</td><td>Un tipo de ejercicio nuevo: se apunta por segundos, gasta muy poco y no suma series.</td><td class="size">Medio</td></tr>
+          <tr><td>Cuello como músculo 14</td><td>Lista de músculos, mapa plano, filtros con mini cuerpos y cuerpo 3D. El 3D es lo delicado y lo que menos he revisado.</td><td class="size">Medio-grande</td></tr>
+          <tr><td>Que el coach lo entienda</td><td>Su herramienta de entrenamiento devolvería también las partes. Cambiar eso exige pasar el examen antes de desplegar.</td><td class="size">Medio · opcional</td></tr>
+        </table>
+      </div>
+      <p class="small soft" style="margin-top:10px">Lo que dejaría fuera al principio: pintar las partes sobre el cuerpo 3D (se eligen en la tarjeta, no en el cuerpo) y las animaciones de los ejercicios nuevos, que entrarían sin movimiento.</p>
+
+      <h2>Ejercicios que añadiría</h2>
+      <div class="card tw"><table id="tnew"></table></div>
+      <p class="small soft" style="margin-top:10px">Las partes siguen la anatomía habitual. En glúteos propongo dos y no tres: el medio y el menor se trabajan con los mismos ejercicios y separarlos no cambiaría ninguna sugerencia.</p>
+
+      <h2>Lo que necesito que decidas</h2>
+      <div class="card">
+        <ol class="dec">
+          <li><b>Globo con avance:</b> carga, última vez y el mejor ejercicio, como en la maqueta. <span class="rec">Recomiendo sí.</span></li>
+          <li><b>Qué músculos se abren en partes:</b> solo estos cuatro para empezar, o también otros (espalda, abdominales con oblicuos, piernas). <span class="rec">Recomiendo empezar por los cuatro</span> y ampliar cuando veas si lo usas.</li>
+          <li><b>Dónde se eligen las partes:</b> en la tarjeta, con el dibujo ampliado, o también sobre el cuerpo 3D. <span class="rec">Recomiendo solo en la tarjeta:</span> en el móvil las partes son demasiado pequeñas para acertar con el dedo sobre el cuerpo entero.</li>
+          <li><b>Cuello como músculo nuevo en el cuerpo:</b> sí o no. Es la pieza más cara. Alternativa barata: dejarlo como una parte del trapecio.</li>
+          <li><b>Estiramientos:</b> que no sumen series ni cambien el color del cuerpo, y que sí sumen sus pocas kcal. <span class="rec">Recomiendo así.</span> Extra opcional: al guardar una sesión, sugerir los estiramientos de lo que acabas de trabajar.</li>
+          <li><b>Coach:</b> que también hable por partes («llevas mucho pecho medio y nada de superior») ahora, o en una segunda vuelta. <span class="rec">Recomiendo segunda vuelta.</span></li>
+        </ol>
+        <p class="small soft" style="margin:12px 0 0">Sobre «si me duele»: la app enseñaría estiramientos del músculo, sin diagnosticar ni recomendar según el dolor.</p>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+// Datos de ejemplo. part: id de la parte o null (trabaja el músculo entero). nuevo: no está hoy en el catálogo.
+const M = {
+  pecho: { label:'Pecho', sets:9, last:'hace 2 días', lvl:2, at:[14,78],
+    parts:[{id:'sup',label:'Superior',sets:0},{id:'med',label:'Medio',sets:9},{id:'inf',label:'Inferior',sets:0}],
+    ex:[['Flexiones','En casa','med',0,'3 × 15'],['Press de banca','Gimnasio','med',0],['Press inclinado con mancuernas','Mancuernas','sup',1],['Flexiones con pies elevados','En casa','sup',1],['Aperturas con mancuernas','Mancuernas','med',1],['Cruce de poleas','Gimnasio','med',1],['Fondos','En casa','inf',0],['Flexiones con manos elevadas','En casa','inf',1]],
+    st:[['Pecho en el marco de la puerta','30 s por lado',null],['Manos entrelazadas tras la espalda','30 s',null]] },
+  hombros: { label:'Hombros', sets:6, last:'hace 4 días', lvl:1, at:[40,66],
+    parts:[{id:'ant',label:'Anterior',sets:4},{id:'lat',label:'Lateral',sets:2},{id:'pos',label:'Posterior',sets:0}],
+    ex:[['Press militar con barra','Gimnasio','ant',0],['Elevaciones laterales','Mancuernas','lat',0,'3 × 12'],['Elevaciones frontales','Mancuernas','ant',1],['Press Arnold','Mancuernas','ant',1],['Pájaros con mancuernas','Mancuernas','pos',1],['Face pull','Gimnasio','pos',1]],
+    st:[['Brazo cruzado por delante','30 s por lado','pos'],['Manos entrelazadas tras la espalda','30 s','ant']] },
+  cuello: { label:'Cuello', sets:0, last:'nunca', lvl:0, at:[40,44],
+    parts:[{id:'del',label:'Delante',sets:0},{id:'lad',label:'Lados',sets:0},{id:'det',label:'Detrás',sets:0}],
+    ex:[['Retracción de barbilla','En casa','del',1],['Isométrico de cuello frontal','En casa','del',1],['Isométrico de cuello lateral','En casa','lad',1],['Isométrico de cuello posterior','En casa','det',1]],
+    st:[['Oreja al hombro','20 s por lado','lad'],['Barbilla al pecho','20 s','det'],['Giro suave a cada lado','20 s por lado','lad']] },
+  gluteos: { label:'Glúteos', sets:14, last:'ayer', lvl:3, at:[40,134],
+    parts:[{id:'may',label:'Mayor',sets:14},{id:'mm',label:'Medio y menor',sets:0}],
+    ex:[['Puente de glúteo','En casa','may',0,'3 × 20'],['Hip thrust','Gimnasio','may',1],['Patada de glúteo','En casa','may',1],['Abducción de cadera tumbado','En casa','mm',1],['Almeja con banda','En casa','mm',1],['Pasos laterales con banda','En casa','mm',1]],
+    st:[['Figura 4 tumbado','30 s por lado',null],['Paloma','30 s por lado','may']] },
+};
+// Dibujo ampliado de cada músculo: [id de parte, path, x e y de la etiqueta].
+const ZOOM = {
+  pecho:[['sup','M112,16 L196,24 Q205,36 201,44 L112,40 Z',156,34],['med','M112,43 L201,47 Q202,66 191,74 L112,70 Z',156,62],['inf','M112,73 L189,77 Q168,100 112,98 Z',146,90],
+         ['sup','M108,16 L24,24 Q15,36 19,44 L108,40 Z',64,34],['med','M108,43 L19,47 Q18,66 29,74 L108,70 Z',64,62],['inf','M108,73 L31,77 Q52,100 108,98 Z',74,90]],
+  hombros:[['ant','M110,100 L40,100 A70,70 0 0 1 75,39.4 Z',66,82],['lat','M110,100 L75,39.4 A70,70 0 0 1 145,39.4 Z',110,58],['pos','M110,100 L145,39.4 A70,70 0 0 1 180,100 Z',154,82]],
+  cuello:[['lad','M62,18 L88,18 L88,100 L46,100 Z',68,64],['del','M91,18 L129,18 L129,100 L91,100 Z',110,64],['lad','M132,18 L158,18 L174,100 L132,100 Z',151,64],['det','M184,30 h30 a6,6 0 0 1 6,6 v52 a6,6 0 0 1 -6,6 h-30 Z',202,64]],
+  gluteos:[['mm','M30,48 Q40,12 100,18 L104,46 Q60,34 30,48 Z',62,32],['may','M28,52 Q62,36 104,50 L106,96 Q60,116 30,90 Z',68,78],['mm','M190,48 Q180,12 120,18 L116,46 Q160,34 190,48 Z',158,32],['may','M192,52 Q158,36 116,50 L114,96 Q160,116 190,90 Z',152,78]],
+};
+const ZNOTE = { hombros:'Vista de lado: delante a la izquierda', cuello:'De frente; a la derecha, la nuca', gluteos:'Vista de espalda', pecho:'Vista de frente' };
+const lvlOf = (sets) => sets === 0 ? 0 : sets < 6 ? 1 : sets < 12 ? 2 : 3;
+let sel = null, part = null, tab = 'f', bubble = true;
+const $ = (id) => document.getElementById(id);
+const toast = (t) => { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2400); };
+
+function paintBody() {
+  document.querySelectorAll('.z').forEach((z) => { const m = M[z.dataset.m]; z.setAttribute('class', `z l${m.lvl}${z.dataset.m === sel ? ' sel' : ''}`); });
+}
+function render() {
+  paintBody();
+  const b = $('bubble'), c = $('card');
+  if (!sel) { b.innerHTML = ''; c.innerHTML = '<div class="mini soft">Toca un músculo para ver cuánto lo has trabajado y sus mejores ejercicios.</div>'; return; }
+  const m = M[sel], best = m.ex[0];
+  b.innerHTML = bubble ? `<div class="bubble" style="left:${m.at[0]}px;top:${m.at[1]}px">
+      <button class="x" data-a="close" aria-label="Cerrar">×</button>
+      <b class="t">${m.label}</b><br>${m.sets ? `${m.sets} series en 7 días` : 'Sin series en 7 días'} · ${m.last === 'nunca' ? 'nunca trabajado' : m.last}
+      <div class="best"><span class="p">▶</span><span><b>${best[0]}</b><br><span class="soft">${best[1]}${best[4] ? ' · lo sueles hacer' : ''}</span></span></div>
+      <button class="go" data-a="down">Ver partes y ejercicios ↓</button></div>` : '';
+  const pName = part ? m.parts.find((p) => p.id === part).label.toLowerCase() : null;
+  const list = tab === 'f' ? m.ex.filter((e) => !part || e[2] === part) : m.st.filter((s) => !part || !s[2] || s[2] === part);
+  c.innerHTML = `<div class="mini" id="mini">
+    <div class="t"><b>${m.label}${pName ? ` · ${pName}` : ''}</b><span class="soft">${m.last === 'nunca' ? 'Nunca trabajado' : `Última vez: ${m.last}`}</span></div>
+    <svg class="zoom" viewBox="0 0 220 112" aria-label="Partes de ${m.label}">
+      ${ZOOM[sel].map(([id, d]) => `<path class="pt l${lvlOf(m.parts.find((p) => p.id === id).sets)}${id === part ? ' sel' : ''}" data-p="${id}" d="${d}"/>`).join('')}
+      ${ZOOM[sel].map(([id, , x, y]) => `<text class="zl" x="${x}" y="${y}">${m.parts.find((p) => p.id === id).label}</text>`).join('')}
+    </svg>
+    <div class="note" style="margin-top:0;text-align:center">${ZNOTE[sel]} · más rojo = más series</div>
+    <div class="chips" role="group" aria-label="Parte del músculo">
+      <button aria-pressed="${!part}" data-p="">Todo <small>${m.sets}</small></button>
+      ${m.parts.map((p) => `<button aria-pressed="${part === p.id}" data-p="${p.id}">${p.label} <small>${p.sets}</small></button>`).join('')}
+    </div>
+    <div class="tabs"><button aria-pressed="${tab === 'f'}" data-t="f">Fortalecer</button><button aria-pressed="${tab === 'e'}" data-t="e">Estirar</button></div>
+    <div>${list.length ? list.map((e) => tab === 'f'
+      ? `<div class="ex"><span class="play">i</span><span class="n"><b>${e[0]}</b><span>${e[1]} · ${m.parts.find((p) => p.id === e[2]).label}${e[3] ? ' · <span class="tag new">nuevo</span>' : ''}</span></span><button class="add" data-add="${e[0]}${e[4] ? ' · ' + e[4] : ''}"><span>+</span> ${e[4] || 'Añadir'}</button></div>`
+      : `<div class="ex"><span class="play">i</span><span class="n"><b>${e[0]}</b><span>${e[1]} · <span class="tag new">nuevo</span></span></span><button class="add" data-add="${e[0]} · ${e[1]}"><span>+</span> Hecho</button></div>`).join('')
+      : '<p class="note">Ningún ejercicio para esta parte.</p>'}</div>
+    ${tab === 'e' ? '<p class="note">Los estiramientos no suman series ni cambian el color del cuerpo.</p>' : ''}
+  </div>`;
+}
+document.addEventListener('click', (ev) => {
+  const t = ev.target.closest('[data-m],[data-p],[data-t],[data-a],[data-add]'); if (!t) return;
+  if (t.dataset.m) { sel = t.dataset.m; part = null; tab = 'f'; bubble = true; }
+  else if (t.dataset.p !== undefined) part = part === t.dataset.p ? null : (t.dataset.p || null);
+  else if (t.dataset.t) tab = t.dataset.t;
+  else if (t.dataset.a === 'close') bubble = false;
+  else if (t.dataset.a === 'down') { bubble = false; render(); $('mini').scrollIntoView({ behavior:'smooth', block:'start' }); return; }
+  else if (t.dataset.add) { toast(`Añadido: ${t.dataset.add} · Deshacer`); return; }
+  render();
+});
+// Tabla de ejercicios nuevos, sacada de los mismos datos.
+$('tnew').innerHTML = '<tr><th>Músculo</th><th>Parte</th><th>Fortalecer</th><th>Estirar</th></tr>' + Object.values(M).map((m) => m.parts.map((p, i) => {
+  const ex = m.ex.filter((e) => e[2] === p.id).map((e) => e[3] ? `${e[0]} <span class="tag new">nuevo</span>` : `${e[0]} <span class="tag ok">ya está</span>`).join('<br>');
+  const st = m.st.filter((s) => s[2] === p.id || (!s[2] && i === 0)).map((s) => `${s[0]}${s[2] ? '' : ' <span class="soft">(todo el músculo)</span>'}`).join('<br>');
+  return `<tr><td>${i === 0 ? `<b>${m.label}</b>` : ''}</td><td>${p.label}</td><td>${ex}</td><td>${st || '—'}</td></tr>`;
+}).join('')).join('');
+sel = 'pecho'; render();
+</script>
+</body>
+</html>
