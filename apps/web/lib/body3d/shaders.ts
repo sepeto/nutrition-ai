@@ -51,6 +51,8 @@ attribute float aBulge;
 attribute float aRise;
 attribute vec3 aTangent;
 uniform float uSwell;
+uniform vec3 uPartAxis;
+varying float vPart;
 varying vec3 vN;
 varying vec3 vV;
 varying vec2 vUv;
@@ -65,6 +67,7 @@ void main() {
   vN = normalMatrix * normal;
   vV = -mv.xyz;
   vUv = uv;
+  vPart = dot(position, uPartAxis);
   vB = aBulge;
   vR = aRise;
   gl_Position = projectionMatrix * mv;
@@ -72,6 +75,12 @@ void main() {
 
 export const MUSCLE_FRAG = /* glsl */ `
 uniform vec3 uColor;
+uniform float uPartOn;
+uniform float uPartSel;
+uniform vec2 uPartRange;
+uniform vec2 uPartCuts;
+uniform vec3 uPartColors[3];
+varying float vPart;
 uniform vec3 uBase;
 uniform vec3 uRim;
 uniform vec3 uSelColor;
@@ -88,6 +97,13 @@ varying float vB;
 varying float vR;
 varying vec3 vT;
 void main() {
+  // Partes del músculo (solo en el seleccionado): franjas a lo largo de un eje, cada una con el color de su carga.
+  float pt = clamp((vPart - uPartRange.x) / max(uPartRange.y - uPartRange.x, 1e-4), 0.0, 1.0);
+  float pIdx = step(uPartCuts.x, pt) + step(uPartCuts.y, pt);
+  vec3 pCol = pIdx < 0.5 ? uPartColors[0] : (pIdx < 1.5 ? uPartColors[1] : uPartColors[2]);
+  vec3 cMus = mix(uColor, pCol, uPartOn);
+  float pChosen = uPartSel < -0.5 ? 0.0 : 1.0 - step(0.5, abs(pIdx - uPartSel));
+  float pOther = uPartSel < -0.5 ? 0.0 : 1.0 - pChosen;
   vec3 n = normalize(vN);
   if (!gl_FrontFacing) n = -n;
   vec3 v = normalize(vV);
@@ -107,16 +123,16 @@ void main() {
   // Sombra en la inserción (donde el músculo asoma de la piel o se junta con el vecino).
   float crease = smoothstep(0.0, 0.4, vR);
 
-  vec3 albedo = uColor * mix(0.72, 1.0, fibres) * mix(0.55, 1.0, crease);
+  vec3 albedo = cMus * mix(0.72, 1.0, fibres) * mix(0.55, 1.0, crease);
   vec3 col = albedo * (0.18 + 0.8 * key + 0.24 * fill);
-  col += uColor * uGlow * mix(0.5, 1.0, crease);
+  col += cMus * uGlow * mix(0.5, 1.0, crease);
 
   // Brillo anisótropo: la luz se estira a través de las fibras.
   vec3 h = normalize(keyDir + v);
   float th = dot(normalize(vT), h);
   float aniso = pow(max(1.0 - th * th, 0.0), 28.0) * key;
   // «hot»: el mismo tono llevado a su máximo brillo (rojo vivo), sin blanquear.
-  vec3 hot = uColor / max(max(uColor.r, max(uColor.g, uColor.b)), 0.05);
+  vec3 hot = cMus / max(max(cMus.r, max(cMus.g, cMus.b)), 0.05);
   hot = mix(hot, vec3(1.0), 0.06);
   col += mix(vec3(0.5, 0.7, 0.85), mix(hot, vec3(1.0), 0.35), uWork) * aniso * 0.16 * near * mix(0.75, 1.0, fibres);
 
@@ -142,6 +158,12 @@ void main() {
   col *= 1.0 + 0.04 * uSel;
   col = mix(col, uSelColor, line * 0.7 * uSel);
   col += uSelColor * uSel * 0.22 * fr;
+  // La parte elegida se enciende y las otras se apagan; entre partes, una línea fina de luz.
+  col *= 1.0 + uPartOn * (0.4 * pChosen - 0.58 * pOther);
+  col += (cMus * 0.22 + vec3(0.1, 0.16, 0.2) * (0.4 + fr)) * uPartOn * pChosen;
+  float pEdge = min(abs(pt - uPartCuts.x), abs(pt - uPartCuts.y));
+  float pLine = 1.0 - smoothstep(0.6, 2.2, pEdge / max(fwidth(pt), 1e-5));
+  col = mix(col, vec3(0.86, 0.96, 1.0), pLine * 0.8 * uPartOn);
   col *= 1.0 - 0.45 * uDim;
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>

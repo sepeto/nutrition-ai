@@ -6,9 +6,9 @@
 // hay WebGL, se queda con `fallback` y avisa con `onUnavailable`.
 // El visor es siempre una «ventana» oscura (estilos propios en línea), también con la app en tema claro.
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import type { MuscleId } from '@nutrition/shared';
+import type { MuscleId, MusclePartId } from '@nutrition/shared';
 import {
-  ariaSummary, fullLevels, labelText, LEVEL_RAMP, LEVEL_WORD, parseCssColor, rampFromTokens, rgbCss,
+  ariaSummary, fullLevels, labelText, LEVEL_RAMP, LEVEL_WORD, PART_BANDS, parseCssColor, rampFromTokens, rgbCss,
   type MuscleLevel, type MuscleLevels, type RGB,
 } from '../lib/body3d/logic';
 import type { BodyScene } from '../lib/body3d/scene';
@@ -34,7 +34,18 @@ export interface Body3DProps {
   onUnavailable?: () => void;
   /** La escena ya está lista (para pruebas o para mandarle vistas desde fuera). */
   onReady?: (scene: BodyScene) => void;
+  /**
+   * Partes del músculo seleccionado (nivel 0-3 y series de cada una): se pintan sobre el propio modelo, cada una con
+   * su etiqueta flotante. Si son de otro músculo (aún no han llegado las del nuevo), se ignoran.
+   */
+  parts?: Body3DPart[] | null;
+  /** Parte elegida. */
+  part?: MusclePartId | null;
+  /** Se ha tocado una parte (en el modelo o en su etiqueta); la ya elegida devuelve `null`. */
+  onPart?: (part: MusclePartId | null) => void;
 }
+
+export interface Body3DPart { part: MusclePartId; label: string; level: number; sets: number }
 
 const FADE_MS = 450;
 /** Franjas del visor que ocupa el cromo, en px: el encuadre del cuerpo las deja libres. */
@@ -68,6 +79,15 @@ const S: Record<string, CSSProperties> = {
     fontSize: 11.5, whiteSpace: 'nowrap', color: 'rgba(215, 236, 255, 0.86)', background: 'rgba(8, 18, 32, 0.72)',
     border: '1px solid rgba(130, 210, 255, 0.2)', pointerEvents: 'none', transition: 'opacity 400ms',
   },
+  // Etiqueta de una parte: una pastilla «levantada» sobre el modelo, unida a su franja por una línea.
+  partLabel: {
+    position: 'absolute', top: 0, left: 0, opacity: 0, visibility: 'hidden', willChange: 'transform', minHeight: 40, padding: '5px 11px 6px 9px',
+    display: 'flex', alignItems: 'center', gap: 7, borderRadius: 12, textAlign: 'left', whiteSpace: 'nowrap', cursor: 'pointer',
+    touchAction: 'manipulation', color: '#f2f9ff', fontFamily: 'inherit',
+    background: 'linear-gradient(180deg, rgba(28, 52, 82, 0.94), rgba(8, 18, 32, 0.94))',
+    backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)',
+    transition: 'box-shadow 220ms ease, border-color 220ms ease, background 220ms ease',
+  },
   label: {
     position: 'absolute', top: 0, left: 0, opacity: 0, pointerEvents: 'none', transition: 'opacity 180ms', willChange: 'transform',
     padding: '7px 11px 8px', borderRadius: 10, background: 'rgba(8, 18, 32, 0.86)', border: '1px solid rgba(110, 215, 255, 0.5)',
@@ -96,7 +116,11 @@ function readToken(host: HTMLElement, name: string): RGB | null {
 
 export function Body3D({
   levels, selected, onSelect, height = 440, className, fallback = null, placeholder, compact = false, onUnavailable, onReady,
+  parts = null, part = null, onPart,
 }: Body3DProps) {
+  const partLabels = useRef<(HTMLButtonElement | null)[]>([]);
+  const partLines = useRef<(SVGLineElement | null)[]>([]);
+  const partDots = useRef<(SVGCircleElement | null)[]>([]);
   const frameRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -109,8 +133,8 @@ export function Body3D({
   const [back, setBack] = useState(false);
   const [ramp, setRamp] = useState<readonly RGB[]>(LEVEL_RAMP);
   // Lo último recibido, para que el efecto de montaje (asíncrono) no trabaje con valores viejos.
-  const latest = useRef({ levels, selected, onSelect, onUnavailable, onReady, compact });
-  latest.current = { levels, selected, onSelect, onUnavailable, onReady, compact };
+  const latest = useRef({ levels, selected, onSelect, onUnavailable, onReady, compact, parts, part, onPart });
+  latest.current = { levels, selected, onSelect, onUnavailable, onReady, compact, parts, part, onPart };
 
   useEffect(() => {
     let cancelled = false;
@@ -151,6 +175,8 @@ export function Body3D({
           levels: latest.current.levels,
           selected: latest.current.selected,
           label: labelRef.current,
+          parts: { labels: partLabels.current, lines: partLines.current, dots: partDots.current },
+          onPart: (p) => latest.current.onPart?.(latest.current.part === p ? null : p),
           reducedMotion: !!media?.matches,
           colors: { ramp: colors },
           insets: latest.current.compact ? INSETS.compact : INSETS.full,
@@ -184,6 +210,17 @@ export function Body3D({
     setCurrent(selected);
     sceneRef.current?.setSelected(selected);
   }, [selected, state]);
+
+  // Partes del músculo seleccionado: solo si son suyas (al cambiar de músculo, las del anterior no valen).
+  const bands = current ? PART_BANDS[current] : undefined;
+  const own = bands && parts?.some((p) => bands.parts.includes(p.part)) ? parts : null;
+  const partsKey = own ? own.map((p) => `${p.part}:${p.level}`).join('|') : '';
+  useEffect(() => {
+    const now = latest.current;
+    const b = current ? PART_BANDS[current] : undefined;
+    const mine = b && now.parts?.some((p) => b.parts.includes(p.part)) ? now.parts : null;
+    sceneRef.current?.setParts(mine ? { levels: Object.fromEntries(mine.map((p) => [p.part, p.level])), selected: now.part && b!.parts.includes(now.part) ? now.part : null } : null);
+  }, [partsKey, part, current, state]);
 
   // Fundido: el marcador de carga se retira del árbol cuando ya no se ve; la pista se va sola a los pocos segundos.
   useEffect(() => {
@@ -255,6 +292,45 @@ export function Body3D({
           )}
         </div>
 
+        {/* Partes del músculo ampliado: línea y punto sobre su franja, y etiqueta tocable. La escena las coloca. */}
+        {!compact && (
+          <>
+            <svg aria-hidden="true" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', overflow: 'visible' }}>
+              {[0, 1, 2].map((i) => (
+                <g key={i}>
+                  <line ref={(el) => { partLines.current[i] = el; }} stroke="rgba(190, 232, 255, 0.85)" strokeWidth="1.2" strokeDasharray="3 3" style={{ visibility: 'hidden' }} />
+                  <circle ref={(el) => { partDots.current[i] = el; }} r="3.6" fill="#f2f9ff" stroke="rgba(8, 18, 32, 0.9)" strokeWidth="1.4" style={{ visibility: 'hidden' }} />
+                </g>
+              ))}
+            </svg>
+            {[0, 1, 2].map((i) => {
+              const id = bands?.parts[i];
+              const data = id ? own?.find((p) => p.part === id) : undefined;
+              const on = !!id && part === id;
+              const tone = data && data.level > 0 ? rgbCss(ramp[Math.min(3, data.level)]!) : 'rgba(205, 230, 255, 0.55)';
+              return (
+                <button key={i} type="button" ref={(el) => { partLabels.current[i] = el; }} onPointerDown={stop}
+                  onClick={() => { if (id) onPart?.(on ? null : id); }} tabIndex={data ? 0 : -1} aria-pressed={on}
+                  aria-label={data ? `${data.label}: ${data.sets} series en 7 días, ${LEVEL_WORD[Math.min(3, data.level) as MuscleLevel].toLowerCase()}` : undefined}
+                  style={{
+                    ...S.partLabel,
+                    border: `1.5px solid ${on ? '#f2f9ff' : 'rgba(130, 210, 255, 0.4)'}`,
+                    boxShadow: on
+                      ? `0 10px 26px rgba(0, 0, 0, 0.55), 0 0 0 3px rgba(242, 249, 255, 0.16), 0 0 22px ${tone}`
+                      : '0 8px 20px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.14)',
+                    background: on ? 'linear-gradient(180deg, rgba(52, 86, 128, 0.97), rgba(16, 32, 54, 0.97))' : S.partLabel!.background,
+                  }}>
+                  <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 10, flex: 'none', boxSizing: 'border-box', background: data && data.level > 0 ? tone : 'transparent', border: data && data.level > 0 ? undefined : '1.5px solid rgba(205, 230, 255, 0.6)', boxShadow: data && data.level > 0 ? `0 0 8px ${tone}` : undefined }} />
+                  <span>
+                    <span style={{ display: 'block', fontSize: 13, fontWeight: 700, lineHeight: 1.15 }}>{data?.label ?? ''}</span>
+                    <span style={{ display: 'block', fontSize: 11, lineHeight: 1.2, color: 'rgba(205, 230, 255, 0.82)' }}>{data ? `${String(data.sets).replace('.', ',')} ${data.sets === 1 ? 'serie' : 'series'} · 7 días` : ''}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </>
+        )}
+
         {ready && compact && (
           <div style={{ ...S.bar, justifyContent: 'flex-end' }} onPointerDown={stop}>
             <div style={S.group}>
@@ -275,6 +351,7 @@ export function Body3D({
                 style={{ ...S.button, ...S.icon }}
                 onClick={() => {
                   setCurrent(null);
+                  onPart?.(null);
                   setBack(false);
                   scene()?.setSelected(null);
                   scene()?.setView('reset');

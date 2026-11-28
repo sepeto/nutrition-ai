@@ -289,3 +289,32 @@ describe('anatomía generada', () => {
     expect(parts.length).toBeGreaterThanOrEqual(50);
   });
 });
+
+describe('partes de un músculo sobre el modelo', () => {
+  it('cada músculo con partes las reparte todas en franjas, una por parte', async () => {
+    const { PART_BANDS, bandOf, bandCenters } = await import('../lib/body3d/logic');
+    const { partsOf } = await import('@nutrition/shared');
+    for (const [muscle, bands] of Object.entries(PART_BANDS)) {
+      expect([...bands!.parts].sort(), muscle).toEqual([...partsOf(muscle as never)].sort());
+      expect(bands!.cuts.length, muscle).toBe(bands!.parts.length - 1);
+      // el centro de cada franja cae en su franja
+      expect(bandCenters(bands!.cuts).map((t) => bandOf(t, bands!.cuts)), muscle).toEqual(bands!.parts.map((_, i) => i));
+    }
+    expect(PART_BANDS.pecho!.parts.at(-1)).toBe('pecho.superior'); // arriba del todo
+    expect(PART_BANDS.hombros!.parts.at(-1)).toBe('hombros.anterior'); // delante del todo
+    expect(bandOf(-0.2, [0.3, 0.6])).toBe(0);
+    expect(bandOf(1.4, [0.3, 0.6])).toBe(2);
+  });
+
+  it('las etiquetas se apilan sin pisarse, conservan el orden y no se salen del visor', async () => {
+    const { stackLabels } = await import('../lib/body3d/logic');
+    expect(stackLabels([100, 200, 300], 46, 0, 500)).toEqual([100, 200, 300]); // ya caben: no se mueven
+    const same = stackLabels([200, 200, 200], 46, 0, 500); // tres puntos a la misma altura (hombro de lado)
+    expect(same).toEqual([154, 200, 246]);
+    const low = stackLabels([480, 490, 495], 46, 30, 500);
+    expect(low[2]).toBe(500);
+    expect(low[1]! - low[0]!).toBeGreaterThanOrEqual(46);
+    expect(stackLabels([300, 100], 46, 0, 500)).toEqual([300, 100]); // el orden de entrada se respeta
+    expect(stackLabels([], 46, 0, 500)).toEqual([]);
+  });
+});

@@ -645,3 +645,15 @@ el pecho se trabajan más que el hombro y los abdominales», y que cada ejercici
 - **Reparto por partes afinado:** un aislamiento (un principal y como mucho un apoyo) concentra el 80 % en la parte nombrada; un
   compuesto, el 65 %; y una parte nombrada nunca recibe menos que su reparto normal más un margen (centro del glúteo: 87 %).
 - La parte elegida brilla con el color de su carga: una parte sin trabajar no brilla en rojo.
+
+**Las partes, en el propio cuerpo 3D (petición del usuario: «zoom detalle en el mismo modelo, con etiquetas»):**
+
+- Al tocar un músculo con partes el visor ya volaba a encuadrarlo; ahora **el propio músculo se divide en franjas pintadas
+  según la carga de cada parte** (shader del músculo: `uPartOn`, `uPartColors`, `uPartSel`), con una línea de luz entre ellas.
+  No se abre ningún dibujo aparte. La parte elegida se enciende y las demás se apagan.
+- **Etiquetas flotantes tocables** (nombre, series y nivel), en columna junto al músculo y unidas a su franja por una línea;
+  entran «levantándose» mientras llega el zoom. También se elige tocando la franja sobre el modelo. Sustituyen a la etiqueta
+  general del músculo mientras se ven.
+- El reparto es **esquemático** (`PART_BANDS` en `lib/body3d/logic.ts`): pecho y glúteos de abajo arriba; hombros y cuello de
+  atrás adelante, y para estos la cámara se va al costado, porque de frente no se distinguen. No hay mallas por parte.
+- El dibujo plano ampliado (`MuscleZoom`) queda solo para la figura 2D (sin WebGL o por preferencia).

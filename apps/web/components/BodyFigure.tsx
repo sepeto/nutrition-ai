@@ -5,9 +5,10 @@
 // Los niveles vienen de la API (`levels` de /api/exercise/day, /week y /preview). Debajo va UNA sola leyenda: el visor
 // 3D trae la suya dentro, así que la de aquí solo se pinta con la figura plana; el «?» explica qué significa cada nivel.
 import { useEffect, useState } from 'react';
-import type { MuscleId, MuscleLevels } from '@nutrition/shared';
+import type { ReactNode } from 'react';
+import type { MuscleId, MuscleLevels, MusclePartId } from '@nutrition/shared';
 import { levelHelp } from '@/lib/exerciseLogic';
-import { Body3D } from './Body3D';
+import { Body3D, type Body3DPart } from './Body3D';
 import { MuscleLegend, MuscleMap } from './MuscleMap';
 
 export interface BodyFigureProps {
@@ -26,11 +27,17 @@ export interface BodyFigureProps {
   scope?: 'day' | 'week';
   /** Con `scope: 'week'`: a cuántas semanas equivale el periodo y cómo se dice, para explicar los niveles. */
   period?: { weeks: number; when: string };
+  /** Partes del músculo seleccionado: el 3D las pinta sobre el propio modelo, con etiquetas tocables. */
+  parts?: Body3DPart[] | null;
+  part?: MusclePartId | null;
+  onPart?: (part: MusclePartId | null) => void;
+  /** Lo que se pone encima de la figura plana para ver las partes (el 3D no lo necesita: las pinta él). */
+  flatZoom?: ReactNode;
 }
 
 const MODE_KEY = 'ejercicio.cuerpo';
 
-export function BodyFigure({ levels, selected = null, onSelect, size = 300, viewer, compact = false, scope = 'day', period }: BodyFigureProps) {
+export function BodyFigure({ levels, selected = null, onSelect, size = 300, viewer, compact = false, scope = 'day', period, parts, part, onPart, flatZoom }: BodyFigureProps) {
   // La preferencia 3D/2D es una comodidad de este navegador; si no se puede leer, 3D.
   const [flat, setFlat] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
@@ -50,10 +57,10 @@ export function BodyFigure({ levels, selected = null, onSelect, size = 300, view
   return (
     <div>
       {show3d
-        ? <Body3D levels={levels} selected={selected} onSelect={(m) => onSelect?.(m)} height={viewer} compact={compact}
+        ? <Body3D levels={levels} selected={selected} onSelect={(m) => onSelect?.(m)} height={viewer} compact={compact} parts={parts} part={part} onPart={onPart}
             // Mientras llega el modelo se ve ya la figura plana con sus niveles, no un hueco vacío.
             placeholder={map} fallback={map} onUnavailable={() => setUnavailable(true)} />
-        : map}
+        : <div className="relative">{map}{flatZoom}</div>}
       {/* En compacto (panel de añadir) no hay controles: se respeta la preferencia guardada y la leyenda la pone quien lo usa. */}
       {!compact && (<>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">

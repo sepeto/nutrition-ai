@@ -5,9 +5,9 @@ import {
   AdditiveBlending, Box3, BufferAttribute, BufferGeometry, CircleGeometry, Color, DoubleSide, Mesh, MeshBasicMaterial,
   PerspectiveCamera, Raycaster, Scene, ShaderMaterial, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
 } from 'three';
-import { MUSCLES, type MuscleId } from '@nutrition/shared';
+import { MUSCLES, type MuscleId, type MusclePartId } from '@nutrition/shared';
 import {
-  clampOrbit as clampOrbitRaw, easeInOut, focusView, FOV_DEG, fullLevels, hexToRgb, homeView as homeViewRaw, isTap, lerpOrbit,
+  bandCenters, bandOf, clampOrbit as clampOrbitRaw, easeInOut, focusView, PART_BANDS, stackLabels, FOV_DEG, fullLevels, hexToRgb, homeView as homeViewRaw, isTap, lerpOrbit,
   LEVEL_RAMP, levelColor, levelContour, levelGlow, levelSwell, ONE_SIDED, shortestAngle, SKIN_RGB, START_AZIMUTH,
   type MuscleLevel, type MuscleLevels, type OrbitState, type RGB,
 } from './logic';
@@ -23,6 +23,13 @@ export interface BodySceneOptions {
   onSelect?: (muscle: MuscleId | null) => void;
   /** Elemento HTML que la escena coloca sobre el músculo seleccionado (el contenido lo pone quien lo crea). */
   label?: HTMLElement | null;
+  /**
+   * Etiquetas de las partes del músculo seleccionado (hasta tres), con su línea y su punto de anclaje: la escena las
+   * coloca en columna junto al músculo y las une a su franja. El contenido lo pone quien las crea.
+   */
+  parts?: { labels: (HTMLElement | null)[]; lines: (SVGLineElement | null)[]; dots: (SVGCircleElement | null)[] };
+  /** El usuario ha tocado una parte del músculo seleccionado, sobre el propio modelo. */
+  onPart?: (part: MusclePartId) => void;
   /** Sin auto-giro, pulsos ni líneas en movimiento, y render solo cuando algo cambia. */
   reducedMotion?: boolean;
   /**
@@ -54,6 +61,11 @@ export interface BodyScene {
   /** Selecciona desde fuera y, salvo `focus: false`, vuela a encuadrarlo. No llama a `onSelect`. */
   setSelected(muscle: MuscleId | null, opts?: { focus?: boolean }): void;
   setView(view: BodyView | Partial<OrbitState>, immediate?: boolean): void;
+  /**
+   * Pinta las partes del músculo seleccionado sobre el modelo: nivel 0-3 de cada una y cuál está elegida. `null` las
+   * quita. Solo tiene efecto en los músculos que se dividen (`PART_BANDS`).
+   */
+  setParts(state: { levels: Partial<Record<MusclePartId, number>>; selected: MusclePartId | null } | null): void;
   /** Factor < 1 acerca, > 1 aleja. */
   zoomBy(factor: number): void;
   setReducedMotion(reduced: boolean): void;
@@ -115,6 +127,8 @@ interface MuscleState {
   current: number;
   sel: number;
   dim: number;
+  /** 0-1: cuánto se ven sus partes (sube al seleccionarlo con partes que enseñar). */
+  part: number;
   sides: { izq: Side; der: Side; both: Side };
 }
 
@@ -184,6 +198,12 @@ export function createBodyScene(canvas: HTMLCanvasElement, opts: BodySceneOption
         uSel: { value: 0 },
         uDim: { value: 0 },
         uFibres: { value: 900 }, // rad/m: una fibra cada ≈ 7 mm
+        uPartAxis: { value: new Vector3(0, 1, 0) },
+        uPartRange: { value: new Vector2(0, 1) },
+        uPartCuts: { value: new Vector2(2, 2) },
+        uPartColors: { value: [new Color(), new Color(), new Color()] },
+        uPartOn: { value: 0 },
+        uPartSel: { value: -1 },
       },
       side: DoubleSide,
       // Un pelo hacia la cámara: el borde del músculo, que va a ras de piel, no parpadea contra ella.
@@ -192,7 +212,7 @@ export function createBodyScene(canvas: HTMLCanvasElement, opts: BodySceneOption
       polygonOffsetUnits: -3,
     });
     disposables.push(material);
-    muscles[m] = { material, from: 0, to: 0, t0: -1e9, current: 0, sel: 0, dim: 0, sides: { izq: emptySide(), der: emptySide(), both: emptySide() } };
+    muscles[m] = { material, from: 0, to: 0, t0: -1e9, current: 0, sel: 0, dim: 0, part: 0, sides: { izq: emptySide(), der: emptySide(), both: emptySide() } };
   }
   let triangles = baseData.indices.length / 3;
   for (const part of buildMuscleParts()) {
@@ -219,6 +239,18 @@ export function createBodyScene(canvas: HTMLCanvasElement, opts: BodySceneOption
     st.both.box.union(g.boundingBox!);
   }
   for (const m of MUSCLES) for (const s of Object.values(muscles[m].sides)) s.box.getCenter(s.center);
+  // Franjas de las partes: eje, tramo de la caja del músculo y cortes (fijos; solo cambian color y elección).
+  for (const m of MUSCLES) {
+    const bands = PART_BANDS[m];
+    if (!bands) continue;
+    const u = muscles[m].material.uniforms;
+    const box = muscles[m].sides.both.box;
+    const lo = box.min[bands.axis];
+    const hi = box.max[bands.axis];
+    (u.uPartAxis!.value as Vector3).set(0, bands.axis === 'y' ? 1 : 0, bands.axis === 'z' ? 1 : 0);
+    (u.uPartRange!.value as Vector2).set(lo, hi);
+    (u.uPartCuts!.value as Vector2).set(bands.cuts[0] ?? 2, bands.cuts[1] ?? 2);
+  }
 
   // ----- Suelo: un solo anillo fino -----
   const floorGeometry = new CircleGeometry(1.0, 72);
@@ -247,6 +279,19 @@ export function createBodyScene(canvas: HTMLCanvasElement, opts: BodySceneOption
   const velocity = { azimuth: 0, polar: 0 };
   let selected: MuscleId | null = null;
   let selectedSide: 'izq' | 'der' | 'both' = 'both';
+  let partState: { levels: Partial<Record<MusclePartId, number>>; selected: MusclePartId | null } | null = null;
+  /** Franjas que se están enseñando ahora (músculo seleccionado, con partes y con datos). */
+  const activeBands = () => (selected && partState ? PART_BANDS[selected] ?? null : null);
+  function applyParts() {
+    const bands = activeBands();
+    if (!bands || !selected || !partState) return;
+    const u = muscles[selected].material.uniforms;
+    bands.parts.forEach((p, i) => {
+      const c = levelColor(partState!.levels[p] ?? 0, ramp);
+      (u.uPartColors!.value as Color[])[i]!.setRGB(c[0], c[1], c[2], SRGBColorSpace);
+    });
+    u.uPartSel!.value = partState.selected ? bands.parts.indexOf(partState.selected) : -1;
+  }
   let reduced = !!opts.reducedMotion;
   let lastInteraction = -1e9;
   let interacted = false;
@@ -315,6 +360,7 @@ export function createBodyScene(canvas: HTMLCanvasElement, opts: BodySceneOption
   }
 
   function select(m: MuscleId | null, side: 'izq' | 'der' | null, doFocus: boolean, force: boolean) {
+    if (m !== selected) partState = null; // las partes son de un músculo: al cambiar, se esperan las del nuevo
     selected = m;
     if (m && doFocus) focus(m, side, force);
     invalidate();
@@ -346,6 +392,11 @@ export function createBodyScene(canvas: HTMLCanvasElement, opts: BodySceneOption
       label.style.opacity = '0';
       return;
     }
+    // Con las partes a la vista, sus etiquetas ya dicen qué es: la del músculo se retira.
+    if (activeBands()) {
+      label.style.opacity = '0';
+      return;
+    }
     const side = nearestSide(selected);
     anchor.set(side.center.x, side.box.max.y, side.center.z).project(camera);
     const lw = label.offsetWidth || 120;
@@ -353,6 +404,69 @@ export function createBodyScene(canvas: HTMLCanvasElement, opts: BodySceneOption
     const y = Math.min(height - 12, Math.max(label.offsetHeight + 12, (-anchor.y * 0.5 + 0.5) * height - 10));
     label.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -100%)`;
     label.style.opacity = anchor.z < 1 ? '1' : '0';
+  }
+
+  // ----- Etiquetas de las partes: en columna junto al músculo, cada una unida por una línea a su franja -----
+  const partPoint = new Vector3();
+  function placeParts() {
+    const o = opts.parts;
+    if (!o) return;
+    const bands = activeBands();
+    const n = bands ? bands.parts.length : 0;
+    const shown = selected ? muscles[selected].part : 0;
+    const pts: { x: number; y: number }[] = [];
+    if (bands && selected) {
+      const side = nearestSide(selected);
+      const whole = muscles[selected].sides.both.box;
+      const lo = whole.min[bands.axis];
+      const hi = whole.max[bands.axis];
+      for (const t of bandCenters(bands.cuts)) {
+        partPoint.copy(side.center);
+        partPoint[bands.axis] = lo + t * (hi - lo);
+        // En las franjas verticales el punto se saca a la cara del músculo que mira a la cámara.
+        if (bands.axis === 'y') partPoint.z = camPos.z >= side.center.z ? side.box.max.z : side.box.min.z;
+        partPoint.project(camera);
+        pts.push({ x: (partPoint.x * 0.5 + 0.5) * width, y: (-partPoint.y * 0.5 + 0.5) * height });
+      }
+    }
+    const meanX = pts.reduce((s, p) => s + p.x, 0) / Math.max(1, pts.length);
+    const right = meanX <= width / 2; // la columna va al lado con más sitio
+    const ys = stackLabels(pts.map((p) => p.y), 46, insetsPx.top + 30, height - insetsPx.bottom - 26);
+    for (let i = 0; i < o.labels.length; i++) {
+      const el = o.labels[i];
+      const line = o.lines[i];
+      const dot = o.dots[i];
+      const on = i < n && shown > 0.02;
+      if (el) {
+        el.style.visibility = on ? 'visible' : 'hidden';
+        el.style.pointerEvents = on && shown > 0.6 ? 'auto' : 'none';
+      }
+      if (line) line.style.visibility = on ? 'visible' : 'hidden';
+      if (dot) dot.style.visibility = on ? 'visible' : 'hidden';
+      if (!on || !el) continue;
+      const p = pts[i]!;
+      const lw = el.offsetWidth || 96;
+      const edge = right
+        ? Math.min(width - lw - 6, Math.max(p.x + 40, width * 0.56))
+        : Math.max(lw + 6, Math.min(p.x - 40, width * 0.44));
+      const y = ys[i]!;
+      // Se «levantan»: entran desde el músculo hacia fuera mientras llega el zoom.
+      const lift = (1 - shown) * (right ? -14 : 14);
+      el.style.opacity = String(shown);
+      el.style.transform = `translate3d(${(edge + lift).toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(${right ? '0' : '-100%'}, -50%)`;
+      if (line) {
+        line.setAttribute('x1', p.x.toFixed(1));
+        line.setAttribute('y1', p.y.toFixed(1));
+        line.setAttribute('x2', (edge + lift).toFixed(1));
+        line.setAttribute('y2', y.toFixed(1));
+        line.style.opacity = String(shown * 0.9);
+      }
+      if (dot) {
+        dot.setAttribute('cx', p.x.toFixed(1));
+        dot.setAttribute('cy', p.y.toFixed(1));
+        dot.style.opacity = String(shown);
+      }
+    }
   }
 
   // ----- Bucle: render bajo demanda; continuo solo mientras algo se anima -----
@@ -415,6 +529,11 @@ export function createBodyScene(canvas: HTMLCanvasElement, opts: BodySceneOption
       if (Math.abs(selTarget - st.sel) + Math.abs(dimTarget - st.dim) > 0.004) animating = true;
       st.material.uniforms.uSel!.value = st.sel;
       st.material.uniforms.uDim!.value = st.dim;
+      const partTarget = selected === m && partState && PART_BANDS[m] ? 1 : 0;
+      st.part += (partTarget - st.part) * (reduced ? 1 : Math.min(1, dt * 6));
+      if (Math.abs(partTarget - st.part) > 0.004) animating = true;
+      else st.part = partTarget;
+      st.material.uniforms.uPartOn!.value = st.part;
     }
 
     // Ambiente (líneas de escaneo, barrido y pulsos): continuo pero a media cadencia cuando no pasa nada más.
@@ -434,6 +553,7 @@ export function createBodyScene(canvas: HTMLCanvasElement, opts: BodySceneOption
     if (mustRender || (ambient && ambientSkip) || firstFrame) {
       updateCamera();
       placeLabel();
+      placeParts();
       renderer.render(scene, camera);
       firstFrame = false;
       dirty = false;
@@ -465,7 +585,7 @@ export function createBodyScene(canvas: HTMLCanvasElement, opts: BodySceneOption
   const raycaster = new Raycaster();
   const ndc = new Vector2();
   const pickables = [depthMesh, ...muscleMeshes];
-  function firstHit(clientX: number, clientY: number): { muscle: MuscleId; side: 'izq' | 'der'; distance: number } | null {
+  function firstHit(clientX: number, clientY: number): { muscle: MuscleId; side: 'izq' | 'der'; distance: number; point: Vector3 } | null {
     const rect = canvas.getBoundingClientRect();
     ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
     if (Math.abs(ndc.x) > 1 || Math.abs(ndc.y) > 1) return null;
@@ -473,7 +593,7 @@ export function createBodyScene(canvas: HTMLCanvasElement, opts: BodySceneOption
     raycaster.setFromCamera(ndc, camera);
     const hit = raycaster.intersectObjects(pickables, false)[0];
     const muscle = hit?.object.userData.muscle as MuscleId | undefined;
-    return hit && muscle ? { muscle, side: hit.object.userData.side, distance: hit.distance } : null;
+    return hit && muscle ? { muscle, side: hit.object.userData.side, distance: hit.distance, point: hit.point.clone() } : null;
   }
   function pick(clientX: number, clientY: number, tolerancePx: number) {
     const direct = firstHit(clientX, clientY);
@@ -589,8 +709,17 @@ export function createBodyScene(canvas: HTMLCanvasElement, opts: BodySceneOption
         velocity.azimuth = 0;
         velocity.polar = 0;
         const hit = pick(e.clientX, e.clientY, e.pointerType === 'touch' ? 18 : 10);
-        select(hit?.muscle ?? null, hit?.side ?? null, true, false);
-        opts.onSelect?.(hit?.muscle ?? null);
+        const bands = activeBands();
+        if (hit && bands && hit.muscle === selected) {
+          // Tocar el músculo ya ampliado elige la parte que queda bajo el dedo (no lo suelta).
+          const box = muscles[hit.muscle].sides.both.box;
+          const lo = box.min[bands.axis];
+          const t = (hit.point[bands.axis] - lo) / Math.max(1e-6, box.max[bands.axis] - lo);
+          opts.onPart?.(bands.parts[Math.min(bands.parts.length - 1, bandOf(t, bands.cuts))]!);
+        } else {
+          select(hit?.muscle ?? null, hit?.side ?? null, true, false);
+          opts.onSelect?.(hit?.muscle ?? null);
+        }
       } else if (g?.pan || now() - lastInteraction > 90) {
         // Soltar tras una pausa no lanza el modelo girando.
         velocity.azimuth = 0;
@@ -694,6 +823,21 @@ export function createBodyScene(canvas: HTMLCanvasElement, opts: BodySceneOption
         st.from = immediate || reduced ? next[m] : st.current;
         st.to = next[m] as MuscleLevel;
         st.t0 = immediate || reduced ? -1e9 : t;
+      }
+      invalidate();
+    },
+    setParts(state) {
+      const arriving = !partState && !!state;
+      partState = state;
+      applyParts();
+      // Las partes que van de delante atrás (hombros, cuello) no se distinguen de frente: al enseñarlas, la cámara
+      // se va al costado (un poco hacia delante) para que se vean las tres a la vez.
+      const bands = activeBands();
+      if (arriving && bands?.axis === 'z' && selected) {
+        const x = nearestSide(selected).center.x;
+        const want = (x < -0.01 ? -1 : 1) * (Math.PI / 2 - 0.3);
+        const base = fly?.to ?? orbit;
+        flyTo({ ...base, target: [...base.target], azimuth: orbit.azimuth + shortestAngle(orbit.azimuth, want) });
       }
       invalidate();
     },

@@ -18,7 +18,7 @@ import { friendlyError } from '@/lib/usePreview';
 import { AddExerciseSheet, type DraftEntry } from './AddExerciseSheet';
 import { ExerciseInfoSheet, InfoIcon, hasMove } from './ExerciseInfo';
 import { BodyFigure } from './BodyFigure';
-import { MuscleFocusCard, MuscleSheet, MuscleTip, MuscleZoom, type MuscleFocusActions } from './MuscleFocus';
+import { MuscleFocusCard, MuscleSheet, MuscleTip, MuscleZoom, useFocus, type MuscleFocusActions } from './MuscleFocus';
 import { hasPartDiagram } from './PartDiagram';
 import { LevelDot } from './MuscleMap';
 import { RoutineEditor } from './RoutineEditor';
@@ -235,6 +235,8 @@ export function ExerciseView() {
   const [part, setPart] = useState<MusclePartId | null>(null);
   // Zoom del músculo sobre el cuerpo: se abre solo al tocar un músculo con partes; «Cuerpo entero» lo cierra.
   const [zoomed, setZoomed] = useState(true);
+  const { data: focusData } = useFocus(muscle && hasPartDiagram(muscle) ? muscle : null);
+  const selectedParts = focusData?.muscle === muscle ? focusData.parts.map((p) => ({ part: p.part, label: p.label, level: p.level, sets: p.sets })) : null;
   const [muscleSheet, setMuscleSheet] = useState(false);
   const [editingRoutine, setEditingRoutine] = useState(false);
   const [info, setInfo] = useState<ExerciseDTO | null>(null);
@@ -354,13 +356,13 @@ export function ExerciseView() {
                     : workedText(day.primaryMuscles, day.secondaryMuscles) || 'Sesión apuntada.'}
               </p>
 
-              <div className="relative">
-                {/* Tocar otra vez un músculo con partes que tiene el zoom cerrado lo vuelve a abrir (en vez de soltarlo). */}
-                <BodyFigure levels={showWeek ? week.levels : day.levels} selected={muscle}
-                  onSelect={(m) => { if (m !== null && muscle === m && hasPartDiagram(m) && !zoomed) { setZoomed(true); return; } setZoomed(true); setMuscle(m === null || muscle === m ? null : m); }}
-                  size={Math.min(300, viewer)} viewer={viewer} scope={showWeek ? 'week' : 'day'} period={showWeek ? { weeks: Math.max(1, week.days / 7), when } : undefined} />
-                {selected && zoomed && hasPartDiagram(selected.muscle) && <MuscleZoom key={selected.muscle} load={selected} part={part} onPart={setPart} onClose={() => setZoomed(false)} />}
-              </div>
+              {/* Las partes del músculo tocado se ven en el propio cuerpo: el 3D las pinta sobre el modelo, con etiquetas
+                  tocables; la figura plana, sin 3D, pone encima su dibujo ampliado. Tocar una cambia los ejercicios de abajo. */}
+              <BodyFigure levels={showWeek ? week.levels : day.levels} selected={muscle}
+                onSelect={(m) => { if (m !== null && muscle === m && hasPartDiagram(m) && !zoomed) { setZoomed(true); return; } setZoomed(true); setMuscle(m === null || muscle === m ? null : m); }}
+                size={Math.min(300, viewer)} viewer={viewer} scope={showWeek ? 'week' : 'day'} period={showWeek ? { weeks: Math.max(1, week.days / 7), when } : undefined}
+                parts={selectedParts} part={part} onPart={setPart}
+                flatZoom={selected && zoomed && hasPartDiagram(selected.muscle) ? <MuscleZoom key={selected.muscle} load={selected} part={part} onPart={setPart} onClose={() => setZoomed(false)} /> : null} />
 
               {/* Etiqueta del músculo tocado y su detalle desplegable. El detalle sale por encima: no mueve lo de debajo. */}
               <MuscleTip load={selected ?? null} loadLine={selected ? loadText(selected, showWeek ? 'week' : 'day', when) : ''} actions={focusActions} onPart={setPart} />

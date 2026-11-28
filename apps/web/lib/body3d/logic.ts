@@ -1,6 +1,6 @@
 // Lógica pura del cuerpo 3D (sin three ni DOM): niveles, rampa de color, límites y encuadres de cámara, distinción
 // toque/arrastre y textos accesibles. La usan la escena (`scene.ts`), el envoltorio React (`Body3D.tsx`) y los tests.
-import { MUSCLES, MUSCLE_LABEL, type MuscleId } from '@nutrition/shared';
+import { MUSCLES, MUSCLE_LABEL, type MuscleId, type MusclePartId } from '@nutrition/shared';
 
 export type MuscleLevel = 0 | 1 | 2 | 3;
 export type MuscleLevels = Partial<Record<MuscleId, MuscleLevel>>;
@@ -291,4 +291,46 @@ export function ariaSummary(levels: MuscleLevels | null | undefined): string {
   }
   if (!parts.length) return 'Cuerpo en 3D. Ningún músculo trabajado.';
   return `Cuerpo en 3D con los músculos trabajados. ${parts.map((p) => p[0]!.toUpperCase() + p.slice(1)).join('. ')}.`;
+}
+
+// ---------- Partes de un músculo sobre el modelo ----------
+
+/**
+ * Cómo se reparte un músculo en partes sobre el modelo 3D: en franjas a lo largo de un eje de su caja (y = de abajo
+ * arriba, z = de atrás adelante). `cuts` son los cortes (0-1 de la caja) y `parts`, las partes de menor a mayor.
+ * Es un reparto esquemático, como el dibujo plano: sirve para ver y elegir la parte, no es una lámina de anatomía.
+ */
+export interface PartBands { axis: 'y' | 'z'; cuts: number[]; parts: MusclePartId[] }
+export const PART_BANDS: Partial<Record<MuscleId, PartBands>> = {
+  pecho: { axis: 'y', cuts: [0.34, 0.66], parts: ['pecho.inferior', 'pecho.medio', 'pecho.superior'] },
+  hombros: { axis: 'z', cuts: [0.36, 0.64], parts: ['hombros.posterior', 'hombros.lateral', 'hombros.anterior'] },
+  gluteos: { axis: 'y', cuts: [0.64], parts: ['gluteos.mayor', 'gluteos.medio'] },
+  cuello: { axis: 'z', cuts: [0.36, 0.64], parts: ['cuello.detras', 'cuello.lados', 'cuello.delante'] },
+};
+
+/** En qué franja cae un punto (t = 0-1 a lo largo del eje). */
+export function bandOf(t: number, cuts: readonly number[]): number {
+  return cuts.filter((c) => t >= c).length;
+}
+
+/** Centro de cada franja (0-1), para anclar su etiqueta. */
+export function bandCenters(cuts: readonly number[]): number[] {
+  const edges = [0, ...cuts, 1];
+  return edges.slice(0, -1).map((a, i) => (a + edges[i + 1]!) / 2);
+}
+
+/**
+ * Reparte en columna unas etiquetas que quieren estar a la altura `wanted` (px): conserva el orden, deja `gap` entre
+ * ellas, las centra sobre lo que señalan y no las saca de [min, max]. Devuelve la altura de cada una, en el orden de entrada.
+ */
+export function stackLabels(wanted: readonly number[], gap: number, min: number, max: number): number[] {
+  const order = wanted.map((y, i) => ({ y, i })).sort((a, b) => a.y - b.y || a.i - b.i);
+  const ys = order.map((o) => o.y);
+  for (let k = 1; k < ys.length; k++) ys[k] = Math.max(ys[k]!, ys[k - 1]! + gap);
+  const mean = (list: readonly number[]) => list.reduce((s, x) => s + x, 0) / Math.max(1, list.length);
+  let shift = mean(order.map((o) => o.y)) - mean(ys);
+  if (ys.length) shift = Math.min(max - ys[ys.length - 1]!, Math.max(min - ys[0]!, shift));
+  const out: number[] = [];
+  order.forEach((o, k) => { out[o.i] = ys[k]! + shift; });
+  return out;
 }
