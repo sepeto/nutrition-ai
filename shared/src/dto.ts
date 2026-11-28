@@ -1,4 +1,6 @@
 // Formas de datos que viajan entre API y web (y que devuelven las herramientas de los agentes).
+// Las del ejercicio están en `exercise.ts`.
+import type { DayExerciseDTO, EnergyDTO } from './exercise';
 
 export interface Macros {
   kcal: number;
@@ -133,6 +135,15 @@ export interface DayDTO {
   extraRefs: ExtraRefs;
   meals: MealDTO[];
   timeline: TimelinePoint[];
+  /** Ejercicio registrado ese día (kcal netas, músculos y sesiones). */
+  exercise: DayExerciseDTO;
+  /**
+   * Objetivo DEL DÍA: el base (`goal`) con las kcal subidas en la mitad del ejercicio registrado. Los macros no cambian.
+   * Es el que hay que pintar como objetivo de kcal de ese día; `goal` sigue siendo el objetivo base guardado.
+   */
+  goalAdjusted: Macros;
+  /** Balance de energía: comido, basal, movimiento diario, ejercicio, gasto total y balance. */
+  energy: EnergyDTO;
 }
 
 export interface DaySummaryDTO extends Macros {
@@ -158,6 +169,18 @@ export interface LearningDTO {
 
 export type Sex = 'MALE' | 'FEMALE';
 export type ActivityLevel = 'SEDENTARY' | 'LIGHT' | 'MODERATE' | 'HIGH' | 'VERY_HIGH';
+/**
+ * El nivel de actividad describe SOLO el día a día (trabajo, caminar), sin deporte: el deporte se suma con el
+ * ejercicio registrado. Los valores guardados y sus factores no han cambiado; solo cómo se explican.
+ */
+export const ACTIVITY_LABEL: Record<ActivityLevel, string> = {
+  SEDENTARY: 'Sentado casi todo el día (oficina, teletrabajo)',
+  LIGHT: 'Algo de pie o caminando (recados, paseos cortos)',
+  MODERATE: 'De pie o caminando buena parte del día',
+  HIGH: 'Trabajo físico (reparto, almacén, hostelería)',
+  VERY_HIGH: 'Trabajo físico muy duro (obra, campo)',
+};
+export const ACTIVITY_HELP = 'Cuenta solo tu día a día (trabajo, caminar), sin el deporte: el ejercicio se suma aparte con lo que registres.';
 export type GoalType = 'LOSE' | 'MAINTAIN' | 'GAIN';
 
 export interface ProfileDTO {
@@ -186,6 +209,7 @@ export interface SuggestedGoalDTO {
 /** Artefactos que el chat pinta como tarjetas interactivas. */
 export type Artifact =
   | { type: 'meal'; mealId: string }
+  | { type: 'workout'; workoutId: string }
   | { type: 'choices'; options: string[] }
   | { type: 'learning'; learningId: string };
 

@@ -1,5 +1,5 @@
 // Modelo relacional de Nutrition AI. PostgreSQL es la fuente de verdad de todo dato nutricional.
-// Tres bloques: (1) usuario y objetivos, (2) comidas y catálogo, (3) agentes: chat, ejecuciones, jueces, aprendizajes.
+// Cuatro bloques: (1) usuario y objetivos, (2) comidas y catálogo, (2 bis) ejercicio, (3) agentes: chat, ejecuciones, jueces, aprendizajes.
 
 generator client {
   provider = "prisma-client-js"
@@ -34,6 +34,8 @@ model User {
   learnings    LearningRecord[]
   messages     ChatMessage[]
   corrections  MealCorrection[]
+  workouts     Workout[]
+  routine      Routine?
 }
 
 enum Sex {
@@ -41,7 +43,9 @@ enum Sex {
   FEMALE
 }
 
-/// Sedentario (×1.2) · ligero 1-3 días/sem (×1.375) · moderado 3-5 (×1.55) · alto 6-7 (×1.725) · muy alto, físico + deporte (×1.9).
+/// Describe SOLO el día a día (trabajo, caminar), sin deporte: el deporte se suma con lo registrado en Workout.
+/// Sentado casi todo el día (×1.2) · algo de pie o caminando (×1.375) · de pie o caminando buena parte del día (×1.55) ·
+/// trabajo físico (×1.725) · trabajo físico muy duro (×1.9). Los valores guardados no cambian: solo cómo se explican.
 enum ActivityLevel {
   SEDENTARY
   LIGHT
@@ -286,6 +290,125 @@ model DailySummary {
   @@unique([userId, localDate])
 }
 
+// ───────────── 2 bis. Ejercicio ─────────────
+
+enum ExerciseKind {
+  CARDIO   // se mide en minutos
+  STRENGTH // se mide en series × repeticiones
+}
+
+enum ExerciseEquipment {
+  NONE      // peso corporal
+  DUMBBELLS
+  GYM       // máquinas, barra, poleas
+  OTHER     // saco, comba, bicicleta, piscina…
+}
+
+enum ExerciseSource {
+  CATALOG   // sembrado
+  ESTIMATED // propuesto por Claude (nombre, tipo, MET y músculos), pendiente de revisar
+}
+
+/// Catálogo de ejercicios: intensidad (MET) y músculos. Es al ejercicio lo que FoodCatalog a la comida.
+/// Los músculos son ids de la lista cerrada de `shared` (MUSCLES).
+model ExerciseCatalog {
+  id               String            @id @default(cuid())
+  name             String
+  normalizedName   String            @unique
+  kind             ExerciseKind
+  /// Intensidad del Compendium of Physical Activities (1 MET = reposo). Orientativa.
+  met              Float
+  /// Segundos de trabajo por repetición (3 por defecto). En isométricos (plancha) las «reps» son segundos → 1.
+  secondsPerRep    Float             @default(3)
+  primaryMuscles   String[]          @default([])
+  secondaryMuscles String[]          @default([])
+  equipment        ExerciseEquipment @default(NONE)
+  videoUrl         String?
+  source           ExerciseSource    @default(CATALOG)
+  createdAt        DateTime          @default(now())
+
+  entries      WorkoutEntry[]
+  routineItems RoutineItem[]
+}
+
+enum WorkoutSource {
+  TEXT    // contado por chat
+  ROUTINE // rutina del día confirmada con un toque, sin LLM
+  MANUAL
+}
+
+/// Una sesión de ejercicio HECHA (nunca un plan). `localDate` sigue el mismo día de 7:00 a 7:00 que las comidas.
+model Workout {
+  id              String        @id @default(cuid())
+  userId          String
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  localDate       String
+  performedAt     DateTime
+  source          WorkoutSource @default(TEXT)
+  note            String?
+  /// Peso corporal con el que se calcularon las kcal (las correcciones recalculan con el mismo).
+  bodyWeightKg    Float
+  /// true = no había peso anotado y se usaron 70 kg.
+  weightAssumed   Boolean       @default(false)
+  /// Idempotencia: el mismo turno de chat, o la rutina del mismo día, no registran dos veces la sesión.
+  clientRequestId String?       @unique
+  deletedAt       DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  entries WorkoutEntry[]
+
+  @@index([userId, localDate])
+}
+
+/// Un ejercicio dentro de una sesión: `minutes`, o bien `sets` × `reps`. `kcal` (netas, por encima del reposo) se calcula al guardar.
+model WorkoutEntry {
+  id         String          @id @default(cuid())
+  workoutId  String
+  workout    Workout         @relation(fields: [workoutId], references: [id], onDelete: Cascade)
+  exerciseId String
+  exercise   ExerciseCatalog @relation(fields: [exerciseId], references: [id])
+  minutes    Float?
+  sets       Int?
+  reps       Int?
+  /// Carga en kg (mancuerna, barra). Informativa: no entra en la fórmula de kcal.
+  weightKg   Float?
+  kcal       Float
+  position   Int             @default(0)
+  createdAt  DateTime        @default(now())
+
+  @@index([workoutId])
+}
+
+/// Rutina del usuario: una plantilla por día de la semana. Hay una por usuario (la activa); guardarla la reemplaza entera.
+model Routine {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items RoutineItem[]
+}
+
+model RoutineItem {
+  id         String          @id @default(cuid())
+  routineId  String
+  routine    Routine         @relation(fields: [routineId], references: [id], onDelete: Cascade)
+  /// 1 = lunes … 7 = domingo.
+  weekday    Int
+  exerciseId String
+  exercise   ExerciseCatalog @relation(fields: [exerciseId], references: [id])
+  minutes    Float?
+  sets       Int?
+  reps       Int?
+  weightKg   Float?
+  position   Int             @default(0)
+
+  @@index([routineId])
+}
+
 // ───────────── 3. Agentes ─────────────
 
 enum LearningStatus {
@@ -333,7 +456,7 @@ model ChatMessage {
   text        String
   /// [{ path, mediaType }] de las fotos adjuntas.
   attachments Json?
-  /// Artefactos que pinta el chat: [{ type: "meal", mealId } | { type: "choices", options } | { type: "learning", learningId }]
+  /// Artefactos que pinta el chat: [{ type: "meal", mealId } | { type: "workout", workoutId } | { type: "choices", options } | { type: "learning", learningId }]
   artifacts   Json?
   /// Agentes que intervinieron en la respuesta, con su modelo.
   agents      Json?

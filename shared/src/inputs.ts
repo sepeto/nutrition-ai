@@ -1,6 +1,7 @@
 // Esquemas de ENTRADA validados con zod. Los usan tanto la API HTTP como las herramientas de los agentes:
 // un mismo contrato para humanos y para LLM.
 import { z } from 'zod';
+import { EXERCISE_EQUIPMENT, MUSCLES } from './exercise';
 
 const per100 = z.object({
   kcal: z.number().min(0).max(900),
@@ -81,3 +82,71 @@ export type ProfileInput = z.input<typeof ProfileInputSchema>;
 
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 export const DateSchema = z.string().regex(DATE_RE, 'Fecha en formato AAAA-MM-DD');
+
+// ───────────── Ejercicio ─────────────
+
+export const MuscleSchema = z.enum(MUSCLES);
+
+/** Lo que aporta el modelo de un ejercicio que no está en el catálogo. El MET se acota después a 1,5-16. */
+export const ExerciseEstimateSchema = z.object({
+  kind: z.enum(['CARDIO', 'STRENGTH']),
+  met: z.number().positive(),
+  primaryMuscles: z.array(MuscleSchema).max(6).default([]),
+  secondaryMuscles: z.array(MuscleSchema).max(8).default([]),
+  /** Segundos por repetición; 1 en isométricos (las «reps» son segundos). Por defecto 3. */
+  secondsPerRep: z.number().min(0.5).max(10).optional(),
+  equipment: z.enum(EXERCISE_EQUIPMENT).optional(),
+});
+export type ExerciseEstimate = z.input<typeof ExerciseEstimateSchema>;
+
+const amountShape = {
+  minutes: z.number().positive().max(1440).nullish(),
+  sets: z.number().int().positive().max(100).nullish(),
+  reps: z.number().int().positive().max(1000).nullish(),
+  /** Carga en kg (mancuerna, barra). Opcional. */
+  weightKg: z.number().min(0).max(500).nullish(),
+};
+/** Un ejercicio se cuenta en minutos O en series × repeticiones, nunca las dos cosas ni ninguna. */
+export const isValidAmount = (a: { minutes?: number | null; sets?: number | null; reps?: number | null }) =>
+  a.minutes != null ? a.sets == null && a.reps == null : a.sets != null && a.reps != null;
+const AMOUNT_MESSAGE = 'Indica minutos, o bien series y repeticiones (no las dos cosas)';
+
+const exerciseRefShape = {
+  exerciseId: z.string().optional(),
+  name: z.string().min(2).max(120).optional(),
+  estimate: ExerciseEstimateSchema.optional(),
+};
+const hasExerciseRef = (e: { exerciseId?: string; name?: string; estimate?: unknown }) => Boolean(e.exerciseId || (e.name && e.estimate));
+const REF_MESSAGE = 'Cada ejercicio necesita exerciseId, o bien name + estimate';
+
+/** Una entrada de sesión: ejercicio del catálogo (exerciseId) o nombre + estimación, y su cantidad. */
+export const WorkoutEntryInputSchema = z.object({ ...exerciseRefShape, ...amountShape })
+  .refine(hasExerciseRef, { message: REF_MESSAGE })
+  .refine(isValidAmount, { message: AMOUNT_MESSAGE });
+export type WorkoutEntryInput = z.input<typeof WorkoutEntryInputSchema>;
+
+export const LogWorkoutInputSchema = z.object({
+  source: z.enum(['TEXT', 'ROUTINE', 'MANUAL']).default('TEXT'),
+  /** ISO 8601. Si falta, ahora. */
+  performedAt: z.string().datetime({ offset: true }).optional(),
+  note: z.string().max(300).optional(),
+  entries: z.array(WorkoutEntryInputSchema).min(1).max(30),
+  clientRequestId: z.string().optional(),
+});
+export type LogWorkoutInput = z.input<typeof LogWorkoutInputSchema>;
+
+/** Corrección de una entrada: solo lo que cambia. Dar minutos borra series/reps y al revés. `weightKg: null` quita la carga. */
+export const UpdateWorkoutEntryInputSchema = z.object(amountShape)
+  .refine((a) => Object.values(a).some((v) => v !== undefined), { message: 'No hay nada que cambiar' });
+export type UpdateWorkoutEntryInput = z.input<typeof UpdateWorkoutEntryInputSchema>;
+
+export const RoutineItemInputSchema = z.object({ weekday: z.number().int().min(1).max(7), ...exerciseRefShape, ...amountShape })
+  .refine(hasExerciseRef, { message: REF_MESSAGE })
+  .refine(isValidAmount, { message: AMOUNT_MESSAGE });
+
+/** La rutina se guarda entera: reemplaza a la anterior. `weekday`: 1 = lunes … 7 = domingo. */
+export const RoutineInputSchema = z.object({
+  name: z.string().min(1).max(80),
+  items: z.array(RoutineItemInputSchema).max(80),
+});
+export type RoutineInput = z.input<typeof RoutineInputSchema>;

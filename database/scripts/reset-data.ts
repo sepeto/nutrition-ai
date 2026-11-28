@@ -1,4 +1,4 @@
-// Borra los datos de uso (comidas, chat, pesos, aprendizajes) y deja usuario, objetivos y catálogo.
+// Borra los datos de uso (comidas, sesiones de ejercicio, chat, pesos, aprendizajes) y deja usuario, objetivos, rutina y catálogos.
 // Útil para empezar limpio tras hacer pruebas:  npm run db:reset-data
 //
 // NO borra AgentRun ni JudgeVerdict: son el registro del dinero gastado en la API, y ese gasto es real
@@ -10,6 +10,8 @@ const counts = await prisma.$transaction([
   prisma.mealItem.deleteMany(),
   prisma.meal.deleteMany(),
   prisma.dailySummary.deleteMany(),
+  prisma.workoutEntry.deleteMany(),
+  prisma.workout.deleteMany(),
   prisma.chatMessage.deleteMany(),
   prisma.learningRecord.deleteMany(),
   prisma.weightLog.deleteMany(),

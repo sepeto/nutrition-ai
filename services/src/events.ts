@@ -2,7 +2,7 @@
 // chat y dashboard se refresquen solos. En varias instancias (Cloud Run) se sustituiría por Pub/Sub o LISTEN/NOTIFY.
 import { EventEmitter } from 'node:events';
 
-export type DataChange = 'meals' | 'weights' | 'goals' | 'learnings' | 'settings' | 'runs' | 'chat' | 'profile';
+export type DataChange = 'meals' | 'weights' | 'goals' | 'learnings' | 'settings' | 'runs' | 'chat' | 'profile' | 'exercise';
 
 const bus = new EventEmitter();
 bus.setMaxListeners(100);

@@ -51,6 +51,7 @@ function Artifacts({ items, onChoice }: { items: Artifact[]; onChoice?: (text: s
       {items.map((a, i) => {
         if (a.type === 'meal') return <MealCardById key={i} id={a.mealId} />;
         if (a.type === 'learning') return <LearningCard key={i} id={a.learningId} />;
+        if (a.type === 'workout') return null; // PENDIENTE (sección Ejercicio): tarjeta de la sesión con GET /api/exercise/workouts/:id
         // Las respuestas rápidas solo sirven mientras son la última intervención.
         return onChoice ? (
           <div key={i} className="flex flex-wrap gap-2">

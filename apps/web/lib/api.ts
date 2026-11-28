@@ -49,6 +49,7 @@ const AFFECTED: Record<string, string[]> = {
   settings: ['/api/settings'],
   runs: ['/api/runs', '/api/efficacy', '/api/usage', '/api/turns', '/api/evaluations'],
   chat: ['/api/chat/messages'],
+  exercise: ['/api/day', '/api/exercise'],
 };
 
 /**

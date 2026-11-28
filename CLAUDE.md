@@ -1,7 +1,7 @@
 # Nutrition AI
 
-App personal de seguimiento nutricional: el usuario manda fotos o texto de lo que come, unos agentes
-(Claude Agent SDK) lo identifican y registran en PostgreSQL, y un dashboard lo muestra. Tres pestañas: Chat · Hoy · Ajustes.
+App personal de seguimiento nutricional: el usuario manda fotos o texto de lo que come (y cuenta el ejercicio que
+hace), unos agentes (Claude Agent SDK) lo identifican y registran en PostgreSQL, y un dashboard lo muestra. Tres pestañas: Chat · Hoy · Ajustes.
 Monorepo npm workspaces, TypeScript ESM ejecutado con `tsx` (no hay paso de compilación en el backend).
 
 ## Mapa
@@ -27,8 +27,11 @@ Nunca al revés (p. ej. `services` no importa de `harness`).
 1. **La base de datos es la fuente de verdad.** Los agentes no "recuerdan" comidas: las leen con herramientas.
 2. **Los números los calcula el código, no el modelo.** Macros, sumas y medias salen de `services/`.
    El modelo solo aporta: qué alimento es, cuántos gramos y, si no está en el catálogo, sus valores por 100 g.
+   Con el ejercicio igual: el modelo dice qué ejercicio y cuánto (minutos o series × repeticiones); las kcal, los
+   músculos y el balance los calcula `services/exercise.ts`.
 3. **La clave de Anthropic vive solo en el backend** (`.env`, nunca en `apps/web`, nunca en git).
-4. **No se registran comidas hipotéticas.** Solo lo que el usuario dice o enseña que ha comido.
+4. **No se registran comidas hipotéticas.** Solo lo que el usuario dice o enseña que ha comido. Tampoco ejercicio
+   planeado: una rutina es una plantilla; cuenta la sesión hecha.
 5. **Las reglas aprendidas las valida el usuario.** El agente propone; solo al aceptar se escribe el `.md`.
    Las reglas base (`rules/core`) no las toca ningún agente.
 6. **Nada de infraestructura concreta en el código de negocio.** Imágenes tras `ImageStorage`, configuración
@@ -39,7 +42,7 @@ Nunca al revés (p. ej. `services` no importa de `harness`).
 ```
 npm run db:up          # PostgreSQL en Docker (puerto 5544)
 npm run db:migrate     # aplicar migraciones
-npm run db:seed        # usuario, objetivos y catálogo base
+npm run db:seed        # usuario, objetivos y catálogos base (alimentos y ejercicios)
 npm run langfuse:up    # Langfuse en Docker (http://localhost:3000)
 npm run dev            # API (4200, solo localhost) + web (3200, abierta a la red local)
 npm test               # vitest, con el agente simulado (no gasta API)

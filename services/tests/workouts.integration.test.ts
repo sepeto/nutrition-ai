@@ -1,0 +1,175 @@
+// Ejercicio contra el PostgreSQL real: alta estimada, registrar (idempotente, peso supuesto), corregir, borrar, día con
+// objetivo ajustado y balance, reparto semanal, y rutina + confirmar hoy. Crea sus usuarios y ejercicios y los borra.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { prisma } from '@nutrition/database';
+import { exercise, NotFoundError, profile, routines, summaries, time, users, workouts } from '../src/index';
+
+const PREFIX = 'Ejercicio de prueba';
+const cardio = { name: `${PREFIX} cardio`, estimate: { kind: 'CARDIO' as const, met: 7.8, primaryMuscles: ['hombros' as const], secondaryMuscles: ['abdominales' as const] } };
+const strength = { name: `${PREFIX} fuerza`, estimate: { kind: 'STRENGTH' as const, met: 8, primaryMuscles: ['pecho' as const, 'triceps' as const], secondaryMuscles: ['hombros' as const] } };
+
+let userId: string;
+let otherId: string;
+let today: string;
+
+beforeAll(async () => {
+  userId = (await prisma.user.create({ data: { name: 'test-ejercicio' } })).id;
+  otherId = (await prisma.user.create({ data: { name: 'test-ejercicio-otro' } })).id;
+  today = time.today('Europe/Madrid');
+});
+afterAll(async () => {
+  await prisma.user.deleteMany({ where: { id: { in: [userId, otherId] } } }); // en cascada: sesiones, rutina, pesos
+  await prisma.exerciseCatalog.deleteMany({ where: { normalizedName: { startsWith: 'ejercicio de prueba' } } });
+  await prisma.$disconnect();
+});
+
+describe('catálogo de ejercicios', () => {
+  it('el alta estimada acota el MET, limpia músculos y reutiliza el nombre si ya existe', async () => {
+    const created = await prisma.$transaction((tx) => workouts.getOrCreateEstimatedExercise(tx, `  ${PREFIX} Extremo `, { kind: 'CARDIO', met: 25, primaryMuscles: ['gemelos'], secondaryMuscles: ['gemelos', 'gluteos'] }));
+    expect(created).toMatchObject({ name: `${PREFIX} Extremo`, source: 'ESTIMATED', met: 16, secondsPerRep: 3, primaryMuscles: ['gemelos'], secondaryMuscles: ['gluteos'] });
+    const again = await prisma.$transaction((tx) => workouts.getOrCreateEstimatedExercise(tx, `${PREFIX} extremo`, { kind: 'STRENGTH', met: 3, primaryMuscles: ['pecho'] }));
+    expect(again).toMatchObject({ id: created.id, met: 16, kind: 'CARDIO' });
+    await expect(prisma.$transaction((tx) => workouts.getOrCreateEstimatedExercise(tx, `${PREFIX} raro`, { kind: 'CARDIO', met: 5, primaryMuscles: ['espalda' as never] }))).rejects.toThrow();
+  });
+
+  it('busca por palabras, sin acentos', async () => {
+    const found = await workouts.searchExercises('prueba extremo');
+    expect(found[0]).toMatchObject({ name: `${PREFIX} Extremo`, kind: 'CARDIO' });
+    expect(await workouts.searchExercises('de la')).toEqual([]);
+  });
+});
+
+describe('sesiones', () => {
+  let workoutId: string;
+  let strengthEntryId: string;
+
+  it('sin peso anotado calcula con 70 kg y lo marca; registrar es idempotente', async () => {
+    const input = { clientRequestId: `test-ejercicio:${userId}:1`, entries: [{ ...cardio, minutes: 60 }, { ...strength, sets: 3, reps: 15, weightKg: 10 }] };
+    const w = await workouts.logWorkout(userId, input);
+    workoutId = w.id;
+    strengthEntryId = w.entries[1]!.id;
+    expect(w).toMatchObject({ source: 'TEXT', localDate: today, bodyWeightKg: 70, weightAssumed: true, kcal: 496.7 });
+    expect(w.entries.map((e) => [e.exercise.name, e.kcal])).toEqual([[`${PREFIX} cardio`, 476], [`${PREFIX} fuerza`, 20.7]]); // 6,8 × 70 · 7 × 70 × 0,0375 + 70/30
+    expect(w.entries[1]).toMatchObject({ sets: 3, reps: 15, minutes: null, weightKg: 10 });
+
+    expect((await workouts.logWorkout(userId, input)).id).toBe(w.id);
+    expect(await workouts.listWorkouts(userId, today)).toHaveLength(1);
+  });
+
+  it('valida la entrada: minutos o series × repeticiones, y un ejercicio que exista', async () => {
+    await expect(workouts.logWorkout(userId, { entries: [{ ...cardio, minutes: 30, sets: 3, reps: 10 }] })).rejects.toThrow();
+    await expect(workouts.logWorkout(userId, { entries: [{ ...strength, sets: 3 }] })).rejects.toThrow();
+    await expect(workouts.logWorkout(userId, { entries: [{ name: 'sin estimación', minutes: 10 }] })).rejects.toThrow();
+    await expect(workouts.logWorkout(userId, { entries: [{ exerciseId: 'no-existe', minutes: 10 }] })).rejects.toThrow(NotFoundError);
+    expect(await workouts.listWorkouts(userId, today)).toHaveLength(1);
+  });
+
+  it('corregir recalcula con el peso de la sesión; no se corrige lo de otro usuario', async () => {
+    await users.logWeight(userId, 80); // el peso nuevo vale para las sesiones siguientes, no para esta
+    let w = await workouts.updateWorkoutEntry(userId, strengthEntryId, { sets: 4 });
+    expect(w.entries[1]).toMatchObject({ sets: 4, reps: 15, kcal: 28 }); // 7 × 70 × 0,05 + 70 × (180/3600) = 24,5 + 3,5
+    w = await workouts.updateWorkoutEntry(userId, strengthEntryId, { minutes: 10, weightKg: null });
+    expect(w.entries[1]).toMatchObject({ minutes: 10, sets: null, reps: null, weightKg: null, kcal: 81.7 }); // 7 × 70 / 6
+    w = await workouts.updateWorkoutEntry(userId, strengthEntryId, { sets: 3, reps: 15 });
+    expect(w.entries[1]).toMatchObject({ minutes: null, sets: 3, reps: 15, kcal: 20.7 });
+    expect(w.bodyWeightKg).toBe(70);
+
+    await expect(workouts.updateWorkoutEntry(userId, w.entries[0]!.id, { reps: 10 })).rejects.toThrow(RangeError); // era por minutos: faltan las series
+    await expect(workouts.updateWorkoutEntry(userId, strengthEntryId, {})).rejects.toThrow();
+    await expect(workouts.updateWorkoutEntry(otherId, strengthEntryId, { sets: 9 })).rejects.toThrow(NotFoundError);
+    await expect(workouts.getWorkout(otherId, workoutId)).rejects.toThrow(NotFoundError);
+  });
+
+  it('el día: kcal y músculos de ejercicio, objetivo ajustado al 50 % y balance de energía', async () => {
+    let day = await summaries.getDay(userId, today);
+    expect(day.exercise).toMatchObject({ date: today, kcal: 496.7, weightAssumed: true, primaryMuscles: ['pecho', 'hombros', 'triceps'], secondaryMuscles: ['abdominales'] });
+    expect(day.exercise.workouts.map((w) => w.id)).toEqual([workoutId]);
+    expect(day.goal).toEqual({ kcal: 2200, proteinG: 150, carbsG: 230, fatG: 70 }); // el objetivo base no cambia
+    expect(day.goalAdjusted).toEqual({ kcal: 2448, proteinG: 150, carbsG: 230, fatG: 70 }); // + mitad de 496,7
+    expect(day.extraRefs.satFatMaxG).toBe(24); // las referencias siguen saliendo del objetivo base
+    // Ficha incompleta: no se inventa el gasto.
+    expect(day.energy).toEqual({ eatenKcal: 0, bmrKcal: null, dailyMovementKcal: null, exerciseKcal: 497, totalExpenditureKcal: null, balanceKcal: null, missing: ['altura', 'fecha de nacimiento', 'sexo', 'nivel de actividad'] });
+
+    await profile.updateProfile(userId, { heightCm: 180, birthDate: '1990-01-01', sex: 'MALE', activityLevel: 'SEDENTARY' });
+    day = await summaries.getDay(userId, today);
+    const bmr = day.energy.bmrKcal!;
+    expect(bmr).toBeGreaterThan(1500);
+    expect(day.energy).toMatchObject({ dailyMovementKcal: Math.round(bmr * 0.2), totalExpenditureKcal: bmr + Math.round(bmr * 0.2) + 497, missing: [] });
+    expect(day.energy.balanceKcal).toBe(-day.energy.totalExpenditureKcal!);
+
+    const empty = await summaries.getDay(otherId, today);
+    expect(empty.exercise).toMatchObject({ kcal: 0, workouts: [], primaryMuscles: [] });
+    expect(empty.goalAdjusted).toEqual(empty.goal);
+  });
+
+  it('reparto semanal: series por músculo, cardio aparte y solo los últimos 7 días', async () => {
+    const old = await workouts.logWorkout(userId, { performedAt: new Date(Date.now() - 9 * 86400_000).toISOString(), entries: [{ ...strength, sets: 10, reps: 10 }] });
+    expect(old.bodyWeightKg).toBe(80); // ya hay peso anotado
+    expect(old.weightAssumed).toBe(false);
+    const week = await workouts.weekExercise(userId, today);
+    const sets = Object.fromEntries(week.muscles.map((m) => [m.muscle, m.sets]));
+    expect(week).toMatchObject({ from: time.addDays(today, -6), to: today, sessions: 1, cardioMinutes: 60, kcal: 496.7 });
+    expect(sets).toMatchObject({ pecho: 3, triceps: 3, hombros: 1.5, abdominales: 0 });
+    expect(week.leastWorked).toBe('biceps');
+  });
+
+  it('borrar es marcar: deja de contar y no se puede borrar dos veces ni lo de otro', async () => {
+    await expect(workouts.deleteWorkout(otherId, workoutId)).rejects.toThrow(NotFoundError);
+    await workouts.deleteWorkout(userId, workoutId);
+    expect((await summaries.getDay(userId, today)).exercise.kcal).toBe(0);
+    expect(await prisma.workout.findUnique({ where: { id: workoutId } })).toMatchObject({ clientRequestId: null, deletedAt: expect.any(Date) });
+    await expect(workouts.deleteWorkout(userId, workoutId)).rejects.toThrow(NotFoundError);
+  });
+});
+
+describe('rutina', () => {
+  it('se guarda entera, dice lo que toca hoy y confirmar registra una sola sesión', async () => {
+    expect(await routines.getRoutine(userId)).toBeNull();
+    expect(await routines.routineToday(userId)).toMatchObject({ date: today, routineName: null, items: [], workoutId: null });
+    await expect(routines.confirmRoutineToday(userId)).rejects.toThrow(RangeError);
+
+    const weekday = exercise.weekdayOf(today);
+    const otherDay = (weekday % 7) + 1;
+    await routines.setRoutine(userId, { name: 'Vieja', items: [{ weekday, ...cardio, minutes: 5 }] });
+    const routine = await routines.setRoutine(userId, {
+      name: ' Semana de prueba ',
+      items: [{ weekday: otherDay, ...cardio, minutes: 20 }, { weekday, ...cardio, minutes: 30 }, { weekday, ...strength, sets: 3, reps: 15, weightKg: 12 }],
+    });
+    expect(routine.name).toBe('Semana de prueba');
+    expect(routine.items).toHaveLength(3); // reemplaza: no queda nada de la vieja
+    expect(await prisma.routine.count({ where: { userId } })).toBe(1);
+
+    // Lo contado por chat cuenta como hecho: confirmar no lo duplica.
+    const told = await workouts.logWorkout(userId, { entries: [{ ...cardio, minutes: 30 }] });
+    const plan = await routines.routineToday(userId);
+    expect(plan).toMatchObject({ weekday, routineName: 'Semana de prueba', workoutId: null });
+    expect(plan.items.map((i) => [i.exercise.name, i.done, i.estimatedKcal])).toEqual([[`${PREFIX} cardio`, true, 272], [`${PREFIX} fuerza`, false, 23.7]]); // con 80 kg
+
+    const first = await routines.confirmRoutineToday(userId);
+    expect(first.created).toBe(true);
+    expect(first.workout).toMatchObject({ source: 'ROUTINE', note: 'Semana de prueba', localDate: today, kcal: 23.7 });
+    expect(first.workout.entries).toHaveLength(1);
+    expect(first.workout.entries[0]).toMatchObject({ sets: 3, reps: 15, weightKg: 12 });
+
+    const second = await routines.confirmRoutineToday(userId);
+    expect(second).toMatchObject({ created: false, workout: { id: first.workout.id } });
+    expect(await workouts.listWorkouts(userId, today)).toHaveLength(2);
+    const after = await routines.routineToday(userId);
+    expect(after.workoutId).toBe(first.workout.id);
+    expect(after.items.every((i) => i.done)).toBe(true);
+
+    // Borrada la sesión confirmada (y la contada), se puede volver a confirmar: ahora entra todo lo de hoy.
+    await workouts.deleteWorkout(userId, first.workout.id);
+    await workouts.deleteWorkout(userId, told.id);
+    const third = await routines.confirmRoutineToday(userId);
+    expect(third.created).toBe(true);
+    expect(third.workout.entries).toHaveLength(2);
+    await expect(routines.confirmRoutineToday(otherId)).rejects.toThrow(RangeError);
+  });
+
+  it('una rutina con un ejercicio que no existe no se guarda', async () => {
+    await expect(routines.setRoutine(userId, { name: 'Rota', items: [{ weekday: 1, exerciseId: 'no-existe', minutes: 10 }] })).rejects.toThrow(NotFoundError);
+    await expect(routines.setRoutine(userId, { name: 'Rota', items: [{ weekday: 8, ...cardio, minutes: 10 }] })).rejects.toThrow();
+    expect((await routines.getRoutine(userId))!.name).toBe('Semana de prueba');
+  });
+});

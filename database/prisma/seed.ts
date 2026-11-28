@@ -1,7 +1,9 @@
-// Siembra idempotente: primer usuario (administrador, aún sin contraseña), objetivo por defecto y catálogo base.
+// Siembra idempotente: primer usuario (administrador, aún sin contraseña), objetivo por defecto, catálogo base de
+// alimentos y catálogo base de ejercicios (`exercises.ts`).
 // La contraseña se pone después con `npm run user -- password <id>` (el hash vive en services/auth.ts).
 // Valores por 100 g redondeados a partir de tablas públicas de composición (BEDCA / USDA FoodData Central).
 import { prisma } from '../src/index';
+import { EXERCISES } from './exercises';
 
 // [nombre, kcal, proteína, hidratos, grasa]
 const FOODS: [string, number, number, number, number][] = [
@@ -98,7 +100,16 @@ async function main() {
     }
   }
   if (kept) console.log(`${kept} alimentos del catálogo base ya estaban corregidos o investigados: se respetan sus valores.`);
-  console.log(`Seed OK · usuario ${user.name} · ${FOODS.length} alimentos`);
+
+  // Ejercicios: misma política. Lo que ya no sea CATALOG (estimado por un agente y quizá ya usado en sesiones) no se pisa.
+  for (const e of EXERCISES) {
+    const normalizedName = normalize(e.name);
+    const values = { kind: e.kind, met: e.met, secondsPerRep: e.secondsPerRep ?? 3, primaryMuscles: e.primary, secondaryMuscles: e.secondary, equipment: e.equipment };
+    const existing = await prisma.exerciseCatalog.findUnique({ where: { normalizedName } });
+    if (!existing) await prisma.exerciseCatalog.create({ data: { name: e.name, normalizedName, ...values, source: 'CATALOG' } });
+    else if (existing.source === 'CATALOG') await prisma.exerciseCatalog.update({ where: { id: existing.id }, data: values });
+  }
+  console.log(`Seed OK · usuario ${user.name} · ${FOODS.length} alimentos · ${EXERCISES.length} ejercicios`);
   if (!user.passwordHash) console.log(`Para poder entrar: npm run user -- email ${user.id} <tu-email>  y  npm run user -- password ${user.id}`);
 }
 

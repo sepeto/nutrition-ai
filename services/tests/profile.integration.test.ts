@@ -26,6 +26,20 @@ describe('objetivo sugerido (Mifflin-St Jeor)', () => {
     expect(tiny.goal!.kcal).toBe(1200);
   });
 
+  it('proteína por kilo de peso según la meta (2,0 perder · 1,6 mantener · 1,8 ganar) y las kcal siguen cuadrando', () => {
+    for (const [goalType, perKg] of [['LOSE', 2.0], ['MAINTAIN', 1.6], ['GAIN', 1.8]] as const) {
+      for (const weightKg of [60, 95]) {
+        const s = profile.computeSuggestedGoal({ ...base, weightKg, goalType });
+        const g = s.goal!;
+        expect(g.proteinG).toBe(Math.round(weightKg * perKg));
+        expect(Math.abs(g.proteinG * 4 + g.carbsG * 4 + g.fatG * 9 - g.kcal)).toBeLessThan(10);
+        expect(s.explanation).toContain(`${String(perKg).replace('.', ',')} g por kilo de peso (${g.proteinG} g)`);
+        expect(s.explanation).toContain('sin contar el deporte');
+      }
+    }
+    expect(profile.computeSuggestedGoal({ ...base, goalType: 'GAIN' }).goal).toMatchObject({ kcal: 3030, proteinG: 144 }); // 2759 × 1,1 · 80 × 1,8
+  });
+
   it('dice qué falta si no hay datos', () => {
     const s = profile.computeSuggestedGoal({ weightKg: null, heightCm: 170, age: null, sex: null, activityLevel: 'LIGHT', goalType: null });
     expect(s.goal).toBeNull();

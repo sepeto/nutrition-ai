@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { InjectOptions } from 'fastify';
 import { prisma } from '@nutrition/database';
 import { auth, mockSpeechToText } from '@nutrition/services';
-import type { ChatMessageDTO, ChatStreamEvent, DayDTO, MealDTO, UsualMealDTO } from '@nutrition/shared';
+import type { ChatMessageDTO, ChatStreamEvent, DayDTO, ExerciseDTO, ExerciseDayDTO, MealDTO, RoutineDTO, UsualMealDTO, WeeklyExerciseDTO, WorkoutDTO } from '@nutrition/shared';
 import { buildApp } from '../src/app';
 import { resetLoginThrottle } from '../src/lib/auth';
 
@@ -268,5 +268,90 @@ describe('ficha del usuario', () => {
     expect(applied).toEqual(got.suggested.goal);
     expect((await call('/api/profile')).json().profile.restrictions).not.toBe('frutos secos'); // el admin no ve la ficha de otro
     expect((await call({ method: 'PUT', url: '/api/profile', payload: { heightCm: 20 } }, me)).statusCode).toBe(400);
+  });
+});
+
+describe('ejercicio', () => {
+  it('rutina, confirmar hoy (sesión + dos mensajes, sin modelo ni duplicar), corregir, borrar y no cruzar usuarios', async () => {
+    const other = cookieOf(await login(USER.email, 'nueva-clave-456'));
+    const catalog = (await call('/api/exercise/catalog')).json() as ExerciseDTO[];
+    expect(catalog.length).toBeGreaterThanOrEqual(40);
+    const pushups = catalog.find((e) => e.name === 'Flexiones')!;
+    const boxing = catalog.find((e) => e.name === 'Boxeo con saco')!;
+    expect(pushups).toMatchObject({ kind: 'STRENGTH', primaryMuscles: ['pecho', 'triceps'], source: 'CATALOG' });
+
+    // Sin rutina: nada que tocar ni que confirmar.
+    expect((await call('/api/exercise/routine')).json()).toBeNull();
+    const empty = (await call('/api/exercise/day')).json() as ExerciseDayDTO;
+    expect(empty).toMatchObject({ kcal: 0, workouts: [], routine: { routineName: null, items: [], workoutId: null } });
+    expect((await call({ method: 'POST', url: '/api/exercise/routine/confirm' })).statusCode).toBe(400);
+
+    const weekday = empty.routine.weekday;
+    const put = await call({ method: 'PUT', url: '/api/exercise/routine', payload: { name: 'Rutina test-api', items: [
+      { weekday, exerciseId: boxing.id, minutes: 60 }, { weekday, exerciseId: pushups.id, sets: 3, reps: 15 }, { weekday: (weekday % 7) + 1, exerciseId: pushups.id, sets: 2, reps: 10 },
+    ] } });
+    expect(put.statusCode).toBe(200);
+    expect((put.json() as RoutineDTO).items).toHaveLength(3);
+    expect((await call({ method: 'PUT', url: '/api/exercise/routine', payload: { name: 'Mala', items: [{ weekday, exerciseId: pushups.id, minutes: 5, sets: 3, reps: 5 }] } })).statusCode).toBe(400);
+    expect((await call({ method: 'PUT', url: '/api/exercise/routine', payload: { name: 'Mala', items: [{ weekday, exerciseId: 'no-existe', minutes: 5 }] } })).statusCode).toBe(404);
+    const plan = ((await call('/api/exercise/day')).json() as ExerciseDayDTO).routine;
+    expect(plan.items.map((i) => [i.exercise.name, i.done])).toEqual([['Boxeo con saco', false], ['Flexiones', false]]);
+
+    const runsBefore = await prisma.agentRun.count();
+    const messages = async (cookie = adminCookie) => (await call('/api/chat/messages', cookie)).json() as ChatMessageDTO[];
+    const before = (await messages()).length;
+    const confirm = () => call({ method: 'POST', url: '/api/exercise/routine/confirm' });
+    const done = await confirm();
+    expect(done.statusCode).toBe(200);
+    const workout = done.json() as WorkoutDTO;
+    // Sin peso anotado: 70 kg supuestos. Boxeo 4,5 × 70 × 1 = 315; flexiones 7 × 70 × 0,0375 + 70/30 = 20,7.
+    expect(workout).toMatchObject({ source: 'ROUTINE', weightAssumed: true, bodyWeightKg: 70, kcal: 335.7 });
+    expect(workout.entries.map((e) => e.kcal)).toEqual([315, 20.7]);
+
+    const after = await messages();
+    expect(after.length).toBe(before + 2);
+    expect(after.at(-2)).toMatchObject({ role: 'USER', text: 'Rutina de hoy hecha: Boxeo con saco, Flexiones' });
+    expect(after.at(-1)).toMatchObject({ role: 'ASSISTANT', text: 'Apuntado: Boxeo con saco, Flexiones (336 kcal).', artifacts: [{ type: 'workout', workoutId: workout.id }], agents: [], turnId: null });
+    expect(await prisma.agentRun.count()).toBe(runsBefore); // ningún agente ni juez ha trabajado
+
+    // Reintento: misma sesión y ni un mensaje más.
+    expect((await confirm()).json().id).toBe(workout.id);
+    expect((await messages()).length).toBe(before + 2);
+
+    // El día: ejercicio, objetivo ajustado al 50 % y balance (ficha incompleta → dice qué falta).
+    const day = (await call('/api/day')).json() as DayDTO;
+    expect(day.exercise).toMatchObject({ kcal: 335.7, primaryMuscles: ['pecho', 'hombros', 'triceps'] });
+    expect(day.goalAdjusted).toEqual({ ...day.goal, kcal: day.goal.kcal + 168 });
+    expect(day.energy).toMatchObject({ exerciseKcal: 336, bmrKcal: null, balanceKcal: null });
+    expect(day.energy.missing).toContain('peso');
+    const exDay = (await call('/api/exercise/day')).json() as ExerciseDayDTO;
+    expect(exDay.routine).toMatchObject({ workoutId: workout.id });
+    expect(exDay.routine.items.every((i) => i.done)).toBe(true);
+    const week = (await call('/api/exercise/week')).json() as WeeklyExerciseDTO;
+    expect(week).toMatchObject({ sessions: 1, cardioMinutes: 60 });
+    expect(week.muscles.find((m) => m.muscle === 'pecho')!.sets).toBe(3);
+
+    // Corregir una entrada recalcula; la entrada valida.
+    const entryId = workout.entries[1]!.id;
+    const patched = await call({ method: 'PATCH', url: `/api/exercise/entries/${entryId}`, payload: { sets: 4 } });
+    expect((patched.json() as WorkoutDTO).entries[1]).toMatchObject({ sets: 4, reps: 15, kcal: 28 });
+    expect((await call({ method: 'PATCH', url: `/api/exercise/entries/${entryId}`, payload: {} })).statusCode).toBe(400);
+    expect((await call({ method: 'PATCH', url: `/api/exercise/entries/${entryId}`, payload: { sets: -1 } })).statusCode).toBe(400);
+    expect(((await call(`/api/exercise/workouts/${workout.id}`)).json() as WorkoutDTO).kcal).toBe(343);
+
+    // Otro usuario: ni ve, ni corrige, ni borra, ni tiene rutina ni mensajes; sin sesión, 401.
+    expect((await call(`/api/exercise/workouts/${workout.id}`, other)).statusCode).toBe(404);
+    expect((await call({ method: 'PATCH', url: `/api/exercise/entries/${entryId}`, payload: { sets: 9 } }, other)).statusCode).toBe(404);
+    expect((await call({ method: 'DELETE', url: `/api/exercise/workouts/${workout.id}` }, other)).statusCode).toBe(404);
+    expect((await call('/api/exercise/routine', other)).json()).toBeNull();
+    expect(((await call('/api/exercise/day', other)).json() as ExerciseDayDTO).workouts).toEqual([]);
+    expect((await messages(other)).some((m) => m.text.startsWith('Rutina de hoy'))).toBe(false);
+    expect((await app.inject({ method: 'POST', url: '/api/exercise/routine/confirm' })).statusCode).toBe(401);
+    expect((await app.inject({ url: '/api/exercise/catalog' })).statusCode).toBe(401);
+
+    // Borrar: deja de contar en el día.
+    expect((await call({ method: 'DELETE', url: `/api/exercise/workouts/${workout.id}` })).json()).toEqual({ deleted: true });
+    expect(((await call('/api/day')).json() as DayDTO).exercise.kcal).toBe(0);
+    expect((await call(`/api/exercise/workouts/${workout.id}`)).statusCode).toBe(404);
   });
 });

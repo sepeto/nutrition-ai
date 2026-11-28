@@ -21,12 +21,15 @@ export const extraColumns = (e: Extras) => ({ fiber100: e.fiberG, sugars100: e.s
 /** Palabras vacías que no ayudan a encontrar un alimento. */
 const STOP = new Set(['de', 'del', 'la', 'el', 'con', 'al', 'a', 'en', 'y', 'las', 'los']);
 
+/** Palabras útiles de una búsqueda (normalizadas, sin las vacías). La usa también el catálogo de ejercicios. */
+export const searchWords = (query: string) => normalizeFoodName(query).split(' ').filter((w) => w.length > 1 && !STOP.has(w));
+
 /**
  * Búsqueda local por palabras: primero los que contienen TODAS, luego los que contienen alguna.
  * Ordena por coincidencias y, a igualdad, por el nombre más corto (el más genérico).
  */
 export async function searchLocal(query: string, limit = 6): Promise<FoodDTO[]> {
-  const words = normalizeFoodName(query).split(' ').filter((w) => w.length > 1 && !STOP.has(w));
+  const words = searchWords(query);
   if (!words.length) return [];
   const rows = await prisma.foodCatalog.findMany({
     where: { OR: words.map((w) => ({ normalizedName: { contains: w } })) },

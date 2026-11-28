@@ -314,3 +314,44 @@ Primeros dos pasos de `docs/propuesta-salud-integral.html`, aprobada por el usua
   media para que un día raro no la mueva. Llega al agente como `usual_grams` en `search_food`, explicado en la
   descripción de la herramienta: no se tocan prompts ni skills, así que no exige pasar el eval. Por ahora es de solo
   lectura en Ajustes (la propuesta habla de «editable»: queda pendiente; se corrige sola corrigiendo comidas).
+
+## 2026-11-28 · Ejercicio: backend (catálogo, sesiones, rutina y balance del día)
+
+Pasos 3 y 4 de `docs/propuesta-salud-integral.html`, parte de servidor. El ejercicio recorre el mismo camino que la
+comida: catálogo propio → el agente identifica qué y cuánto → el código calcula → PostgreSQL.
+
+- **Solo ejercicio HECHO** (regla 4). Una rutina (`Routine`) es una plantilla y no cuenta nada; cuenta la sesión
+  (`Workout`) contada por chat o confirmada con un toque. Confirmar la rutina de hoy no llama a ningún modelo: registra
+  lo que toca y aún no está hecho como sesión `ROUTINE`, idempotente por día, y deja en el chat el par de mensajes con
+  su tarjeta, igual que «lo de siempre». «Hecho» = ese ejercicio ya aparece en una sesión del día, así lo contado por
+  chat no se duplica al confirmar.
+- **kcal por fórmula fija y en neto** (`services/exercise.ts`): (MET − 1) × kg × horas. En neto (por encima del
+  reposo) para poder sumarlo al gasto base sin contar dos veces las horas que dura. En series × repeticiones: tiempo
+  activo (series × reps × 3 s; 1 s en isométricos, donde las «reps» son segundos) a la intensidad del ejercicio más
+  los descansos ((series − 1) × 60 s) a MET 2. Así una hora de boxeo sale unas quince veces más que tres series de
+  flexiones: las series cuentan para el músculo, el cardio para las calorías. La carga levantada no entra (no hay
+  fórmula fiable y sencilla). Peso: el último anotado; sin ninguno, 70 kg y `weightAssumed: true`. La sesión guarda el
+  peso usado y las correcciones recalculan con él, para que corregir una cifra no mueva el resto.
+- **MET orientativos** del Compendium of Physical Activities (2011), sembrados en `database/prisma/exercises.ts`
+  (48 ejercicios). Si un ejercicio no está, el modelo aporta nombre, tipo, MET y músculos; el MET se acota a 1,5-16 y
+  queda como `ESTIMATED`. Nunca aporta calorías.
+- **Músculos: lista cerrada de 13** en `shared/exercise.ts`, con principales y de apoyo por ejercicio. Reparto
+  semanal: 1 por serie al principal y 0,5 al de apoyo; minutos de cardio aparte; el «menos trabajado» es el de menos
+  series (ninguno si no hubo series).
+- **El ejercicio sube el objetivo de kcal del día a la MITAD** (`EXERCISE_GOAL_SHARE = 0,5`): las estimaciones de
+  gasto tienden a pasarse, y devolverse el 100 % se come el déficit de quien quiere perder. Solo kcal; los macros no
+  cambian. `DayDTO.goal` sigue siendo el objetivo base guardado (no se cambia su significado) y el del día va en
+  `DayDTO.goalAdjusted`. El resumen por rango (`DailySummary`) no se ha tocado.
+- **Balance del día** (`DayDTO.energy`): comido, basal (Mifflin-St Jeor), movimiento diario (basal × (factor − 1)),
+  ejercicio, gasto total y balance (comido − gasto). Con la ficha incompleta no se inventa: los campos van a `null`
+  y `missing` dice qué falta.
+- **No contar el ejercicio dos veces**: el nivel de actividad de la ficha pasa a describir solo el día a día (trabajo,
+  caminar), sin deporte. No se han cambiado valores, factores ni objetivos guardados de nadie: solo los textos
+  (`ACTIVITY_LABEL` en `shared`, comentario del enum, descripción de `update_profile`). Quien eligió su nivel contando
+  el deporte debería revisarlo: el selector de la web tiene que explicarlo.
+- **Proteína sugerida por kilo de peso** (2,0 g/kg perder · 1,6 mantener · 1,8 ganar), grasa 27 % de las kcal y el
+  resto hidratos, de modo que las kcal cuadran. Es solo la sugerencia: no toca objetivos guardados.
+- **Una rutina por usuario** (`Routine.userId` único) que se guarda entera. Varias rutinas con una activa sería una
+  tabla más y un selector que hoy nadie necesita.
+- Pendiente: quitar una sola entrada de una sesión, confirmar solo parte de la rutina, y el eval de los prompts
+  (se han tocado `orchestrator.md`, el `CLAUDE.md` del workspace y hay una skill nueva).

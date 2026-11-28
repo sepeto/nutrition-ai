@@ -3,9 +3,9 @@
 // Los agentes nunca tocan la base de datos; solo ven estas funciones (mcp__nutrition__<nombre>).
 import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
-import { catalog, foods, learning, meals, portions, profile, research, summaries, time, users, usual } from '@nutrition/services';
+import { catalog, foods, learning, meals, portions, profile, research, routines, summaries, time, users, usual, workouts } from '@nutrition/services';
 import { hlog } from '../log';
-import type { Artifact, MealDTO, MealItemInput } from '@nutrition/shared';
+import { MUSCLES, type Artifact, type ExerciseDTO, type MealDTO, type MealItemInput, type RoutineDTO, type WorkoutDTO } from '@nutrition/shared';
 
 /** Contexto de UN turno. El servidor se crea por turno, así las herramientas saben para quién trabajan. */
 export interface ToolContext {
@@ -53,6 +53,48 @@ const compactMeal = (m: MealDTO) => ({
   items: m.items.map((i) => ({ item_id: i.id, food: i.food.name, source: i.food.source, grams: i.grams, kcal: i.kcal })),
 });
 
+// ── Ejercicio ──
+const muscle = z.enum(MUSCLES);
+const exerciseShape = {
+  exercise_id: z.string().optional().describe('id del catálogo devuelto por search_exercise. Preferido.'),
+  name: z.string().optional().describe('Solo si no hay exercise_id: nombre del ejercicio nuevo, en español.'),
+  estimate: z.object({
+    kind: z.enum(['CARDIO', 'STRENGTH']).describe('CARDIO se cuenta en minutos; STRENGTH en series × repeticiones.'),
+    met: z.number().describe('Intensidad en MET (1 = reposo; caminar 3,5; pesas 3,5-6; correr 8-11). El sistema la acota a 1,5-16.'),
+    primary_muscles: z.array(muscle).describe('Músculos principales.'),
+    secondary_muscles: z.array(muscle).optional().describe('Músculos de apoyo.'),
+    seconds_per_rep: z.number().optional().describe('Solo isométricos (plancha): 1, porque las «reps» son segundos.'),
+  }).optional().describe('Solo si no hay exercise_id: tu estimación del ejercicio. Las calorías NO: las calcula el sistema.'),
+};
+const amountShape = {
+  minutes: z.number().optional().describe('Duración en minutos («1 h de boxeo» = 60). No lo mezcles con sets/reps.'),
+  sets: z.number().int().optional().describe('Series («3x15» = 3).'),
+  reps: z.number().int().optional().describe('Repeticiones por serie («3x15» = 15). En isométricos, segundos por serie.'),
+  weight_kg: z.number().optional().describe('Carga en kg, si la dice (mancuerna, barra).'),
+};
+type MuscleArg = (typeof MUSCLES)[number];
+type ExerciseArgs = {
+  exercise_id?: string; name?: string;
+  estimate?: { kind: 'CARDIO' | 'STRENGTH'; met: number; primary_muscles: MuscleArg[]; secondary_muscles?: MuscleArg[]; seconds_per_rep?: number };
+  minutes?: number; sets?: number; reps?: number; weight_kg?: number;
+};
+const toExerciseEntry = (e: ExerciseArgs) => ({
+  exerciseId: e.exercise_id, name: e.name,
+  estimate: e.estimate && { kind: e.estimate.kind, met: e.estimate.met, primaryMuscles: e.estimate.primary_muscles, secondaryMuscles: e.estimate.secondary_muscles ?? [], secondsPerRep: e.estimate.seconds_per_rep },
+  minutes: e.minutes, sets: e.sets, reps: e.reps, weightKg: e.weight_kg,
+});
+const compactExercise = (e: ExerciseDTO) => ({ id: e.id, name: e.name, kind: e.kind, met: e.met, primary_muscles: e.primaryMuscles, secondary_muscles: e.secondaryMuscles, equipment: e.equipment, source: e.source });
+const amountOf = (a: { minutes: number | null; sets: number | null; reps: number | null; weightKg: number | null }) =>
+  ({ ...(a.minutes != null ? { minutes: a.minutes } : { sets: a.sets, reps: a.reps }), ...(a.weightKg != null ? { weight_kg: a.weightKg } : {}) });
+const compactWorkout = (w: WorkoutDTO) => ({
+  workout_id: w.id, date: w.localDate, source: w.source, kcal: w.kcal, ...(w.weightAssumed ? { weight_assumed_kg: w.bodyWeightKg } : {}),
+  entries: w.entries.map((e) => ({ entry_id: e.id, exercise: e.exercise.name, ...amountOf(e), kcal: e.kcal })),
+});
+const WEEKDAYS = ['', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+const compactRoutine = (r: RoutineDTO) => ({
+  name: r.name, items: r.items.map((i) => ({ weekday: i.weekday, day: WEEKDAYS[i.weekday], exercise_id: i.exercise.id, exercise: i.exercise.name, ...amountOf(i) })),
+});
+
 export function createNutritionServer(ctx: ToolContext) {
   const ok = (data: unknown) => ({ content: [{ type: 'text' as const, text: JSON.stringify(data) }] });
   /** Un error de negocio vuelve al agente como texto para que pueda rectificar, en vez de romper el turno. */
@@ -89,7 +131,21 @@ export function createNutritionServer(ctx: ToolContext) {
     emit({ type: 'meal', mealId: m.id });
     const day = await summaries.getDay(ctx.userId, m.localDate);
     const allergens = labelAllergens(m);
-    return { meal: compactMeal(m), day: { date: day.date, totals: day.totals, goal: day.goal }, ...(allergens.length ? { label_allergens: allergens } : {}) };
+    return { meal: compactMeal(m), day: { date: day.date, totals: day.totals, goal: day.goalAdjusted }, ...(allergens.length ? { label_allergens: allergens } : {}) };
+  };
+  // Ejercicio: ids vistos en el turno (search_exercise) y los de las sesiones recientes, para reparar los mal copiados.
+  const seenExercises = new Set<string>();
+  const fixExercise = <T extends { exercise_id?: string }>(e: T): T => (e.exercise_id ? { ...e, exercise_id: meals.closestId(e.exercise_id, [...seenExercises]) } : e);
+  let workoutIdsCache: ReturnType<typeof workouts.recentIds> | undefined;
+  const workoutIds = () => (workoutIdsCache ??= workouts.recentIds(ctx.userId));
+  const workoutChanged = async (w: WorkoutDTO) => {
+    emit({ type: 'workout', workoutId: w.id });
+    const day = await summaries.getDay(ctx.userId, w.localDate);
+    return {
+      workout: compactWorkout(w),
+      day: { date: day.date, exercise_kcal: day.exercise.kcal, muscles: { primary: day.exercise.primaryMuscles, secondary: day.exercise.secondaryMuscles }, goal_kcal_today: day.goalAdjusted.kcal, energy: day.energy },
+      ...(w.weightAssumed ? { note: `No hay peso anotado: las kcal se han calculado con ${w.bodyWeightKg} kg. Díselo en media frase y ofrécele anotar su peso.` } : {}),
+    };
   };
 
   const tools = [
@@ -196,18 +252,66 @@ export function createNutritionServer(ctx: ToolContext) {
         return { deleted: id };
       })),
 
+    // ── Ejercicio ──
+    tool('search_exercise', 'Busca ejercicios en el catálogo (cardio y fuerza). Devuelve id, tipo, intensidad (MET) y músculos. Úsalo antes de log_workout o set_routine.',
+      { query: z.string().describe('Nombre del ejercicio en español: "flexiones", "boxeo saco", "press banca"') },
+      safe(async (a) => (await workouts.searchExercises(a.query)).map((e) => {
+        seenExercises.add(e.id);
+        return compactExercise(e);
+      }))),
+    tool('log_workout', 'Registra ejercicio que el usuario HA HECHO (nunca planes). Cada entrada lleva minutos, o bien series y repeticiones. Las calorías las calcula el sistema: devuelve las de la sesión, los músculos trabajados y cómo queda el balance del día.',
+      {
+        performed_at: z.string().optional().describe('ISO 8601 con desfase. Omitir si ha sido ahora o hace un rato.'),
+        note: z.string().optional().describe('Nota corta opcional ("clase del gimnasio").'),
+        entries: z.array(z.object({ ...exerciseShape, ...amountShape })).min(1),
+      },
+      safe(async (a) => {
+        const key = a.entries.map((e) => catalog.normalizeFoodName(e.exercise_id ?? e.name ?? '')).join('+').slice(0, 120);
+        return workoutChanged(await workouts.logWorkout(ctx.userId, {
+          source: 'TEXT', performedAt: a.performed_at, note: a.note, entries: a.entries.map((e) => toExerciseEntry(fixExercise(e))),
+          clientRequestId: `${ctx.turnId}:workout:${key}`, // mismo turno + mismos ejercicios = misma sesión
+        }));
+      })),
+    tool('update_workout_entry', 'Corrige una entrada de una sesión ya registrada (minutos, series, repeticiones o carga). Recalcula sus calorías.',
+      { entry_id: z.string(), ...amountShape },
+      safe(async (a) => workoutChanged(await workouts.updateWorkoutEntry(ctx.userId, meals.closestId(a.entry_id, (await workoutIds()).entryIds), { minutes: a.minutes, sets: a.sets, reps: a.reps, weightKg: a.weight_kg })))),
+    tool('delete_workout', 'Elimina una sesión de ejercicio registrada por error.', { workout_id: z.string() },
+      safe(async (a) => {
+        const id = meals.closestId(a.workout_id, (await workoutIds()).workoutIds);
+        await workouts.deleteWorkout(ctx.userId, id);
+        return { deleted: id };
+      })),
+    tool('get_routine', 'La rutina semanal del usuario (plantilla por día de la semana) y lo que toca hoy, con lo ya hecho.', {},
+      safe(async () => {
+        const [routine, todayPlan] = await Promise.all([routines.getRoutine(ctx.userId), routines.routineToday(ctx.userId)]);
+        return {
+          routine: routine ? compactRoutine(routine) : null,
+          today: { date: todayPlan.date, day: WEEKDAYS[todayPlan.weekday], confirmed: Boolean(todayPlan.workoutId), items: todayPlan.items.map((i) => ({ exercise: i.exercise.name, ...amountOf(i), done: i.done, estimated_kcal: i.estimatedKcal })) },
+        };
+      })),
+    tool('set_routine', 'Guarda la rutina semanal ENTERA (reemplaza a la anterior): para cambiar un día, lee antes get_routine y envía todos los días. Una rutina es una plantilla: no registra ejercicio hecho.',
+      {
+        name: z.string().describe('Nombre corto de la rutina'),
+        items: z.array(z.object({ weekday: z.number().int().min(1).max(7).describe('1 = lunes … 7 = domingo'), ...exerciseShape, ...amountShape })),
+      },
+      safe(async (a) => compactRoutine(await routines.setRoutine(ctx.userId, { name: a.name, items: a.items.map((i) => ({ weekday: i.weekday, ...toExerciseEntry(fixExercise(i)) })) })))),
+
     // ── Lectura ──
-    tool('get_day', 'Comidas, totales, objetivo y lo que falta de un día. Sin fecha = hoy.', { date: z.string().optional().describe('AAAA-MM-DD') },
+    tool('get_day', 'Comidas, totales, objetivo, lo que falta, ejercicio hecho y balance de energía de un día. Sin fecha = hoy.', { date: z.string().optional().describe('AAAA-MM-DD') },
       safe(async (a) => {
         const now = time.nutritionDay(new Date(), ctx.timezone);
         const day = await summaries.getDay(ctx.userId, a.date ?? now.date);
-        const left = (k: 'kcal' | 'proteinG' | 'carbsG' | 'fatG') => Math.round(day.goal[k] - day.totals[k]);
+        // El objetivo del día ya incluye la mitad de las kcal de ejercicio (solo kcal; los macros son los de base).
+        const left = (k: 'kcal' | 'proteinG' | 'carbsG' | 'fatG') => Math.round(day.goalAdjusted[k] - day.totals[k]);
         return {
-          date: day.date, now: `${now.date} ${hhmm(now.minutes)}`, goal: day.goal, totals: day.totals,
+          date: day.date, now: `${now.date} ${hhmm(now.minutes)}`, goal: day.goalAdjusted, ...(day.exercise.kcal > 0 ? { base_goal_kcal: day.goal.kcal } : {}), totals: day.totals,
           remaining: { kcal: left('kcal'), proteinG: left('proteinG'), carbsG: left('carbsG'), fatG: left('fatG') },
           // g = suma del día; coverage = parte de las kcal con ese dato (por debajo de 0.85 la suma es un mínimo).
           extras: day.extras, extras_reference: day.extraRefs,
           meals: day.meals.map(compactMeal),
+          // kcal de ejercicio NETAS (por encima del reposo). energy: gasto = basal + movimiento diario + ejercicio; balance = comido − gasto.
+          exercise: { kcal: day.exercise.kcal, muscles: { primary: day.exercise.primaryMuscles, secondary: day.exercise.secondaryMuscles }, workouts: day.exercise.workouts.map(compactWorkout) },
+          energy: day.energy,
         };
       })),
     tool('get_history', 'Resumen diario de los últimos N días (kcal y macros) y la media de los días con datos.', { days: z.number().int().min(2).max(60) },
@@ -234,7 +338,7 @@ export function createNutritionServer(ctx: ToolContext) {
       'resultante, sumando lo que ya había. No guardes suposiciones: solo lo que el usuario dice. El peso va con log_weight.',
       {
         heightCm: z.number().int().optional(), birthDate: z.string().optional(), sex: z.enum(['MALE', 'FEMALE']).optional(),
-        activityLevel: z.enum(['SEDENTARY', 'LIGHT', 'MODERATE', 'HIGH', 'VERY_HIGH']).optional().describe('SEDENTARY oficina sin deporte · LIGHT 1-3 días/sem · MODERATE 3-5 · HIGH 6-7 · VERY_HIGH trabajo físico + deporte'),
+        activityLevel: z.enum(['SEDENTARY', 'LIGHT', 'MODERATE', 'HIGH', 'VERY_HIGH']).optional().describe('Solo el DÍA A DÍA (trabajo, caminar), SIN deporte: el deporte se registra aparte con log_workout. SEDENTARY sentado casi todo el día · LIGHT algo de pie o caminando · MODERATE de pie o caminando buena parte del día · HIGH trabajo físico · VERY_HIGH trabajo físico muy duro'),
         goalType: z.enum(['LOSE', 'MAINTAIN', 'GAIN']).optional(),
         restrictions: z.string().optional().describe('Alergias, intolerancias, alimentos que no come'),
         diet: z.string().optional().describe('Tipo de dieta o estilo: vegetariana, mediterránea, ayuno 16/8…'),
@@ -285,5 +389,6 @@ export function createNutritionServer(ctx: ToolContext) {
       })),
   ];
 
-  return { server: createSdkMcpServer({ name: SERVER, version: '0.1.0', tools }), toolNames: tools.map((t) => toolName(t.name)) };
+  // `tools` se devuelve además para poder llamar a los manejadores en los tests, sin modelo.
+  return { server: createSdkMcpServer({ name: SERVER, version: '0.1.0', tools }), toolNames: tools.map((t) => toolName(t.name)), tools };
 }

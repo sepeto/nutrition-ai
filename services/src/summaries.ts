@@ -1,10 +1,13 @@
 // Agregados: resumen diario (persistido) y vistas de día / rango que consume el dashboard y el coach.
 import { prisma, type Tx } from '@nutrition/database';
 import type { DayDTO, DaySummaryDTO, Macros } from '@nutrition/shared';
+import { adjustedGoal } from './exercise';
 import { listMeals } from './meals';
 import { buildTimeline, extraReferences, extrasFor, sumMacros } from './nutrition';
+import { computeEnergy, getProfile } from './profile';
 import { addDays } from './time';
 import { getGoal } from './users';
+import { dayExercise } from './workouts';
 
 /** Recalcula el agregado de un día desde sus comidas vivas. Se llama dentro de la transacción que las modifica. */
 export async function recomputeDailySummary(tx: Tx, userId: string, localDate: string): Promise<void> {
@@ -19,9 +22,14 @@ export async function recomputeDailySummary(tx: Tx, userId: string, localDate: s
 }
 
 export async function getDay(userId: string, date: string): Promise<DayDTO> {
-  const [meals, goal] = await Promise.all([listMeals(userId, date), getGoal(userId)]);
+  const [meals, goal, exercise, card] = await Promise.all([listMeals(userId, date), getGoal(userId), dayExercise(userId, date), getProfile(userId)]);
   const items = meals.flatMap((m) => m.items.map((i) => ({ grams: i.grams, kcal: i.kcal, extra100: i.food.extra100 })));
-  return { date, goal, totals: sumMacros(meals.map((m) => m.totals)), extras: extrasFor(items), extraRefs: extraReferences(goal), meals, timeline: buildTimeline(meals) };
+  const totals = sumMacros(meals.map((m) => m.totals));
+  return {
+    date, goal, totals, extras: extrasFor(items), extraRefs: extraReferences(goal), meals, timeline: buildTimeline(meals),
+    // Ejercicio: `goal` sigue siendo el objetivo base; el del día (kcal + mitad del ejercicio) va en `goalAdjusted`.
+    exercise, goalAdjusted: adjustedGoal(goal, exercise.kcal), energy: computeEnergy(card, totals.kcal, exercise.kcal),
+  };
 }
 
 /** Resúmenes de `days` días terminando en `endDate` (incluido). Los días sin comidas salen a cero. */

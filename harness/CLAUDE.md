@@ -27,7 +27,8 @@ de desarrollo e instrucciones personales. Comprobar qué carga cada agente: `npm
   El frontmatter fija herramientas, skills y el razonamiento (`effort: low|medium|high`; sin él, el subagente hereda
   el `low` del orquestador). **El modelo no está aquí**: lo inyecta `agentDefs.ts` desde la
   configuración guardada en la base de datos (pestaña Modelos).
-- `.claude/skills/<nombre>/SKILL.md` — procedimientos que el agente carga cuando los necesita.
+- `.claude/skills/<nombre>/SKILL.md` — procedimientos que el agente carga cuando los necesita (`registrar-ejercicio`
+  para sesiones y rutinas).
 - `.claude/rules/core/` — reglas base, escritas a mano. `.claude/rules/learned/` — reglas que el usuario ha
   validado; las escribe `services/learning.ts` al aceptar una propuesta. Cualquier `.md` ahí se carga como regla.
 
@@ -38,6 +39,9 @@ de desarrollo e instrucciones personales. Comprobar qué carga cada agente: `npm
 - `runtime/agentDefs.ts` — lee los `.md` de agentes y les pone el modelo configurado.
 - `tools/nutritionServer.ts` — servidor MCP en proceso: las herramientas son envoltorios finos de `services/`. `search_food`
   añade `usual_grams` (ración habitual de ese usuario, `services/usual.ts`) cuando la hay; lo explica su descripción, no los prompts.
+  Ejercicio: `search_exercise`, `log_workout` (emite el artefacto `workout`), `update_workout_entry`, `delete_workout`,
+  `get_routine`, `set_routine`; `get_day` devuelve además `exercise` y `energy`, y su `goal`/`remaining` ya son los del día
+  (kcal + mitad del ejercicio). Las kcal de ejercicio nunca las pone el modelo. Test sin modelo: `tests/exerciseTools.integration.test.ts`.
 - `judges/judge.ts` + `judges/*.md` — juez por agente (orquestador incluido desde el 24-11-2026) y meta-juez; las rúbricas son
   Markdown. Cada veredicto trae nota, justificación y `improvement` (una mejora concreta). Se ven en Monitor → Evaluaciones.
 - `learningPass.ts` — tras 3 correcciones sin estudiar, lanza a `learning-memory`.

@@ -13,6 +13,7 @@ import { agentRoutes } from './routes/agents';
 import { chatRoutes } from './routes/chat';
 import { clientLogRoutes } from './routes/clientLog';
 import { dashboardRoutes } from './routes/dashboard';
+import { exerciseRoutes } from './routes/exercise';
 import { speechRoutes } from './routes/speech';
 
 /** `stt` se inyecta en los tests (simulado); en marcha normal sale de STT_DRIVER. */
@@ -72,6 +73,7 @@ export async function buildApp(opts: { stt?: SpeechToText } = {}) {
   });
 
   await app.register(dashboardRoutes);
+  await app.register(exerciseRoutes);
   await app.register(chatRoutes, { storage });
   await app.register(agentRoutes);
   await app.register(speechRoutes, { stt, debugDir: voiceDebugDir(PROJECT_ROOT) });
