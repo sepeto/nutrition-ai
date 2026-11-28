@@ -5,11 +5,11 @@ import {
   CatalogEntryInputSchema, ExerciseEstimateSchema, ExercisePreviewInputSchema, LogWorkoutInputSchema, ManualWorkoutInputSchema, UpdateWorkoutEntryInputSchema,
   animationFor, isValidAmount,
   type CatalogEntryInput, type DayExerciseDTO, type ExerciseDTO, type ExerciseEstimate, type ExercisePreviewDTO, type ExercisePreviewInput, type LogWorkoutInput,
-  type ManualWorkoutInput, type RecentExerciseDTO, type UpdateWorkoutEntryInput, type WeeklyExerciseDTO, type WorkoutDTO,
+  type LoadPeriod, type ManualWorkoutInput, type RecentExerciseDTO, type UpdateWorkoutEntryInput, type WeeklyExerciseDTO, type WorkoutDTO,
 } from '@nutrition/shared';
 import { normalizeFoodName, searchWords } from './catalog';
 import { emitChange } from './events';
-import { DEFAULT_BODY_WEIGHT_KG, DEFAULT_SECONDS_PER_REP, assertEntryDuration, assertSessionDuration, clampMet, cleanMuscles, entryKcal, entrySeconds, levelsOf, muscleLoads, musclesWorked, weeklySummary } from './exercise';
+import { DEFAULT_BODY_WEIGHT_KG, DEFAULT_SECONDS_PER_REP, assertEntryDuration, assertSessionDuration, clampMet, cleanMuscles, entryKcal, entrySeconds, levelsOf, muscleLoads, musclesWorked, periodRange, weeklySummary, type EntryForSummary } from './exercise';
 import { ConflictError, NotFoundError, isUniqueViolation } from './meals';
 import { addDays, nutritionDay, today } from './time';
 
@@ -398,12 +398,16 @@ export async function dayExercise(userId: string, date: string): Promise<DayExer
   };
 }
 
-/** Reparto por grupo muscular de los 7 días que acaban en `endDate` (incluido). */
-export async function weekExercise(userId: string, endDate: string): Promise<WeeklyExerciseDTO> {
-  const from = addDays(endDate, -6);
-  const workouts = await listWorkouts(userId, from, endDate);
-  const entries = workouts.flatMap((w) => w.entries.map((e) => ({
-    kind: e.exercise.kind, primaryMuscles: e.exercise.primaryMuscles, secondaryMuscles: e.exercise.secondaryMuscles, minutes: e.minutes, sets: e.sets, kcal: e.kcal,
-  })));
-  return weeklySummary(entries, workouts.length, from, endDate);
+export const summaryEntries = (list: WorkoutDTO[]): EntryForSummary[] => list.flatMap((w) => w.entries.map((e) => ({
+  kind: e.exercise.kind, primaryMuscles: e.exercise.primaryMuscles, secondaryMuscles: e.exercise.secondaryMuscles, minutes: e.minutes, sets: e.sets, kcal: e.kcal,
+})));
+
+/**
+ * Reparto por grupo muscular del periodo que acaba en `endDate` (incluido): por defecto los últimos 7 días; también la
+ * semana natural, 30 días o el mes natural. Trae las series del periodo anterior equivalente, para comparar.
+ */
+export async function weekExercise(userId: string, endDate: string, period: LoadPeriod = '7d'): Promise<WeeklyExerciseDTO> {
+  const range = periodRange(period, endDate);
+  const [workouts, previous] = await Promise.all([listWorkouts(userId, range.from, range.to), listWorkouts(userId, range.previousFrom, range.previousTo)]);
+  return weeklySummary(summaryEntries(workouts), workouts.length, range.from, range.to, { period, previous: summaryEntries(previous), previousFrom: range.previousFrom, previousTo: range.previousTo });
 }

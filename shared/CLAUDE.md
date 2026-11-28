@@ -24,3 +24,9 @@ Tipos y esquemas sin lógica ni dependencias de Node: los importan el backend y 
 - Al añadir un modelo de Claude, añádelo a `MODELS` con su precio: de ahí salen el desplegable y el coste por agente.
 - `DayDTO.goal` es el objetivo BASE guardado; `DayDTO.goalAdjusted` es el del día (kcal + mitad del ejercicio) y es el que
   se pinta como objetivo de kcal. `ACTIVITY_LABEL` describe el nivel de actividad como día a día sin deporte.
+
+## Salud, avisos y periodos (`src/wellbeing.ts`)
+
+Suplementos (`SUPPLEMENTS`, lista cerrada), sueño, configuración de avisos (`ReminderSettings`, `DEFAULT_REMINDERS`),
+suscripción push, periodos de carga (`LOAD_PERIODS`) y el resumen de entrenamiento del coach (`TrainingSummaryDTO`).
+`WeeklyExerciseDTO` lleva `period`, `days` y `previousSets`; `SuggestedGoalDTO`, `proteinPerKg` y `strengthTraining`.

@@ -506,3 +506,35 @@ Arreglos tras la pasada de un juez de rigor (peticiones gemelas lanzadas a la ve
   de lado) y la plancha lateral se dibuja sobre el brazo estirado, que de perfil se lee mejor que sobre el codo.
 - **Cuatro ejercicios nuevos en el catálogo base**: sentadilla sumo, búlgara, con salto y «Sentadilla con press (thruster)»
   (MET 6,0, el de pesas vigoroso: el Compendium no lo trae). La barra con discos se ve de canto: un disco.
+
+## 2026-11-28 · Avisos al móvil, uso sin conexión, suplementos, sueño y coach de entrenamiento
+
+- **Avisos con Web Push (VAPID), sin servicio de terceros.** Las claves se generan con `npm run push:claves` y van en el
+  `.env` del backend (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`). Sin ellas la app funciona igual y la web
+  dice que los avisos no están disponibles. El envío va tras la interfaz `PushSender` (los tests usan uno simulado).
+- **Quién decide que toca avisar es el código**, no un modelo: `services/reminders.ts` (`dueReminders`, puro). Cuatro avisos:
+  objetivo de kcal del día superado (el ajustado por ejercicio, no un 2000 fijo) y desayuno, comida y cena sin apuntar a
+  la hora que elija cada persona (de fábrica 12:00, 17:00 y 23:00). Cuenta como hecha la comida con su tipo o cualquier
+  registro en su franja (antes de las 12, de 12 en adelante, de 19 en adelante).
+- **Como mucho uno de cada tipo por persona y día nutricional**: se apunta en `ReminderSent` (clave única) ANTES de enviar,
+  así dos pasadas a la vez no duplican. Si el servidor estuvo parado más de 3 horas, el aviso ya no se manda.
+- **El reloj vive dentro de la API** (una pasada cada 5 minutos en `server.ts`), no en un cron externo: un proceso menos
+  que desplegar. Con más de una réplica seguiría sin duplicar por la clave única.
+- **Sin conexión solo se LEE.** El service worker (`public/sw.js`) guarda con «red primero» la página, los estáticos y una
+  lista cerrada de lecturas (`DATA_PATHS`); las fotos, «caché primero» con tope de 80. Registrar necesita red: no hay cola
+  de escrituras pendientes, porque registrar pasa por el modelo. Al cerrar sesión se borra la copia.
+- **iPhone:** los avisos solo existen con la app instalada en la pantalla de inicio (`pushSupport` → `needs-install`).
+- **Carga por músculo con periodo** (`7d`, `week`, `30d`, `month`): los umbrales de nivel y la zona orientativa se escalan
+  por semanas (`periodWeeks`, nunca menos de una) y cada periodo se compara con el anterior equivalente (`previousSets`).
+- **Proteína según el entrenamiento:** +0,2 g por kilo sobre la de la meta si hay fuerza 2 o más días por semana de media
+  en 14 días (`profile.proteinPerKg`). Solo cambia el objetivo SUGERIDO; el vigente lo sigue aceptando o editando la persona.
+- **Suplementos: lista cerrada** (`SUPPLEMENTS`), una fila por día y suplemento. No entran en los macros.
+- **Sueño: horas por noche, a mano o por el chat**, fechado el día en que te levantas. Sin fases ni calidad.
+- **Coach de entrenamiento:** skill `coaching-entrenamiento` + herramienta `get_training_week` (solo del coach), que lo da
+  todo calculado (`services/training.ts`). `log_supplement` y `log_sleep` son del orquestador.
+- **Reloj inteligente: no se conecta todavía.** Una PWA no puede leer Health Connect ni HealthKit; las vías son una app
+  nativa (ver `PLAN_ANDROID.md`) o la nube del fabricante por OAuth (Strava, Fitbit, Garmin). Pendiente de saber qué reloj.
+- **Examen (28-11):** tres turnos reales con un usuario de prueba (entrenamiento, creatina + sueño, una comida). Notas del
+  juez: coach 6,5; orquestador 8 y 8 al registrar. Al orquestador le puso un 2 en el turno delegado al coach porque el juez
+  no ve las herramientas del subagente y cree que las cifras son inventadas: fallo del juez, pendiente. El examen de fotos
+  no se repitió (Food Vision no se ha tocado).

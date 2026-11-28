@@ -184,10 +184,16 @@ export interface RecentExerciseDTO {
   last: ExerciseAmount;
 }
 
-/** Reparto de los últimos 7 días por grupo muscular. */
+/**
+ * Reparto de un periodo por grupo muscular. Por defecto los últimos 7 días; el periodo se elige con `LoadPeriod`
+ * (7 días, semana natural, 30 días o mes natural) y los niveles y la zona de referencia se escalan a su duración.
+ */
 export interface WeeklyExerciseDTO {
   from: string;
   to: string;
+  /** Periodo pedido y días que abarca (de `from` a `to`, incluidos). */
+  period: '7d' | 'week' | '30d' | 'month';
+  days: number;
   sessions: number;
   /** kcal netas de la semana. */
   kcal: number;
@@ -199,8 +205,12 @@ export interface WeeklyExerciseDTO {
   levels: MuscleLevels;
   /** El músculo con menos series de la semana; null si no hubo ninguna serie (no hay con qué comparar). */
   leastWorked: MuscleId | null;
-  /** Zona orientativa de series semanales por músculo, para pintar la franja. */
+  /** Zona orientativa de series por músculo PARA ESTE PERIODO (10-20 a la semana, escalada), para pintar la franja. */
   setsReference: { min: number; max: number };
+  /** Series por músculo en el periodo anterior equivalente (para ver si subes o bajas). */
+  previousSets: Partial<Record<MuscleId, number>>;
+  previousFrom: string;
+  previousTo: string;
 }
 
 /**

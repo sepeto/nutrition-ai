@@ -6,10 +6,10 @@
 // en la tira (hasta 6 días atrás) y lo dice en su cabecera. Todo sale de /api/exercise/*: aquí no se calcula ni una kcal.
 import { useEffect, useRef, useState } from 'react';
 import useSWR, { mutate as mutateGlobal } from 'swr';
-import { MUSCLE_LABEL, MUSCLES, type ExerciseDayDTO, type ExerciseDTO, type MuscleId, type RoutineTodayDTO, type WeeklyExerciseDTO, type WorkoutDTO } from '@nutrition/shared';
+import { LOAD_PERIOD_LABEL, LOAD_PERIODS, MUSCLE_LABEL, MUSCLES, type ExerciseDayDTO, type ExerciseDTO, type LoadPeriod, type MuscleId, type RoutineTodayDTO, type WeeklyExerciseDTO, type WorkoutDTO } from '@nutrition/shared';
 import { fetcher, sendExercise } from '@/lib/api';
-import { amountText, dayPhrase, effectiveToday, kcalText, lateNightNote, loadText, setsText, toEntryInput, weekBarScale, weekdayName, workedText } from '@/lib/exerciseLogic';
-import { addDays, dayNumber, int, longDate, nowMinutesIn, weekdayLetter } from '@/lib/format';
+import { PERIOD_WHEN, amountText, dayPhrase, effectiveToday, kcalText, lateNightNote, loadText, setsDelta, setsText, toEntryInput, weekBarScale, weekdayName, workedText } from '@/lib/exerciseLogic';
+import { addDays, dayNumber, int, longDate, nowMinutesIn, shortDate, weekdayLetter } from '@/lib/format';
 import { useCatalog, useRecents } from '@/lib/useCatalog';
 import { friendlyError } from '@/lib/usePreview';
 import { AddExerciseSheet, type DraftEntry } from './AddExerciseSheet';
@@ -91,37 +91,58 @@ function RoutineToday({ routine, onEdit, onInfo }: { routine: RoutineTodayDTO; o
   );
 }
 
+/** Elegir el periodo de la carga por músculo: 7 días, semana natural, 30 días o mes natural. */
+function PeriodChips({ period, onPeriod }: { period: LoadPeriod; onPeriod: (p: LoadPeriod) => void }) {
+  return (
+    <div className="chip-row mb-2" role="group" aria-label="Periodo de la carga por músculo">
+      {LOAD_PERIODS.map((p) => (
+        <button key={p} type="button" aria-pressed={p === period} onClick={() => onPeriod(p)}
+          className={`min-h-11 flex-none rounded-full px-3.5 text-[13px] font-semibold ${p === period ? 'bg-accent text-accent-ink' : 'bg-surface2 text-ink2'}`}>
+          {LOAD_PERIOD_LABEL[p]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /**
- * Series de los últimos 7 días por grupo muscular: barras con CSS (del color del nivel que da la API, la misma rampa
+ * Series del periodo elegido por grupo muscular (por defecto los últimos 7 días): barras con CSS (del color del nivel que da la API, la misma rampa
  * que el cuerpo) y la franja de referencia detrás. Tocar una fila abre ejercicios para ese músculo. Sin ninguna serie
  * se pliega a una línea, con «Ver músculos» para quien quiera la lista igualmente.
  */
-function WeekCard({ week, onPickMuscle }: { week: WeeklyExerciseDTO; onPickMuscle: (m: MuscleId) => void }) {
+function WeekCard({ week, period, onPeriod, onPickMuscle }: { week: WeeklyExerciseDTO; period: LoadPeriod; onPeriod: (p: LoadPeriod) => void; onPickMuscle: (m: MuscleId) => void }) {
+  const when = PERIOD_WHEN[week.period];
+  const range = `${shortDate(week.from)} – ${shortDate(week.to)}`;
   const ref = week.setsReference;
   const scale = weekBarScale(Math.max(0, ...week.muscles.map((m) => m.sets)), ref);
   const empty = week.leastWorked === null;
   const [open, setOpen] = useState(false);
   const rows = (!empty || open) && (
     <div className="flex flex-col">
-      {week.muscles.map((m) => (
+      {week.muscles.map((m) => {
+        const delta = setsDelta(m.sets, week.previousSets[m.muscle]);
+        return (
         <button key={m.muscle} type="button" onClick={() => onPickMuscle(m.muscle)}
-          aria-label={`${m.label}: ${setsText(m.sets)} series en 7 días. Ver ejercicios`}
-          className="grid min-h-11 grid-cols-[92px_1fr_38px] items-center gap-2 rounded-lg px-1 text-left text-[13px]">
+          aria-label={`${m.label}: ${setsText(m.sets)} series ${when}${delta ? `, ${delta.label}` : ''}. Ver ejercicios`}
+          className="grid min-h-11 grid-cols-[92px_1fr_38px_46px] items-center gap-2 rounded-lg px-1 text-left text-[13px]">
           <span className="truncate">{m.label}</span>
           <span className="relative block h-3 overflow-hidden rounded-full bg-surface2">
             <i className="absolute inset-y-0 border-x border-dashed border-muted bg-grid" style={{ left: `${scale.bandLeft}%`, width: `${scale.bandWidth}%` }} />
             <i className="absolute inset-y-[2px] left-0 rounded-full" style={{ width: `${scale.width(m.sets)}%`, background: `var(--m${m.level || 1})` }} />
           </span>
           <b className="text-right tabular-nums">{setsText(m.sets)}</b>
+          <span className="text-right text-[11.5px] tabular-nums text-ink2" aria-hidden>{delta?.text}</span>
         </button>
-      ))}
+        );
+      })}
     </div>
   );
   if (empty) {
     return (
       <div className="card">
+        <PeriodChips period={period} onPeriod={onPeriod} />
         <div className="flex items-center gap-3 text-[13.5px] text-ink2">
-          <p className="min-w-0 flex-1">Aún no hay series esta semana{week.cardioMinutes > 0 ? ` (${int(week.cardioMinutes)} min de cardio)` : ''}.</p>
+          <p className="min-w-0 flex-1">Aún no hay series {when} ({range}){week.cardioMinutes > 0 ? ` (${int(week.cardioMinutes)} min de cardio)` : ''}.</p>
           <button type="button" className="btn-lg flex-none" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Ocultar' : 'Ver músculos'}</button>
         </div>
         {open && <div className="mt-2 border-t border-grid pt-1">{rows}<p className="mt-1 text-[12.5px] text-ink2">Toca un músculo para ver ejercicios que lo trabajan.</p></div>}
@@ -130,9 +151,10 @@ function WeekCard({ week, onPickMuscle }: { week: WeeklyExerciseDTO; onPickMuscl
   }
   return (
     <div className="card">
-      <div className="card-title">Series por músculo · últimos 7 días</div>
+      <PeriodChips period={period} onPeriod={onPeriod} />
+      <div className="card-title">Series por músculo · {LOAD_PERIOD_LABEL[week.period].toLowerCase()}</div>
       <div className="card-sub tabular-nums">
-        {week.sessions} {week.sessions === 1 ? 'sesión' : 'sesiones'} · {kcalText(week.kcal)} kcal · {int(week.cardioMinutes)} min de cardio
+        {range} · {week.sessions} {week.sessions === 1 ? 'sesión' : 'sesiones'} · {kcalText(week.kcal)} kcal · {int(week.cardioMinutes)} min de cardio
       </div>
       {rows}
       <p className="mt-1 text-[13px] text-ink2">
@@ -142,8 +164,9 @@ function WeekCard({ week, onPickMuscle }: { week: WeeklyExerciseDTO; onPickMuscl
         <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold underline underline-offset-2">¿Cómo se lee esto?</summary>
         <p className="mt-1">
           Una <b>serie</b> es un grupo de repeticiones seguidas (3 × 15 son tres series). Cada serie cuenta entera para el músculo principal del ejercicio y media para los que ayudan.
-          La franja punteada es la <b>zona orientativa</b> de {ref.min} a {ref.max} series por músculo a la semana: lo que se suele recomendar para progresar.
+          La franja punteada es la <b>zona orientativa</b>: de {ref.min} a {ref.max} series por músculo {when} (10 a 20 por semana, lo que se suele recomendar para progresar).
           Es una referencia, no una obligación. El cardio no suma series: va aparte, en minutos.
+          La flecha de la derecha compara con el periodo anterior ({shortDate(week.previousFrom)} – {shortDate(week.previousTo)}): ▲ más series, ▼ menos.
         </p>
       </details>
     </div>
@@ -189,6 +212,18 @@ export function ExerciseView() {
   const { data: meta } = useSWR<{ today: string; timezone?: string }>('/api/meta', fetcher);
   const [picked, setPicked] = useState<string | null>(null);
   const [scope, setScope] = useState<'day' | 'week'>('day');
+  const [period, setPeriodState] = useState<LoadPeriod>('7d');
+  // El periodo elegido se recuerda en este dispositivo (comodidad: si no se puede leer, 7 días).
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('exercise.period') as LoadPeriod | null;
+      if (saved && LOAD_PERIODS.includes(saved)) setPeriodState(saved);
+    } catch { /* sin almacenamiento: 7 días */ }
+  }, []);
+  const setPeriod = (p: LoadPeriod) => {
+    setPeriodState(p);
+    try { localStorage.setItem('exercise.period', p); } catch { /* da igual */ }
+  };
   const [muscle, setMuscle] = useState<MuscleId | null>(null);
   const [adding, setAdding] = useState<Adding | null>(null);
   const [editingRoutine, setEditingRoutine] = useState(false);
@@ -200,7 +235,7 @@ export function ExerciseView() {
   const date = picked ?? today;
   const dayKey = date ? `/api/exercise/day?date=${date}` : null;
   const { data: day, error: dayError, mutate: retryDay } = useSWR<ExerciseDayDTO>(dayKey, fetcher, { keepPreviousData: true });
-  const { data: week } = useSWR<WeeklyExerciseDTO>(today ? `/api/exercise/week?end=${today}` : null, fetcher, { keepPreviousData: true });
+  const { data: week } = useSWR<WeeklyExerciseDTO>(today ? `/api/exercise/week?end=${today}&period=${period}` : null, fetcher, { keepPreviousData: true });
   const viewport = useViewport();
   // Se piden ya: cuando se abra el panel de añadir, el catálogo y «lo que sueles hacer» están listos y nada salta.
   useCatalog();
@@ -230,6 +265,7 @@ export function ExerciseView() {
   const isToday = date === today;
   const phrase = dayPhrase(date, today);
   const showWeek = scope === 'week' && week;
+  const when = PERIOD_WHEN[week?.period ?? period];
   const loads = showWeek ? week.muscles : day.muscles;
   const selected = muscle ? loads.find((m) => m.muscle === muscle) : undefined;
   const nothingYet = day.workouts.length === 0;
@@ -273,30 +309,30 @@ export function ExerciseView() {
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-baseline gap-1.5">
                   <span className="text-[32px] font-bold leading-none tabular-nums">{kcalText(showWeek ? week.kcal : day.kcal)}</span>
-                  <span className="text-[13px] font-medium text-ink2">kcal {showWeek ? 'en 7 días' : 'de ejercicio'}</span>
+                  <span className="text-[13px] font-medium text-ink2">kcal {showWeek ? when : 'de ejercicio'}</span>
                 </div>
                 <div className="seg-lg flex-none" role="group" aria-label="Qué periodo enseña el cuerpo">
                   <button type="button" aria-pressed={scope === 'day'} onClick={() => setScope('day')}>Este día</button>
-                  <button type="button" aria-pressed={scope === 'week'} onClick={() => setScope('week')}>7 días</button>
+                  <button type="button" aria-pressed={scope === 'week'} onClick={() => setScope('week')}>{LOAD_PERIOD_LABEL[period]}</button>
                 </div>
               </div>
               <p className="mb-2 mt-1.5 text-[13px] text-ink2">
                 {showWeek
-                  ? <>{week.sessions} {week.sessions === 1 ? 'sesión' : 'sesiones'} y {int(week.cardioMinutes)} min de cardio en los últimos 7 días.</>
+                  ? <>{week.sessions} {week.sessions === 1 ? 'sesión' : 'sesiones'} y {int(week.cardioMinutes)} min de cardio {when}.</>
                   : nothingYet
                     ? firstUse ? 'Apunta lo que entrenas y verás aquí las kcal y los músculos trabajados.' : `Nada apuntado ${isToday ? 'hoy' : phrase}.`
                     : workedText(day.primaryMuscles, day.secondaryMuscles) || 'Sesión apuntada.'}
               </p>
 
               <BodyFigure levels={showWeek ? week.levels : day.levels} selected={muscle} onSelect={(m) => setMuscle(m === null || muscle === m ? null : m)}
-                size={Math.min(300, viewer)} viewer={viewer} scope={showWeek ? 'week' : 'day'} />
+                size={Math.min(300, viewer)} viewer={viewer} scope={showWeek ? 'week' : 'day'} period={showWeek ? { weeks: Math.max(1, week.days / 7), when } : undefined} />
 
               {/* Etiqueta del músculo tocado, en su propia línea. Alto fijo: al seleccionar no se mueve nada de lo de debajo. */}
               <div className="mt-1 flex min-h-[52px] items-center gap-2 rounded-2xl bg-surface2 px-3 py-1" aria-live="polite">
                 {selected ? (
                   <>
                     <LevelDot level={selected.level} />
-                    <span className="min-w-0 flex-1 text-[13.5px] leading-tight"><b>{selected.label}</b><span className="block text-[12.5px] text-ink2">{loadText(selected, showWeek ? 'week' : 'day')}</span></span>
+                    <span className="min-w-0 flex-1 text-[13.5px] leading-tight"><b>{selected.label}</b><span className="block text-[12.5px] text-ink2">{loadText(selected, showWeek ? 'week' : 'day', when)}</span></span>
                     <button type="button" className="btn-lg flex-none" onClick={() => setAdding({ muscle: selected.muscle })}>Ver ejercicios</button>
                   </>
                 ) : (
@@ -307,7 +343,7 @@ export function ExerciseView() {
               <ul className="sr-only" aria-label="Músculos">
                 {MUSCLES.map((m) => {
                   const load = loads.find((l) => l.muscle === m)!;
-                  return <li key={m}><button type="button" aria-pressed={muscle === m} onClick={() => setMuscle(muscle === m ? null : m)}>{MUSCLE_LABEL[m]}: {loadText(load, showWeek ? 'week' : 'day')}</button></li>;
+                  return <li key={m}><button type="button" aria-pressed={muscle === m} onClick={() => setMuscle(muscle === m ? null : m)}>{MUSCLE_LABEL[m]}: {loadText(load, showWeek ? 'week' : 'day', when)}</button></li>;
                 })}
               </ul>
             </section>
@@ -330,9 +366,9 @@ export function ExerciseView() {
                 </>
               )}
 
-              <h2 className="section">Semana</h2>
+              <h2 className="section">Carga por músculo</h2>
               {week
-                ? <WeekCard week={week} onPickMuscle={(m) => setAdding({ muscle: m })} />
+                ? <WeekCard week={week} period={period} onPeriod={setPeriod} onPickMuscle={(m) => setAdding({ muscle: m })} />
                 : <div className="card flex flex-col gap-2" role="status" aria-label="Cargando la semana"><span className="skel h-4 w-1/2" /><span className="skel h-3 w-2/3" /><span className="skel h-24" /></div>}
             </div>
           </div>

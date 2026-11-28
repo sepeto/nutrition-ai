@@ -16,6 +16,7 @@ describe('parseRoute', () => {
     expect(parseRoute('#settings/profile', false)).toEqual({ tab: 'settings', section: 'profile' });
     expect(parseRoute('settings/meals', false).section).toBe('meals');
     expect(parseRoute('#settings/portions', false).section).toBe('portions');
+    expect(parseRoute('#settings/reminders', false).section).toBe('reminders');
     expect(parseRoute('#settings/routine', false).section).toBe('routine');
     expect(parseRoute('#settings/otra', true).section).toBeNull();
   });

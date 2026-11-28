@@ -17,6 +17,7 @@
     "db:reset-data": "tsx --env-file=.env database/scripts/reset-data.ts",
     "user": "tsx --env-file-if-exists=.env services/scripts/users.ts",
     "stt": "tsx --env-file-if-exists=.env services/scripts/stt.ts",
+    "push:claves": "tsx services/scripts/push-claves.ts",
     "stt:modelo": "bash infrastructure/stt-modelo.sh",
     "deploy": "bash infrastructure/prod/deploy.sh",
     "juez": "tsx --env-file-if-exists=.env harness/scripts/juez-externo.ts",

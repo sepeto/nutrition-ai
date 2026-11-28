@@ -56,7 +56,7 @@ export interface TurnPlan {
 }
 
 const CORRECTION_RE = /\b(eran?|no era|quita|qu[ií]tale|cambia|corrige|borra|elimina|en vez de|sobra|faltaba|a[ñn]ade|a[ñn]ádele|la mitad|el doble|me equivoqu[eé])\b/i;
-const COACH_RE = /\?|\b(c[oó]mo voy|qu[eé] (como|ceno|desayuno|me falta)|balance|semana|resumen|consejo|recomi[eé]nd|prop[oó]n|objetivo|deber[ií]a)/i;
+const COACH_RE = /\?|\b(c[oó]mo voy|qu[eé] (como|ceno|desayuno|me falta)|balance|semana|resumen|progres|avance|consejo|recomi[eé]nd|prop[oó]n|objetivo|deber[ií]a)/i;
 
 /**
  * Clasifica el turno para fijar razonamiento y vueltas. Las fotos, las correcciones y el coach piensan más.

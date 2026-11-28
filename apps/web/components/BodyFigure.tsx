@@ -24,11 +24,13 @@ export interface BodyFigureProps {
   compact?: boolean;
   /** De qué periodo son los niveles: decide el texto de la explicación de la leyenda. */
   scope?: 'day' | 'week';
+  /** Con `scope: 'week'`: a cuántas semanas equivale el periodo y cómo se dice, para explicar los niveles. */
+  period?: { weeks: number; when: string };
 }
 
 const MODE_KEY = 'ejercicio.cuerpo';
 
-export function BodyFigure({ levels, selected = null, onSelect, size = 300, viewer, compact = false, scope = 'day' }: BodyFigureProps) {
+export function BodyFigure({ levels, selected = null, onSelect, size = 300, viewer, compact = false, scope = 'day', period }: BodyFigureProps) {
   // La preferencia 3D/2D es una comodidad de este navegador; si no se puede leer, 3D.
   const [flat, setFlat] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
@@ -69,7 +71,7 @@ export function BodyFigure({ levels, selected = null, onSelect, size = 300, view
           </button>
         </div>
       </div>
-      {help && <p className="mt-1 rounded-xl bg-surface2 px-3 py-2 text-[12.5px] text-ink2" role="note">{levelHelp(scope)}</p>}
+      {help && <p className="mt-1 rounded-xl bg-surface2 px-3 py-2 text-[12.5px] text-ink2" role="note">{levelHelp(scope, period)}</p>}
       </>)}
     </div>
   );

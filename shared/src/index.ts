@@ -4,3 +4,4 @@ export * from './dto';
 export * from './exercise';
 export * from './quality';
 export * from './inputs';
+export * from './wellbeing';

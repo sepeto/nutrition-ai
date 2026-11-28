@@ -2,7 +2,7 @@
 // borrador del editor de rutina (filas ↔ cuerpo del PUT) y lo del panel «Añadir ejercicio» (filtros del selector,
 // atajos, cantidad de partida, pasos de − y +). Sin React, con tests.
 // Aquí no se calcula ni una kcal: eso lo hace `services/` y la web lo pinta.
-import { AMOUNT_LIMITS, MUSCLE_LABEL, type ExerciseAmount, type ExerciseDTO, type MuscleId, type MuscleLevels, type RoutineDTO, type RoutineInput, type WorkoutDTO } from '@nutrition/shared';
+import { AMOUNT_LIMITS, MUSCLE_LABEL, type ExerciseAmount, type ExerciseDTO, type LoadPeriod, type MuscleId, type MuscleLevels, type RoutineDTO, type RoutineInput, type WorkoutDTO } from '@nutrition/shared';
 
 const es = (n: number, digits = 1) => n.toLocaleString('es-ES', { maximumFractionDigits: digits });
 
@@ -224,13 +224,23 @@ export function toEntryInput(exercise: Pick<ExerciseDTO, 'id'>, a: ExerciseAmoun
 export const setsText = (n: number) => n.toLocaleString('es-ES', { maximumFractionDigits: 1 });
 
 /** Etiqueta de un músculo al tocarlo: «3 series hoy», «60 min de cardio esta semana», o que no se ha trabajado. */
-export function loadText(load: { sets: number; cardioMinutes: number }, scope: 'day' | 'week'): string {
-  const when = scope === 'day' ? 'hoy' : 'esta semana';
+export function loadText(load: { sets: number; cardioMinutes: number }, scope: 'day' | 'week', periodWhen?: string): string {
+  const when = scope === 'day' ? 'hoy' : periodWhen ?? 'esta semana';
   const parts = [
     load.sets > 0 ? `${setsText(load.sets)} ${load.sets === 1 ? 'serie' : 'series'}` : '',
     load.cardioMinutes > 0 ? `${setsText(load.cardioMinutes)} min de cardio` : '',
   ].filter(Boolean);
   return parts.length ? `${parts.join(' y ')} ${when}` : `Sin trabajar ${when}`;
+}
+
+/** Cómo se dice cada periodo de la carga por músculo dentro de una frase. */
+export const PERIOD_WHEN: Record<LoadPeriod, string> = { '7d': 'en 7 días', week: 'esta semana', '30d': 'en 30 días', month: 'este mes' };
+
+/** Cambio de series frente al periodo anterior: «▲ 4», «▼ 2,5» o vacío si no cambia (o no había nada en ninguno). */
+export function setsDelta(now: number, previous: number | undefined): { text: string; label: string } | null {
+  const d = Math.round((now - (previous ?? 0)) * 10) / 10;
+  if (!d) return null;
+  return { text: `${d > 0 ? '▲' : '▼'} ${setsText(Math.abs(d))}`, label: `${setsText(Math.abs(d))} series ${d > 0 ? 'más' : 'menos'} que en el periodo anterior` };
 }
 
 /** Vocabulario ÚNICO de la escala de intensidad en toda la sección (figura plana, visor 3D, leyendas y lector de pantalla). */
@@ -240,8 +250,10 @@ export const LEVEL_LABEL = ['Sin trabajar', 'Ligero', 'Medio', 'Intenso'] as con
  * Qué significa cada nivel, en palabras. El nivel lo decide el backend (`LOAD_LEVELS` en `services/src/exercise.ts`:
  * día 3 / 6 y semana 5 / 10 series equivalentes; 10 min de cardio pintan como una serie); esto solo lo explica.
  */
-export function levelHelp(scope: 'day' | 'week'): string {
-  const [mid, high, when] = scope === 'day' ? [3, 6, 'ese día'] : [5, 10, 'en 7 días'];
+export function levelHelp(scope: 'day' | 'week', period?: { weeks: number; when: string }): string {
+  // En periodos de más de una semana los umbrales crecen con ella (lo decide el backend; aquí solo se explica).
+  const k = scope === 'week' ? Math.max(1, period?.weeks ?? 1) : 1;
+  const [mid, high, when] = scope === 'day' ? [3, 6, 'ese día'] : [Math.round(5 * k), Math.round(10 * k), period?.when ?? 'en 7 días'];
   return `Ligero: menos de ${mid} series ${when} en ese músculo. Medio: de ${mid} a ${high - 1}. Intenso: ${high} o más. Una serie cuenta entera para el músculo principal y media para los de apoyo; 10 min de cardio pintan como una serie.`;
 }
 /** Niveles para la mini figura de un ejercicio suelto: principales fuerte, de apoyo suave. Solo es cómo se pinta. */

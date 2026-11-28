@@ -96,3 +96,14 @@ Móvil primero. Una sola página con cuatro pestañas (Chat · Hoy · Ejercicio 
   El texto nunca lleva el color de la serie; el color va en el punto o la barra de al lado.
 - Un solo eje por gráfico. Calorías y gramos van en gráficos separados.
 - Referencia visual aprobada: `prototipo/index.html`.
+
+## PWA, avisos y salud
+
+- `public/sw.js` — service worker: copia para leer sin conexión (lista cerrada `DATA_PATHS`: una lectura nueva que deba
+  verse sin red se añade ahí) y recepción de avisos. `proxy.ts` lo deja pasar sin sesión.
+- `components/PwaSetup.tsx` — registro del service worker, banda «Sin conexión», `usePushDevice` e instalación.
+  `lib/pwaLogic.ts` es su parte pura (con tests).
+- `components/RemindersCard.tsx` — Ajustes → «Avisos y app»: activar en este dispositivo, qué avisos y a qué hora.
+- `components/WellbeingCard.tsx` — «Suplementos y sueño» en Hoy.
+- `ExerciseView` — periodo de la carga por músculo (chips; se recuerda en `localStorage`) y diferencia con el periodo anterior.
+- `ProfileCard` — peso dentro de la ficha y «Ajustar a mano» el objetivo.

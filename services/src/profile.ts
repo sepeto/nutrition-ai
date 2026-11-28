@@ -3,7 +3,7 @@
 import { prisma } from '@nutrition/database';
 import { ProfileInputSchema, type ActivityLevel, type EnergyDTO, type GoalType, type Macros, type ProfileDTO, type ProfileInput, type Sex, type SuggestedGoalDTO } from '@nutrition/shared';
 import { emitChange } from './events';
-import { today } from './time';
+import { addDays, today } from './time';
 
 /**
  * Factor sobre el metabolismo basal por el movimiento del DÍA A DÍA (trabajo, caminar), sin deporte: el deporte se
@@ -14,6 +14,17 @@ export const ACTIVITY_FACTOR: Record<ActivityLevel, number> = { SEDENTARY: 1.2, 
 const GOAL_ADJUST: Record<GoalType, number> = { LOSE: 0.8, MAINTAIN: 1, GAIN: 1.1 };
 /** Proteína por kg de peso según la meta (rango habitual 1,6-2,2 g/kg en déficit o con entrenamiento). */
 export const PROTEIN_PER_KG: Record<GoalType, number> = { LOSE: 2.0, MAINTAIN: 1.6, GAIN: 1.8 };
+/**
+ * Con entrenamiento de fuerza regular la proteína sube 0,2 g/kg (tope del rango habitual, 2,2): es cuando más se
+ * aprovecha. «Regular» = al menos `STRENGTH_DAYS_PER_WEEK` días de fuerza por semana, de media en los últimos 14 días.
+ */
+export const PROTEIN_STRENGTH_BONUS = 0.2;
+export const STRENGTH_DAYS_PER_WEEK = 2;
+export const STRENGTH_WINDOW_DAYS = 14;
+export const trainsStrength = (strengthDaysPerWeek: number) => strengthDaysPerWeek >= STRENGTH_DAYS_PER_WEEK;
+/** g de proteína por kg de peso según la meta y si entrena fuerza con regularidad. */
+export const proteinPerKg = (goalType: GoalType, strengthDaysPerWeek = 0) =>
+  Math.round((PROTEIN_PER_KG[goalType] + (trainsStrength(strengthDaysPerWeek) ? PROTEIN_STRENGTH_BONUS : 0)) * 10) / 10;
 const FAT_SHARE = 0.27; // 27 % de las kcal en grasa
 const MIN_KCAL: Record<Sex, number> = { MALE: 1500, FEMALE: 1200 };
 
@@ -61,25 +72,27 @@ export function computeEnergy(p: BodyData & { activityLevel: ActivityLevel | nul
 }
 
 /** Cálculo puro. Devuelve qué falta si no hay datos suficientes. */
-export function computeSuggestedGoal(p: { weightKg: number | null; heightCm: number | null; age: number | null; sex: Sex | null; activityLevel: ActivityLevel | null; goalType: GoalType | null }): SuggestedGoalDTO {
+export function computeSuggestedGoal(p: { weightKg: number | null; heightCm: number | null; age: number | null; sex: Sex | null; activityLevel: ActivityLevel | null; goalType: GoalType | null; strengthDaysPerWeek?: number }): SuggestedGoalDTO {
   const missing = missingForBmr(p);
   if (!p.activityLevel) missing.push('nivel de actividad');
-  if (missing.length) return { goal: null, bmr: null, tdee: null, missing, explanation: `Faltan datos para calcularlo: ${missing.join(', ')}.` };
+  const strength = trainsStrength(p.strengthDaysPerWeek ?? 0);
+  if (missing.length) return { goal: null, bmr: null, tdee: null, missing, explanation: `Faltan datos para calcularlo: ${missing.join(', ')}.`, proteinPerKg: null, strengthTraining: strength };
 
   const goalType = p.goalType ?? 'MAINTAIN';
   const w = p.weightKg!;
   const bmr = basalMetabolicRate({ weightKg: w, heightCm: p.heightCm!, age: p.age!, sex: p.sex! });
   const tdee = Math.round(bmr * ACTIVITY_FACTOR[p.activityLevel!]);
   const kcal = Math.min(6000, Math.max(MIN_KCAL[p.sex!], round10(tdee * GOAL_ADJUST[goalType])));
-  const proteinG = Math.round(w * PROTEIN_PER_KG[goalType]);
+  const perKg = proteinPerKg(goalType, p.strengthDaysPerWeek);
+  const proteinG = Math.round(w * perKg);
   const fatG = Math.round((kcal * FAT_SHARE) / 9);
   const carbsG = Math.max(0, Math.round((kcal - proteinG * 4 - fatG * 9) / 4));
   const goal: Macros = { kcal, proteinG, carbsG, fatG };
   const meta = { LOSE: 'perder grasa (−20 %)', MAINTAIN: 'mantener', GAIN: 'ganar masa (+10 %)' }[goalType];
   return {
-    goal, bmr, tdee, missing: [],
+    goal, bmr, tdee, missing: [], proteinPerKg: perKg, strengthTraining: strength,
     explanation: `Metabolismo basal ${bmr} kcal × actividad del día a día ${ACTIVITY_FACTOR[p.activityLevel!]} = gasto ${tdee} kcal sin contar el deporte; meta ${meta} → ${kcal} kcal. ` +
-      `Proteína ${String(PROTEIN_PER_KG[goalType]).replace('.', ',')} g por kilo de peso (${proteinG} g), grasa 27 % de las kcal, el resto hidratos. ` +
+      `Proteína ${String(perKg).replace('.', ',')} g por kilo de peso (${proteinG} g${strength ? '; sube 0,2 g/kg porque entrenas fuerza 2 o más días por semana' : ''}), grasa 27 % de las kcal, el resto hidratos. ` +
       `El ejercicio que registres sube el objetivo de ese día en la mitad de lo gastado.${p.goalType ? '' : ' (Sin meta indicada: se asume mantener.)'}`,
   };
 }
@@ -117,6 +130,18 @@ export async function updateProfile(userId: string, raw: ProfileInput): Promise<
   return getProfile(userId);
 }
 
+/** Días de fuerza por semana, de media, en los 14 días que acaban hoy (días distintos con alguna serie registrada). */
+export async function strengthDaysPerWeek(userId: string): Promise<number> {
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { timezone: true } });
+  const end = today(user.timezone);
+  const rows = await prisma.workout.findMany({
+    where: { userId, deletedAt: null, localDate: { gte: addDays(end, 1 - STRENGTH_WINDOW_DAYS), lte: end }, entries: { some: { sets: { not: null } } } },
+    select: { localDate: true }, distinct: ['localDate'],
+  });
+  return (rows.length * 7) / STRENGTH_WINDOW_DAYS;
+}
+
 export async function suggestGoal(userId: string): Promise<SuggestedGoalDTO> {
-  return computeSuggestedGoal(await getProfile(userId));
+  const [card, strength] = await Promise.all([getProfile(userId), strengthDaysPerWeek(userId)]);
+  return computeSuggestedGoal({ ...card, strengthDaysPerWeek: strength });
 }

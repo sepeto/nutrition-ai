@@ -204,6 +204,9 @@ export interface SuggestedGoalDTO {
   tdee: number | null;
   missing: string[];
   explanation: string;
+  /** Gramos de proteína por kilo usados en el cálculo y si se han subido por entrenar fuerza con regularidad. */
+  proteinPerKg: number | null;
+  strengthTraining: boolean;
 }
 
 /** Artefactos que el chat pinta como tarjetas interactivas. */

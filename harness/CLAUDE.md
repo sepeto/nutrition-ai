@@ -80,3 +80,10 @@ de desarrollo e instrucciones personales. Comprobar qué carga cada agente: `npm
   Si el SDK lanzase uno en segundo plano igualmente, `runAgent` lo cierra con su `task_notification`.
 - `includePartialMessages` está activo solo para leer el `message_delta` final de cada llamada (tokens de salida reales).
   El SDK no muestra la última llamada de un subagente: el mapa lo cubre con un paso «resto» (ver `services/steps.ts`).
+
+## Entrenamiento, suplementos y sueño
+
+- `get_training_week` (solo `nutrition-coach`, con la skill `coaching-entrenamiento`): todo calculado por `services/training.ts`.
+- `log_supplement` y `log_sleep` (orquestador): solo lo que la persona dice que ha tomado o dormido.
+- Test sin modelo: `tests/trainingTools.integration.test.ts` (también comprueba que cada skill nombrada por un agente existe).
+- Conocido: el juez del orquestador no ve las herramientas del subagente y puntúa bajo los turnos delegados al coach.

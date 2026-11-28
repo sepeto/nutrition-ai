@@ -18,5 +18,5 @@ export function proxy(request: NextRequest) {
   return NextResponse.redirect(url);
 }
 
-// Fuera del candado: la API (se protege sola), los recursos de Next, el icono y el manifiesto de la PWA.
-export const config = { matcher: ['/((?!api/|_next/|icon\\.svg|manifest\\.webmanifest|favicon\\.ico).*)'] };
+// Fuera del candado: la API (se protege sola), los recursos de Next, los iconos, el manifiesto de la PWA y su service worker (sw.js).
+export const config = { matcher: ['/((?!api/|_next/|icon\\.svg|icon-\\d+\\.png|sw\\.js|manifest\\.webmanifest|favicon\\.ico).*)'] };

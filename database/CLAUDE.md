@@ -33,3 +33,9 @@
 
 PostgreSQL corre en Docker en el puerto **5544** (no el 5432, que suele estar ocupado). La conexión es
 `DATABASE_URL` en `.env`; cambiar de proveedor es cambiar esa variable.
+
+## Salud y avisos (migración `salud_y_avisos`)
+
+`SupplementLog` (una fila por usuario, día y suplemento), `SleepLog` (una por usuario y día en que se levanta),
+`PushSubscription` (un dispositivo = un `endpoint` único), `ReminderSent` (un aviso de cada tipo por usuario y día) y
+`UserProfile.reminders` (JSON con las horas; `null` = las de fábrica).

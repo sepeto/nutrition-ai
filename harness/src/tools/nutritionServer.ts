@@ -3,9 +3,9 @@
 // Los agentes nunca tocan la base de datos; solo ven estas funciones (mcp__nutrition__<nombre>).
 import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
-import { catalog, foods, learning, meals, portions, profile, quality, research, routines, summaries, time, users, usual, workouts } from '@nutrition/services';
+import { catalog, foods, learning, meals, portions, profile, quality, research, routines, summaries, time, training, users, usual, wellbeing, workouts } from '@nutrition/services';
 import { hlog } from '../log';
-import { MICRO_LABEL, MICRO_UNIT, MUSCLES, type Artifact, type ExerciseDTO, type MealDTO, type MealItemInput, type RoutineDTO, type WorkoutDTO } from '@nutrition/shared';
+import { LOAD_PERIODS, MICRO_LABEL, MICRO_UNIT, MUSCLE_LABEL, MUSCLES, SUPPLEMENTS, type Artifact, type ExerciseDTO, type MealDTO, type MealItemInput, type RoutineDTO, type WorkoutDTO } from '@nutrition/shared';
 
 /** Contexto de UN turno. El servidor se crea por turno, así las herramientas saben para quién trabajan. */
 export interface ToolContext {
@@ -296,6 +296,51 @@ export function createNutritionServer(ctx: ToolContext) {
         items: z.array(z.object({ weekday: z.number().int().min(1).max(7).describe('1 = lunes … 7 = domingo'), ...exerciseShape, ...amountShape })),
       },
       safe(async (a) => compactRoutine(await routines.setRoutine(ctx.userId, { name: a.name, items: a.items.map((i) => ({ weekday: i.weekday, ...toExerciseEntry(fixExercise(i)) })) })))),
+
+    // ── Entrenamiento, suplementos y sueño ──
+    tool('get_training_week',
+      'Resumen de entrenamiento de un periodo, calculado por el sistema: series por músculo frente a su zona orientativa (zone: none | below | in | above) y frente al periodo ' +
+      'anterior (previous_sets), músculo menos trabajado, progreso por ejercicio de fuerza (trend: up | same | down | new, comparando la última sesión con la anterior), ' +
+      'proteína en los días de fuerza frente al objetivo, proteína recomendada por kilo según entrene fuerza o no, sueño medio, días con creatina y cambio de peso. ' +
+      'Úsalo antes de opinar sobre entrenamiento, progreso muscular, descanso o suplementos. No calcules nada de esto a mano.',
+      { period: z.enum(LOAD_PERIODS).optional().describe('7d = últimos 7 días (por defecto) · week = semana natural · 30d = últimos 30 días · month = mes natural') },
+      safe(async (a) => {
+        const t = await training.getTrainingSummary(ctx.userId, time.today(ctx.timezone), a.period ?? '7d');
+        return {
+          from: t.from, to: t.to, days: t.days, sessions: t.sessions, strength_days: t.strengthDays, cardio_minutes: t.cardioMinutes, exercise_kcal: t.kcal,
+          // Zona orientativa de series por músculo para ESTE periodo (10-20 por semana). Es una referencia, no una obligación.
+          sets_reference: t.setsReference,
+          muscles: t.muscles.map((m) => ({ muscle: m.label, sets: m.sets, previous_sets: m.previousSets, zone: m.zone, ...(m.cardioMinutes ? { cardio_minutes: m.cardioMinutes } : {}) })),
+          least_worked: t.leastWorked ? MUSCLE_LABEL[t.leastWorked] : null,
+          progress: t.progress.map((p) => ({ exercise: p.exercise, sessions: p.sessions, trend: p.trend, last: p.last, ...(p.previous ? { previous: p.previous } : {}) })),
+          protein: {
+            per_kg_target: t.protein.perKgTarget, strength_training: t.protein.strengthTraining, ...(t.protein.targetG ? { target_g: t.protein.targetG } : {}), current_goal_g: t.protein.goalG,
+            strength_days_logged: t.protein.strengthDaysLogged, strength_days_on_target: t.protein.strengthDaysOnTarget, ...(t.protein.avgOnStrengthDaysG !== null ? { avg_on_strength_days_g: t.protein.avgOnStrengthDaysG } : {}),
+          },
+          // nights = noches apuntadas; con menos de 3 la media no dice nada.
+          sleep: { avg_hours: t.sleep.avgHours, nights: t.sleep.nights },
+          creatine: { days_taken: t.creatine.daysTaken, of_days: t.creatine.days },
+          weight: { latest_kg: t.weight.latestKg, ...(t.weight.changeKg !== null ? { change_kg: t.weight.changeKg, since: t.weight.fromDate } : {}) },
+        };
+      })),
+    tool('log_supplement', 'Marca que el usuario HA TOMADO un suplemento (o lo desmarca con taken: false). Uno por día y suplemento. La proteína en polvo no va aquí: es comida y se registra con log_meal.',
+      {
+        supplement: z.enum(SUPPLEMENTS).describe('creatina · omega3 · vitamina_d · magnesio · multivitaminico · cafeina (pastillas o preentreno; el café se registra como comida)'),
+        dose_g: z.number().optional().describe('Dosis en gramos, solo si la dice ("5 g de creatina").'),
+        date: z.string().optional().describe('AAAA-MM-DD. Omitir si es hoy.'),
+        taken: z.boolean().optional().describe('false para desmarcar una toma apuntada por error.'),
+      },
+      safe(async (a) => {
+        const w = await wellbeing.setSupplement(ctx.userId, a.supplement, { taken: a.taken ?? true, doseG: a.dose_g, date: a.date });
+        const s = w.supplements.find((x) => x.supplement === a.supplement)!;
+        return { date: w.date, supplement: s.label, taken: s.taken, ...(s.doseG ? { dose_g: s.doseG } : {}), days_last_7: s.daysLast7 };
+      })),
+    tool('log_sleep', 'Apunta cuántas horas ha dormido el usuario. La noche se guarda en el día en que se despierta ("hoy he dormido 6 horas" = hoy).',
+      { hours: z.number().describe('Horas dormidas (7,5 = siete horas y media).'), date: z.string().optional().describe('AAAA-MM-DD del día en que se despertó. Omitir si es la noche pasada.') },
+      safe(async (a) => {
+        const w = await wellbeing.setSleep(ctx.userId, a.hours, a.date);
+        return { date: w.date, hours: w.sleep.hours, avg_last_7: w.sleep.avg7, nights_last_7: w.sleep.nights7 };
+      })),
 
     // ── Lectura ──
     tool('get_day', 'Comidas, totales, objetivo, lo que falta, ejercicio hecho y balance de energía de un día. Sin fecha = hoy.', { date: z.string().optional().describe('AAAA-MM-DD') },

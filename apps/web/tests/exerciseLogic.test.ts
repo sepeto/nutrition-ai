@@ -5,7 +5,7 @@ import { CatalogEntryInputSchema, RoutineInputSchema, type ExerciseDTO, type Rou
 import {
   AMOUNT_PRESETS, amountMode, amountText, defaultAmount, exerciseLevels, filterExercises, groupByWeekday, loadText, muscleNames, newRoutineRow, nudge, parseAmount,
   routineToRows, rowAmount, rowsToRoutineInput, toEntryInput, weekBarScale, weekdayName, withAmount, workoutTitle,
-  correctedAmount, dayPhrase, effectiveToday, entryPatch, kcalText, lateNightNote, LEVEL_LABEL, levelHelp, sessionKind, starterExercises, workedText,
+  correctedAmount, dayPhrase, PERIOD_WHEN, setsDelta, effectiveToday, entryPatch, kcalText, lateNightNote, LEVEL_LABEL, levelHelp, sessionKind, starterExercises, workedText,
 } from '../lib/exerciseLogic';
 
 const ex = (over: Partial<ExerciseDTO> & { id: string; name: string }): ExerciseDTO => ({
@@ -124,6 +124,12 @@ describe('cantidad en el panel', () => {
     expect(loadText({ sets: 1, cardioMinutes: 0 }, 'day')).toBe('1 serie hoy');
     expect(loadText({ sets: 1.5, cardioMinutes: 60 }, 'week')).toBe('1,5 series y 60 min de cardio esta semana');
     expect(loadText({ sets: 0, cardioMinutes: 0 }, 'week')).toBe('Sin trabajar esta semana');
+    expect(loadText({ sets: 12, cardioMinutes: 0 }, 'week', PERIOD_WHEN['30d'])).toBe('12 series en 30 días');
+    expect(loadText({ sets: 3, cardioMinutes: 0 }, 'day', PERIOD_WHEN.month)).toBe('3 series hoy');
+    expect(setsDelta(6, 4)).toEqual({ text: '▲ 2', label: '2 series más que en el periodo anterior' });
+    expect(setsDelta(1.5, 4)?.text).toBe('▼ 2,5');
+    expect(setsDelta(4, 4)).toBeNull();
+    expect(setsDelta(0, undefined)).toBeNull();
   });
 });
 
@@ -224,6 +230,9 @@ describe('pestaña: días, textos y correcciones', () => {
     expect(levelHelp('day')).toContain('menos de 3 series');
     expect(levelHelp('week')).toContain('Intenso: 10 o más');
     expect(levelHelp('week')).toContain('de 5 a 9');
+    expect(levelHelp('week', { weeks: 4, when: 'este mes' })).toContain('Intenso: 40 o más');
+    expect(levelHelp('week', { weeks: 4, when: 'este mes' })).toContain('series este mes');
+    expect(levelHelp('day', { weeks: 4, when: 'este mes' })).toContain('Intenso: 6 o más');
   });
 
   it('nombra principales y de apoyo', () => {

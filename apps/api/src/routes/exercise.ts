@@ -3,7 +3,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { chat, routines, time, workouts } from '@nutrition/services';
-import { CatalogEntryInputSchema, DateSchema, ExercisePreviewInputSchema, ManualWorkoutInputSchema, RoutineInputSchema, UpdateWorkoutEntryInputSchema, type ExerciseDayDTO } from '@nutrition/shared';
+import { CatalogEntryInputSchema, DateSchema, LOAD_PERIODS, ExercisePreviewInputSchema, ManualWorkoutInputSchema, RoutineInputSchema, UpdateWorkoutEntryInputSchema, type ExerciseDayDTO } from '@nutrition/shared';
 
 export async function exerciseRoutes(app: FastifyInstance) {
   const idOf = (req: { params: unknown }) => (req.params as { id: string }).id;
@@ -16,11 +16,14 @@ export async function exerciseRoutes(app: FastifyInstance) {
     return { ...day, routine, bodyWeight };
   });
 
-  /** Reparto por grupo muscular de los 7 días que acaban en `end` (hoy si falta). */
+  /**
+   * Reparto por grupo muscular del periodo que acaba en `end` (hoy si falta). `period`: 7d (por defecto), week (semana
+   * natural), 30d o month (mes natural). Trae también las series del periodo anterior equivalente.
+   */
   app.get('/api/exercise/week', async (req) => {
     const u = req.user;
-    const { end } = z.object({ end: DateSchema.optional() }).parse(req.query);
-    return workouts.weekExercise(u.id, end ?? time.today(u.timezone));
+    const { end, period } = z.object({ end: DateSchema.optional(), period: z.enum(LOAD_PERIODS).default('7d') }).parse(req.query);
+    return workouts.weekExercise(u.id, end ?? time.today(u.timezone), period);
   });
 
   /** Catálogo completo de ejercicios, con sus músculos (para el mapa). */

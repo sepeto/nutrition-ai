@@ -1,6 +1,7 @@
 'use client';
 // Tarjeta "Tu ficha" (Ajustes → Mi ficha y objetivos): datos personales que usan los agentes (y el cálculo del objetivo) y el objetivo
-// sugerido frente al vigente. El cálculo lo hace la API (services/profile.ts); aquí solo se pinta y se edita.
+// sugerido frente al vigente. El cálculo lo hace la API (services/profile.ts); aquí solo se pinta y se edita. El peso se
+// anota aquí también (va al mismo registro de peso que la pestaña Hoy) y el objetivo se puede ajustar a mano.
 import { useEffect, useState, type FormEvent } from 'react';
 import useSWR from 'swr';
 import { ACTIVITY_HELP, ACTIVITY_LABEL, type GoalType, type Macros, type ProfileDTO, type Sex, type SuggestedGoalDTO } from '@nutrition/shared';
@@ -12,9 +13,9 @@ type ProfileResponse = { profile: ProfileDTO; goal: Macros; suggested: Suggested
 const SEX: Record<Sex, string> = { MALE: 'Hombre', FEMALE: 'Mujer' };
 const GOAL: Record<GoalType, string> = { LOSE: 'Perder grasa', MAINTAIN: 'Mantener', GAIN: 'Ganar masa' };
 
-type Form = { heightCm: string; birthDate: string; sex: string; activityLevel: string; goalType: string; restrictions: string; diet: string; notes: string };
+type Form = { weightKg: string; heightCm: string; birthDate: string; sex: string; activityLevel: string; goalType: string; restrictions: string; diet: string; notes: string };
 const toForm = (p: ProfileDTO): Form => ({
-  heightCm: p.heightCm ? String(p.heightCm) : '', birthDate: p.birthDate ?? '', sex: p.sex ?? '', activityLevel: p.activityLevel ?? '',
+  weightKg: p.weightKg ? String(p.weightKg).replace('.', ',') : '', heightCm: p.heightCm ? String(p.heightCm) : '', birthDate: p.birthDate ?? '', sex: p.sex ?? '', activityLevel: p.activityLevel ?? '',
   goalType: p.goalType ?? '', restrictions: p.restrictions ?? '', diet: p.diet ?? '', notes: p.notes ?? '',
 });
 
@@ -22,9 +23,49 @@ function MacroLine({ m }: { m: Macros }) {
   return <span className="tabular-nums">{int(m.kcal)} kcal · P {int(m.proteinG)} · H {int(m.carbsG)} · G {int(m.fatG)} g</span>;
 }
 
+type GoalForm = Record<keyof Macros, string>;
+const GOAL_FIELDS: { key: keyof Macros; label: string }[] = [
+  { key: 'kcal', label: 'Calorías (kcal)' }, { key: 'proteinG', label: 'Proteína (g)' }, { key: 'carbsG', label: 'Hidratos (g)' }, { key: 'fatG', label: 'Grasa (g)' },
+];
+
+/** Objetivo diario escrito a mano: para quien quiere corregir el sugerido. Lo valida la API (800-6000 kcal). */
+function GoalEditor({ goal, onClose }: { goal: Macros; onClose: () => void }) {
+  const [form, setForm] = useState<GoalForm>({ kcal: String(goal.kcal), proteinG: String(goal.proteinG), carbsG: String(goal.carbsG), fatG: String(goal.fatG) });
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      await send('PUT', '/api/goal', { kcal: Math.round(Number(form.kcal)), proteinG: Math.round(Number(form.proteinG)), carbsG: Math.round(Number(form.carbsG)), fatG: Math.round(Number(form.fatG)) });
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo guardar');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form onSubmit={save} className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      {GOAL_FIELDS.map((f) => (
+        <label key={f.key} className="flex flex-col gap-1 text-[12.5px] font-semibold text-ink2">{f.label}
+          <input className="field font-normal tabular-nums text-ink" inputMode="numeric" value={form[f.key]} onChange={(e) => setForm({ ...form, [f.key]: e.target.value })} />
+        </label>
+      ))}
+      <div className="col-span-2 flex gap-2 sm:col-span-4">
+        <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Guardando…' : 'Guardar objetivo'}</button>
+        <button type="button" className="btn" onClick={onClose}>Cancelar</button>
+      </div>
+      {error && <div className="col-span-2 text-[12.5px] text-crit sm:col-span-4">{error}</div>}
+    </form>
+  );
+}
+
 export function ProfileCard() {
   const { data } = useSWR<ProfileResponse>('/api/profile', fetcher);
   const [editing, setEditing] = useState(false);
+  const [editingGoal, setEditingGoal] = useState(false);
   const [form, setForm] = useState<Form | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -40,6 +81,9 @@ export function ProfileCard() {
     setBusy(true);
     setError('');
     try {
+      // El peso va a su propio registro (el mismo de la pestaña Hoy), solo si ha cambiado.
+      const weightKg = Number(form!.weightKg.replace(',', '.'));
+      if (form!.weightKg.trim() && weightKg !== data!.profile.weightKg) await send('POST', '/api/weights', { weightKg });
       await send('PUT', '/api/profile', {
         heightCm: form!.heightCm ? Number(form!.heightCm) : null, birthDate: form!.birthDate || null,
         sex: form!.sex || null, activityLevel: form!.activityLevel || null, goalType: form!.goalType || null,
@@ -72,6 +116,9 @@ export function ProfileCard() {
 
       {editing ? (
         <form onSubmit={save} className="grid gap-2 sm:grid-cols-2">
+          <label className="flex flex-col gap-1 text-[12.5px] font-semibold text-ink2">Peso (kg)
+            <input className="field font-normal text-ink" inputMode="decimal" value={form.weightKg} onChange={set('weightKg')} placeholder="72,5" />
+          </label>
           <label className="flex flex-col gap-1 text-[12.5px] font-semibold text-ink2">Altura (cm)
             <input className="field font-normal text-ink" inputMode="numeric" value={form.heightCm} onChange={set('heightCm')} placeholder="175" />
           </label>
@@ -110,7 +157,7 @@ export function ProfileCard() {
             <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Guardando…' : 'Guardar'}</button>
             <button type="button" className="btn" onClick={() => { setEditing(false); setError(''); }}>Cancelar</button>
           </div>
-          <div className="text-[12px] text-muted sm:col-span-2">El peso se anota en la tarjeta Peso de la pestaña Hoy o diciéndoselo al chat.</div>
+          <div className="text-[12px] text-muted sm:col-span-2">El peso de aquí es el mismo de la tarjeta Peso de la pestaña Hoy: cada vez que lo cambias se guarda con la fecha de hoy.</div>
         </form>
       ) : (
         <div className="flex flex-col gap-1 text-[13.5px]">
@@ -127,11 +174,19 @@ export function ProfileCard() {
           <>
             <div><span className="font-semibold">Sugerido:</span> <MacroLine m={suggested.goal} /></div>
             <div className="mt-0.5 text-[12px] text-muted">{suggested.explanation}</div>
-            {!sameGoal && <button className="btn btn-primary mt-1.5" onClick={() => void apply()}>Usar el sugerido</button>}
+            {suggested.strengthTraining && <div className="mt-0.5 text-[12px] text-ink2">Entrenas fuerza con regularidad: la proteína sugerida ya lo tiene en cuenta.</div>}
+            <div className="mt-1.5 flex flex-wrap gap-2">
+              {!sameGoal && <button className="btn btn-primary" onClick={() => void apply()}>Usar el sugerido</button>}
+              {!editingGoal && <button className="btn" onClick={() => setEditingGoal(true)}>Ajustar a mano</button>}
+            </div>
           </>
         ) : (
-          <div className="text-[12px] text-muted">Para sugerirte un objetivo faltan: {suggested.missing.join(', ')}.</div>
+          <>
+            <div className="text-[12px] text-muted">Para sugerirte un objetivo faltan: {suggested.missing.join(', ')}.</div>
+            {!editingGoal && <button className="btn mt-1.5" onClick={() => setEditingGoal(true)}>Ajustar a mano</button>}
+          </>
         )}
+        {editingGoal && <GoalEditor goal={goal} onClose={() => setEditingGoal(false)} />}
       </div>
       {error && <div className="text-[12.5px] text-crit">{error}</div>}
     </div>

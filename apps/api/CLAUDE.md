@@ -41,3 +41,11 @@ Capa fina: valida la entrada, llama a `services/` o al `harness/` y devuelve DTO
 
 Tests: `tests/api.integration.test.ts` (agente simulado + PostgreSQL real) y `tests/carreras.integration.test.ts` (peticiones
 gemelas a la vez, fechas imposibles, topes y 409).
+
+## Salud y avisos
+
+- `src/routes/wellbeing.ts` — `GET /api/wellbeing`, `PUT /api/wellbeing/supplements/:id`, `PUT /api/wellbeing/sleep` y, bajo
+  `/api/push`: estado (GET), `subscribe`, `unsubscribe`, `reminders` (PUT) y `test` (aviso de prueba a tus dispositivos).
+- `GET /api/exercise/week` admite `period` (`7d` | `week` | `30d` | `month`).
+- `server.ts` crea el `PushSender` y lanza `reminders.runReminders` cada 5 minutos. `buildApp({ pushSender })` deja a los
+  tests poner uno simulado. Test: `tests/wellbeing.integration.test.ts`.

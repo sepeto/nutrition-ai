@@ -6,7 +6,7 @@ import multipart from '@fastify/multipart';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { ZodError } from 'zod';
 import { PROJECT_ROOT, agentMode, setHarnessLogger } from '@nutrition/harness';
-import { NotFoundError, auth, createImageStorage, createSpeechToText, voiceDebugDir, type SpeechToText } from '@nutrition/services';
+import { NotFoundError, auth, createImageStorage, createPushSender, createSpeechToText, voiceDebugDir, type PushSender, type SpeechToText } from '@nutrition/services';
 import { setupAuth } from './lib/auth';
 import { createLogger } from './lib/logs';
 import { agentRoutes } from './routes/agents';
@@ -15,9 +15,10 @@ import { clientLogRoutes } from './routes/clientLog';
 import { dashboardRoutes } from './routes/dashboard';
 import { exerciseRoutes } from './routes/exercise';
 import { speechRoutes } from './routes/speech';
+import { wellbeingRoutes } from './routes/wellbeing';
 
-/** `stt` se inyecta en los tests (simulado); en marcha normal sale de STT_DRIVER. */
-export async function buildApp(opts: { stt?: SpeechToText } = {}) {
+/** `stt` y `pushSender` se inyectan en los tests (simulados); en marcha normal salen de STT_DRIVER y de las claves VAPID. */
+export async function buildApp(opts: { stt?: SpeechToText; pushSender?: PushSender } = {}) {
   // trustProxy: la API solo escucha en localhost y delante siempre está la web (su proxy pone X-Forwarded-For),
   // así `req.ip` es la IP real del navegador, que es lo que usa el freno de intentos de login.
   // reqId: el navegador manda X-Request-Id (un id por mensaje o nota de voz) y aquí se reutiliza, así sus logs y los del
@@ -33,6 +34,7 @@ export async function buildApp(opts: { stt?: SpeechToText } = {}) {
   });
   const storage = createImageStorage(PROJECT_ROOT);
   const stt = opts.stt ?? createSpeechToText(PROJECT_ROOT);
+  const pushSender = opts.pushSender ?? createPushSender();
 
   await app.register(cors, { origin: true });
   await app.register(multipart, { limits: { fileSize: 12 * 1024 * 1024, files: 4 } });
@@ -74,6 +76,7 @@ export async function buildApp(opts: { stt?: SpeechToText } = {}) {
 
   await app.register(dashboardRoutes);
   await app.register(exerciseRoutes);
+  await app.register(wellbeingRoutes, { pushSender });
   await app.register(chatRoutes, { storage });
   await app.register(agentRoutes);
   await app.register(speechRoutes, { stt, debugDir: voiceDebugDir(PROJECT_ROOT) });

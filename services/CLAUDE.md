@@ -67,3 +67,16 @@ Tests: `tests/nutrition.test.ts`, `tests/exercise.test.ts` y `tests/quality.test
   como borrada), `restoreWorkout` y `recentExercises` (90 días, sin tabla nueva). Desde la web no se crean ejercicios fuera
   del catálogo: eso sigue siendo del chat.
 - `routines.ts`: `deleteRoutine`.
+
+## Salud, avisos y entrenamiento
+
+- `wellbeing.ts` — suplementos y sueño (nunca en el futuro ni más de 30 días atrás; emite `wellbeing`).
+- `training.ts` — resumen para el coach: series por músculo y zona, progreso por ejercicio (`trendOf`: manda la carga,
+  luego series × repeticiones), proteína en días de fuerza, creatina, sueño y peso.
+- `push.ts` — `PushSender` (interfaz; `createPushSender` con VAPID o `disabledPushSender`), suscripciones y `sendToUser`
+  (borra las suscripciones que el navegador da por muertas, 404/410).
+- `reminders.ts` — `dueReminders` (puro) y `runReminders` (una pasada; `onlyUserIds` es para los tests).
+- `exercise.ts` — `periodRange`, `periodWeeks`, `setsReferenceFor`; `weeklySummary` y `muscleLoads` escalan por semanas.
+- `profile.ts` — `proteinPerKg` y `strengthDaysPerWeek` (+0,2 g/kg con fuerza 2 o más días por semana en 14 días).
+
+Tests: `tests/training.test.ts` (puro) y `tests/wellbeing.integration.test.ts`.

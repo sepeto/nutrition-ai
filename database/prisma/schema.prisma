@@ -36,6 +36,10 @@ model User {
   corrections  MealCorrection[]
   workouts     Workout[]
   routine      Routine?
+  supplements  SupplementLog[]
+  sleeps       SleepLog[]
+  pushSubs     PushSubscription[]
+  remindersSent ReminderSent[]
 }
 
 enum Sex {
@@ -76,6 +80,9 @@ model UserProfile {
   diet          String?
   /// Lo demás que deba saber el coach: horarios, entrenamiento, gustos, contexto.
   notes         String?
+  /// Avisos del móvil: { overGoal, breakfast, lunch, dinner } (horas «HH:MM» o null = apagado). null = los de fábrica
+  /// (`DEFAULT_REMINDERS` en shared). Solo se envían a quien tiene alguna PushSubscription.
+  reminders     Json?
   updatedAt     DateTime       @updatedAt
 }
 
@@ -421,6 +428,61 @@ model RoutineItem {
   position   Int             @default(0)
 
   @@index([routineId])
+}
+
+// ───────────── 2 ter. Suplementos, sueño y avisos ─────────────
+
+/// Toma de un suplemento en un día (una fila por suplemento y día). `supplement` es un id de la lista cerrada de
+/// `shared` (SUPPLEMENTS). No son comida: la proteína en polvo se registra como alimento.
+model SupplementLog {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  localDate  String
+  supplement String
+  /// Dosis en gramos, si se dice (creatina: 3-5 g). Informativa.
+  doseG      Float?
+  createdAt  DateTime @default(now())
+
+  @@unique([userId, localDate, supplement])
+}
+
+/// Horas dormidas. `localDate` es el día en que te despiertas (la noche del 27 al 28 es del 28).
+model SleepLog {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  localDate String
+  hours     Float
+  createdAt DateTime @default(now())
+
+  @@unique([userId, localDate])
+}
+
+/// Un dispositivo que ha aceptado recibir avisos (Web Push). Si el servicio de avisos dice que ya no existe, se borra.
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+/// Aviso ya enviado: como mucho uno de cada tipo (`overGoal`, `breakfast`, `lunch`, `dinner`) por persona y día nutricional.
+model ReminderSent {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  localDate String
+  kind      String
+  sentAt    DateTime @default(now())
+
+  @@unique([userId, localDate, kind])
 }
 
 // ───────────── 3. Agentes ─────────────

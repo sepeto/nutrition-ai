@@ -1,6 +1,6 @@
 // Cálculo de ejercicio PURO (sin base de datos ni LLM): kcal por fórmula fija, músculos trabajados, reparto semanal
 // por grupo muscular y objetivo del día ajustado. Todo número de ejercicio que ve el usuario sale de aquí.
-import { MUSCLE_LABEL, MUSCLES, type Macros, type MuscleId, type MuscleLevels, type MuscleLoadDTO, type WeeklyExerciseDTO } from '@nutrition/shared';
+import { MUSCLE_LABEL, MUSCLES, type LoadPeriod, type Macros, type MuscleId, type MuscleLevels, type MuscleLoadDTO, type WeeklyExerciseDTO } from '@nutrition/shared';
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
@@ -115,7 +115,7 @@ export interface EntryForSummary {
  * Carga por músculo de un conjunto de entradas (los 13, en el orden de MUSCLES): series (1 por serie al principal y
  * 0,5 al de apoyo), minutos de cardio (enteros al principal, la mitad al de apoyo) y un nivel 0-3 para el mapa.
  */
-export function muscleLoads(entries: Pick<EntryForSummary, 'primaryMuscles' | 'secondaryMuscles' | 'minutes' | 'sets'>[], scope: 'day' | 'week'): MuscleLoadDTO[] {
+export function muscleLoads(entries: Pick<EntryForSummary, 'primaryMuscles' | 'secondaryMuscles' | 'minutes' | 'sets'>[], scope: 'day' | 'week', weeks = 1): MuscleLoadDTO[] {
   const sets = Object.fromEntries(MUSCLES.map((m) => [m, 0])) as Record<MuscleId, number>;
   const cardio = Object.fromEntries(MUSCLES.map((m) => [m, 0])) as Record<MuscleId, number>;
   for (const e of entries) {
@@ -127,7 +127,10 @@ export function muscleLoads(entries: Pick<EntryForSummary, 'primaryMuscles' | 's
     for (const m of primary) target[m] += amount;
     for (const m of secondary) target[m] += amount * SECONDARY_SET_WEIGHT;
   }
-  const { mid, high } = LOAD_LEVELS[scope];
+  // En periodos de más de una semana los umbrales crecen con ella: 10 series en un mes no es «muy trabajado».
+  const factor = scope === 'week' ? Math.max(1, weeks) : 1;
+  const mid = LOAD_LEVELS[scope].mid * factor;
+  const high = LOAD_LEVELS[scope].high * factor;
   return MUSCLES.map((m) => {
     const effort = sets[m] + cardio[m] / CARDIO_MINUTES_PER_SET;
     return { muscle: m, label: MUSCLE_LABEL[m], sets: r1(sets[m]), cardioMinutes: r1(cardio[m]), level: effort <= 0 ? 0 : effort < mid ? 1 : effort < high ? 2 : 3 };
@@ -141,17 +144,56 @@ export const levelsOf = (muscles: readonly MuscleLoadDTO[]): MuscleLevels => Obj
  * Reparto de un periodo por grupo muscular: 1 por serie al músculo principal y 0,5 al de apoyo. El cardio va aparte,
  * en minutos. El menos trabajado es el de menos series (a igualdad, el primero de MUSCLES); sin series, no hay.
  */
-export function weeklySummary(entries: EntryForSummary[], sessions: number, from: string, to: string): WeeklyExerciseDTO {
+export function weeklySummary(
+  entries: EntryForSummary[], sessions: number, from: string, to: string,
+  opts: { period?: LoadPeriod; previous?: EntryForSummary[]; previousFrom?: string; previousTo?: string } = {},
+): WeeklyExerciseDTO {
+  const span = daysBetween(from, to);
+  const days = Number.isFinite(span) && span > 0 ? span : 7; // fechas que no lo son: se trata como una semana
+  const weeks = periodWeeks(days);
   let cardioMinutes = 0;
   let kcal = 0;
   for (const e of entries) {
     kcal += e.kcal;
     if (e.kind === 'CARDIO' && e.minutes != null) cardioMinutes += e.minutes;
   }
-  const muscles = muscleLoads(entries, 'week');
+  const muscles = muscleLoads(entries, 'week', weeks);
+  const previousSets = Object.fromEntries(muscleLoads(opts.previous ?? [], 'week', weeks).map((m) => [m.muscle, m.sets]));
   const anySets = muscles.some((m) => m.sets > 0);
   const leastWorked = anySets ? muscles.reduce((least, m) => (m.sets < least.sets ? m : least)).muscle : null;
-  return { from, to, sessions, kcal: r1(kcal), cardioMinutes: r1(cardioMinutes), muscles, levels: levelsOf(muscles), leastWorked, setsReference: WEEKLY_SETS_REFERENCE };
+  return {
+    from, to, period: opts.period ?? '7d', days, sessions, kcal: r1(kcal), cardioMinutes: r1(cardioMinutes), muscles, levels: levelsOf(muscles), leastWorked,
+    setsReference: setsReferenceFor(days), previousSets, previousFrom: opts.previousFrom ?? from, previousTo: opts.previousTo ?? from,
+  };
+}
+
+const DAY_MS = 86400_000;
+const shift = (date: string, days: number) => new Date(new Date(`${date}T00:00:00Z`).getTime() + days * DAY_MS).toISOString().slice(0, 10);
+/** Días de `from` a `to`, los dos incluidos. */
+export const daysBetween = (from: string, to: string) => Math.round((new Date(`${to}T00:00:00Z`).getTime() - new Date(`${from}T00:00:00Z`).getTime()) / DAY_MS) + 1;
+/** Semanas a las que equivale un periodo, nunca menos de una: una semana natural a medias se mide con la zona de la semana entera. */
+export const periodWeeks = (days: number) => Math.max(1, days / 7);
+/** Zona orientativa de series por músculo para un periodo de `days` días (10-20 por semana). */
+export const setsReferenceFor = (days: number) => ({ min: Math.round(WEEKLY_SETS_REFERENCE.min * periodWeeks(days)), max: Math.round(WEEKLY_SETS_REFERENCE.max * periodWeeks(days)) });
+
+/**
+ * Fechas de un periodo que acaba en `end` y las del periodo anterior con el que se compara:
+ * 7d y 30d = esos días hacia atrás (anterior: los mismos días justo antes) · week = del lunes a `end` (anterior: la
+ * semana natural pasada entera) · month = del día 1 a `end` (anterior: el mes natural pasado entero).
+ */
+export function periodRange(period: LoadPeriod, end: string): { from: string; to: string; previousFrom: string; previousTo: string } {
+  if (period === 'week') {
+    const from = shift(end, 1 - weekdayOf(end));
+    return { from, to: end, previousFrom: shift(from, -7), previousTo: shift(from, -1) };
+  }
+  if (period === 'month') {
+    const from = `${end.slice(0, 8)}01`;
+    const previousTo = shift(from, -1);
+    return { from, to: end, previousFrom: `${previousTo.slice(0, 8)}01`, previousTo };
+  }
+  const n = period === '30d' ? 30 : 7;
+  const from = shift(end, 1 - n);
+  return { from, to: end, previousFrom: shift(from, -n), previousTo: shift(from, -1) };
 }
 
 /** Objetivo del día: el base con las kcal subidas en la mitad del ejercicio registrado. Los macros no cambian. */

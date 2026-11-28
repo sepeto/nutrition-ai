@@ -13,6 +13,7 @@ import { useColors, type Colors } from '@/lib/theme';
 import { EnergyCard } from './EnergyCard';
 import { MacroLine, MealCard, extraText } from './MealCard';
 import { QualityCard } from './QualityCard';
+import { WellbeingCard } from './WellbeingCard';
 
 const MACROS = [
   { key: 'proteinG', kcalKey: 'kcalFromProtein', label: 'Proteína', color: 'prot' },
@@ -418,6 +419,7 @@ export function DashboardView() {
         </div>
         <ExtrasRow day={day} />
         <EnergyCard energy={day.energy} />
+        <WellbeingCard date={date} isToday={date === today} />
 
         <DayCharts day={day} c={c} isToday={date === today} timezone={meta?.timezone} />
 

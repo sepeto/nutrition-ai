@@ -7,6 +7,7 @@ import { AccountMenu } from '@/components/AccountMenu';
 import { ChatView } from '@/components/ChatView';
 import { DashboardView } from '@/components/DashboardView';
 import { ExerciseView } from '@/components/ExerciseView';
+import { OfflineBanner, usePwa } from '@/components/PwaSetup';
 import { SettingsView } from '@/components/SettingsView';
 import { ToastHost } from '@/components/Toast';
 import { useLiveRefresh, useMe } from '@/lib/api';
@@ -20,6 +21,7 @@ export default function Home() {
   const { tab, section } = parseRoute(hash, isAdmin);
   useLiveRefresh();
   useEffect(installClientLogging, []);
+  usePwa();
 
   // La pestaña vive en el hash: recargar o compartir el enlace conserva dónde estabas.
   useEffect(() => {
@@ -54,6 +56,7 @@ export default function Home() {
         </nav>
         <AccountMenu />
       </header>
+      <OfflineBanner />
       <main className="min-h-0 flex-1 pb-[62px] md:pb-0">
         {tab === 'chat' && <ChatView />}
         {tab === 'dashboard' && <DashboardView />}

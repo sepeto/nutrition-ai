@@ -41,7 +41,17 @@ export function useMe() {
 
 export async function logout() {
   await fetch('/api/auth/logout', { method: 'POST' }).catch(() => undefined);
+  // La copia para ver datos sin conexión es de quien tenía la sesión: al salir se borra.
+  await clearOfflineCopy();
   window.location.href = '/login';
+}
+
+/** Borra lo guardado por el service worker para ver datos sin conexión (al cerrar sesión). */
+export async function clearOfflineCopy() {
+  try {
+    if (typeof caches === 'undefined') return;
+    await Promise.all((await caches.keys()).filter((k) => k.startsWith('nai-')).map((k) => caches.delete(k)));
+  } catch { /* sin Cache Storage: nada que borrar */ }
 }
 
 /** Qué claves de SWR hay que revalidar ante cada tipo de cambio que anuncia el backend. */
@@ -54,7 +64,8 @@ const AFFECTED: Record<string, string[]> = {
   settings: ['/api/settings'],
   runs: ['/api/runs', '/api/efficacy', '/api/usage', '/api/turns', '/api/evaluations'],
   chat: ['/api/chat/messages'],
-  exercise: ['/api/day', '/api/exercise'],
+  exercise: ['/api/day', '/api/exercise', '/api/profile'], // entrenar fuerza cambia la proteína sugerida
+  wellbeing: ['/api/wellbeing'],
 };
 
 /** Revalida ya lo que depende de un tipo de cambio, sin esperar al aviso del backend (que puede tardar o no llegar). */

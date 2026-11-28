@@ -13,6 +13,7 @@ export type TabId = (typeof TABS)[number]['id'];
 /** Secciones de Ajustes. Las de `admin` no se enseñan ni se abren sin serlo (la API las niega igualmente). */
 export const SETTINGS_SECTIONS = [
   { id: 'profile', label: 'Mi ficha y objetivos', icon: '👤', hint: 'Tus datos, tu objetivo diario y el sugerido.', admin: false },
+  { id: 'reminders', label: 'Avisos y app', icon: '🔔', hint: 'Avisos en el móvil, instalar la app y uso sin conexión.', admin: false },
   { id: 'routine', label: 'Mi rutina', icon: '🏋️', hint: 'Qué ejercicio haces cada día de la semana.', admin: false },
   { id: 'meals', label: 'Mis comidas habituales', icon: '⭐', hint: 'Lo que repites: regístralo con un toque.', admin: false },
   { id: 'portions', label: 'Mis raciones habituales', icon: '⚖️', hint: 'Cuánto sueles comer de cada alimento.', admin: false },

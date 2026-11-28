@@ -1,6 +1,6 @@
 'use client';
 // Pestaña Ajustes: una lista de secciones y, al tocar una, esa sección con su «volver» (un solo nivel).
-// Para todos: ficha y objetivos, mi rutina (RoutineEditor), comidas habituales y raciones habituales. Solo administrador: Modelos y Monitor.
+// Para todos: ficha y objetivos, avisos y app (RemindersCard), mi rutina (RoutineEditor), comidas habituales y raciones habituales. Solo administrador: Modelos y Monitor.
 // La sección abierta la decide el hash (#settings/<sección>), que lee page.tsx.
 import { useState, type ReactNode } from 'react';
 import useSWR from 'swr';
@@ -12,6 +12,7 @@ import { MacroLine } from './MealCard';
 import { ModelsView } from './ModelsView';
 import { ObservabilityView } from './ObservabilityView';
 import { ProfileCard } from './ProfileCard';
+import { RemindersCard } from './RemindersCard';
 import { RoutineEditor } from './RoutineEditor';
 
 /** Comidas que se repiten, con cuántas veces y un botón para registrarlas ahora (sin modelo). */
@@ -124,6 +125,7 @@ export function SettingsView({ section, isAdmin, onNavigate }: {
       </div>
       <div className="min-h-0 flex-1">
         {current.id === 'profile' && <Narrow><ProfileCard /></Narrow>}
+        {current.id === 'reminders' && <Narrow><RemindersCard /></Narrow>}
         {current.id === 'routine' && <Narrow><RoutineEditor /></Narrow>}
         {current.id === 'meals' && <Narrow><UsualMeals /></Narrow>}
         {current.id === 'portions' && <Narrow><UsualPortions /></Narrow>}
