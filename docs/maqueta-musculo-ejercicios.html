@@ -1,0 +1,231 @@
+<!doctype html>
+<!-- Maqueta para validar (28-11-2026): qué pasa al tocar un músculo en el cuerpo de la pestaña Ejercicio. Tres propuestas interactivas con el catálogo real; la carga semanal es de ejemplo. No es código de la app. -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maqueta · Del músculo al ejercicio</title>
+<style>
+  :root { --bg:#f7f6f2; --surface:#fff; --surface2:#f0eee8; --ink:#14130f; --soft:#5d5b55; --line:#e3e0d8; --move:#d43d3d; --move-bg:#fbe6e4; --m1:#f2a59d; --accent:#6250d6; --accent-bg:#eceafb; --body:#d9d6cd; --ok:#1a9d6f; --holo:#0b1626; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#0f0f0e; --surface:#1a1a18; --surface2:#252522; --ink:#f1efea; --soft:#aaa79f; --line:#33322e; --move:#f0655f; --move-bg:#3c1b19; --m1:#8f3d38; --accent:#9d90f2; --accent-bg:#25223f; --body:#3b3a36; --ok:#35c796; } }
+  :root[data-theme="dark"] { --bg:#0f0f0e; --surface:#1a1a18; --surface2:#252522; --ink:#f1efea; --soft:#aaa79f; --line:#33322e; --move:#f0655f; --move-bg:#3c1b19; --m1:#8f3d38; --accent:#9d90f2; --accent-bg:#25223f; --body:#3b3a36; --ok:#35c796; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width:1080px; margin:0 auto; padding:0 16px 80px; }
+  h1 { font-size:clamp(28px,4.6vw,44px); line-height:1.06; letter-spacing:-.03em; margin:0 0 12px; }
+  h2 { font-size:22px; letter-spacing:-.01em; margin:0 0 6px; } h3 { font-size:16px; margin:0 0 4px; }
+  p { margin:0 0 10px; } .soft { color:var(--soft); } .small { font-size:13.5px; }
+  .eyebrow { font-size:12px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--accent); }
+  button { font:inherit; color:inherit; cursor:pointer; }
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:18px; padding:18px; }
+  .tag { display:inline-block; font-size:12px; font-weight:600; border-radius:999px; padding:2px 10px; background:var(--surface2); white-space:nowrap; }
+  .tag.rec { background:var(--accent-bg); color:var(--accent); }
+  .layout { display:grid; grid-template-columns:360px 1fr; gap:32px; align-items:start; margin-top:26px; }
+  .seg { display:flex; gap:6px; flex-wrap:wrap; margin:18px 0 0; }
+  .seg button { border:1px solid var(--line); background:var(--surface); border-radius:999px; padding:8px 16px; font-weight:600; font-size:14.5px; }
+  .seg button[aria-pressed=true] { background:var(--ink); color:var(--bg); border-color:var(--ink); }
+  /* móvil */
+  .phone { width:360px; background:#14130f; border-radius:42px; padding:10px; box-shadow:0 24px 60px -24px rgba(0,0,0,.5); position:sticky; top:16px; }
+  .screen { position:relative; background:var(--bg); border-radius:33px; height:700px; overflow:hidden; display:flex; flex-direction:column; }
+  .scroll { flex:1; overflow-y:auto; padding:14px 14px 80px; }
+  .head small { color:var(--soft); font-size:12.5px; } .head b { display:block; font-size:19px; letter-spacing:-.01em; }
+  .viewer { position:relative; margin-top:10px; border-radius:20px; background:radial-gradient(120% 70% at 50% 18%, #17304c 0%, #0b1626 46%, #05080f 100%); padding:10px 0 6px; }
+  .viewer svg { display:block; margin:0 auto; width:250px; height:250px; }
+  .viewer .hint { text-align:center; color:#9fc4e6; font-size:11.5px; padding-bottom:4px; }
+  .z { fill:#27527d; stroke:#62d6ff; stroke-width:.6; cursor:pointer; transition:fill .15s; }
+  .z.l1 { fill:#b9675f; } .z.l2 { fill:#d4504a; } .z.l3 { fill:#f0352f; }
+  .z.sel { stroke:#fff; stroke-width:1.6; }
+  .base { fill:#16324f; stroke:#62d6ff; stroke-width:.5; }
+  .fab { position:absolute; left:14px; right:14px; bottom:14px; background:var(--accent); color:#fff; border:0; border-radius:999px; padding:13px; font-weight:700; font-size:15px; }
+  .mini { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:12px; margin-top:10px; font-size:13.5px; }
+  .mini .t { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+  .mini .t b { font-size:16px; }
+  .bar { height:8px; border-radius:4px; background:var(--surface2); margin:8px 0 4px; position:relative; overflow:hidden; }
+  .bar i { position:absolute; left:0; top:0; bottom:0; background:var(--move); border-radius:4px; }
+  .bar u { position:absolute; top:0; bottom:0; background:color-mix(in srgb, var(--ok) 28%, transparent); }
+  .ex { display:flex; align-items:center; gap:10px; padding:9px 0; border-top:1px solid var(--line); }
+  .ex:first-of-type { border-top:0; }
+  .ex .n { flex:1; min-width:0; } .ex .n b { display:block; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .ex .n span { font-size:12px; color:var(--soft); }
+  .ex .play { flex:none; width:34px; height:34px; border-radius:10px; background:var(--holo); display:grid; place-items:center; color:#62d6ff; font-size:12px; }
+  .ex .play.no { background:var(--surface2); color:var(--soft); }
+  .ex .add { flex:none; border:1px solid var(--line); background:var(--surface2); border-radius:999px; padding:6px 12px; font-weight:700; font-size:13px; }
+  .ex .add span { color:var(--accent); }
+  .link { display:block; width:100%; margin-top:8px; border:1px solid var(--line); background:var(--surface); border-radius:999px; padding:10px; font-weight:600; font-size:13.5px; text-align:center; }
+  .why { font-size:11px; font-weight:600; color:var(--accent); }
+  /* B: globo */
+  .bubble { position:absolute; z-index:3; width:214px; background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:10px 12px; box-shadow:0 12px 30px -10px rgba(0,0,0,.55); font-size:13px; }
+  .bubble b.t { font-size:14.5px; } .bubble .chips { display:flex; flex-direction:column; gap:5px; margin-top:7px; }
+  .bubble .chips button { text-align:left; border:1px solid var(--line); background:var(--surface2); border-radius:10px; padding:6px 9px; font-size:12.5px; font-weight:600; display:flex; justify-content:space-between; gap:6px; }
+  .bubble .chips button span { color:var(--accent); }
+  .bubble a { display:block; margin-top:7px; font-size:12.5px; font-weight:700; color:var(--accent); text-decoration:none; }
+  /* C: hoja */
+  .sheet { position:absolute; left:0; right:0; bottom:0; z-index:4; background:var(--surface); border-radius:24px 24px 0 0; box-shadow:0 -18px 40px -14px rgba(0,0,0,.5); padding:8px 14px 16px; max-height:78%; overflow-y:auto; }
+  .sheet .grab { width:38px; height:4px; border-radius:2px; background:var(--line); margin:0 auto 10px; }
+  .sheet .x { position:absolute; right:12px; top:12px; width:32px; height:32px; border-radius:50%; border:1px solid var(--line); background:var(--surface2); font-weight:700; }
+  .tabs { display:flex; gap:5px; margin:10px 0 2px; } .tabs button { flex:1; border:1px solid var(--line); background:var(--surface); border-radius:10px; padding:6px 2px; font-size:12px; font-weight:600; }
+  .tabs button[aria-pressed=true] { border-color:var(--move); background:var(--move-bg); color:var(--move); }
+  .scrim { position:absolute; inset:0; background:rgba(0,0,0,.35); z-index:3; }
+  .toast { position:absolute; left:14px; right:14px; bottom:70px; z-index:6; background:var(--ink); color:var(--bg); border-radius:14px; padding:10px 14px; font-size:13px; font-weight:600; opacity:0; transition:opacity .2s; pointer-events:none; }
+  .toast.on { opacity:1; }
+  table { border-collapse:collapse; width:100%; font-size:14px; } th,td { text-align:left; padding:8px 10px; border-top:1px solid var(--line); vertical-align:top; }
+  thead th { border-top:0; font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--soft); }
+  ol.q { padding-left:20px; margin:6px 0 0; } ol.q li { margin-bottom:6px; }
+  #theme { position:fixed; right:14px; top:12px; border:1px solid var(--line); background:var(--surface); border-radius:999px; padding:4px 12px; font-size:13px; z-index:20; }
+  @media (max-width:860px) { .layout { grid-template-columns:1fr; } .phone { position:static; margin:0 auto; max-width:100%; } }
+</style>
+</head>
+<body>
+<button id="theme" type="button">Tema</button>
+<main>
+  <header style="padding:48px 0 0">
+    <div class="eyebrow">Maqueta para validar · no está en la app</div>
+    <h1>Del músculo al ejercicio</h1>
+    <p class="soft" style="font-size:18px; max-width:66ch">Hoy, al tocar un músculo ves su carga y un botón «Ver ejercicios» que abre el panel filtrado. Te propongo tres formas de que ese toque te lleve directo a los ejercicios que más merecen la pena. Toca un músculo en el móvil y cambia de propuesta para compararlas.</p>
+    <div class="seg" id="seg"></div>
+  </header>
+
+  <div class="layout">
+    <div class="phone"><div class="screen" id="screen">
+      <div class="scroll" id="scroll">
+        <div class="head"><small>Ejercicio de hoy</small><b>Sábado, 28 de noviembre</b></div>
+        <div class="viewer" id="viewer">
+          <svg viewBox="0 0 150 150" id="body" aria-label="Cuerpo: toca un músculo"></svg>
+          <div class="hint">Toca un músculo · 7 días de ejemplo</div>
+        </div>
+        <div id="under"></div>
+      </div>
+      <div id="overlay"></div>
+      <div class="toast" id="toast"></div>
+      <button class="fab" type="button">+ Añadir ejercicio</button>
+    </div></div>
+
+    <div>
+      <div class="card" id="explain"></div>
+      <div class="card" style="margin-top:16px">
+        <h2>Qué significa «más interesantes»</h2>
+        <p class="small soft">En las tres propuestas el orden sale de la misma regla, calculada por el servidor (no por la IA) y explicada con una etiqueta junto a cada ejercicio:</p>
+        <table>
+          <thead><tr><th>Orden</th><th>Criterio</th><th>Etiqueta que verías</th></tr></thead>
+          <tbody>
+            <tr><td>1.º</td><td>Trabaja ese músculo como <b>principal</b>, no de apoyo.</td><td><span class="why">Principal</span></td></tr>
+            <tr><td>2.º</td><td>Ya lo has hecho: se ofrece con tu última cantidad.</td><td><span class="why">Lo sueles hacer</span></td></tr>
+            <tr><td>3.º</td><td>Encaja con el material que usas (casa, mancuernas, gimnasio).</td><td><span class="why">En casa</span></td></tr>
+            <tr><td>4.º</td><td>Tiene movimiento animado y claves de técnica.</td><td>▶</td></tr>
+          </tbody>
+        </table>
+        <p class="small soft" style="margin-top:10px">En la maqueta el «lo sueles hacer» y la carga son inventados; los ejercicios y sus músculos son del catálogo real.</p>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h2>Lo que necesito que decidas</h2>
+        <ol class="q">
+          <li><b>¿Cuál de las tres?</b> Mi recomendación es la A como base, con la ficha de la C detrás de «Ver todo sobre este músculo». La B queda vistosa, pero en móvil tapa parte del cuerpo.</li>
+          <li><b>¿Añadir de un toque desde ahí?</b> El botón «+ 3×12» apunta el ejercicio con tu última cantidad sin abrir el panel. Es rápido, pero es más fácil apuntar algo sin querer (se podría deshacer, como ahora).</li>
+          <li><b>¿Cuántos sugerir?</b> Propongo 3 y un enlace a todos.</li>
+          <li><b>¿Aviso de músculo olvidado?</b> «Hace 9 días que no trabajas dorsales» junto a la sugerencia. Útil, pero es la app opinando: dime si lo quieres.</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</main>
+<script>
+document.getElementById('theme').onclick = () => { const r = document.documentElement, d = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; r.dataset.theme = d ? 'light' : 'dark'; };
+const $ = (id) => document.getElementById(id);
+
+// Catálogo real: [nombre, sitio, músculos principales, ¿animado?]
+const CAT = [
+  ['Flexiones','casa',['pecho','triceps'],1],['Sentadillas','casa',['cuadriceps','gluteos'],1],['Zancadas','casa',['cuadriceps','gluteos'],1],['Plancha','casa',['abdominales'],1],
+  ['Plancha lateral','casa',['abdominales'],1],['Dominadas','casa',['dorsales','biceps'],1],['Fondos','casa',['triceps','pecho'],0],['Burpees','casa',['cuadriceps','pecho'],0],
+  ['Abdominales','casa',['abdominales'],0],['Elevaciones de piernas','casa',['abdominales'],0],['Puente de glúteo','casa',['gluteos'],0],['Elevaciones de gemelos','casa',['gemelos'],0],
+  ['Superman','casa',['lumbares'],1],['Sentadilla sumo','casa',['cuadriceps','gluteos'],1],['Sentadilla búlgara','casa',['cuadriceps','gluteos'],1],['Sentadilla con salto','casa',['cuadriceps','gluteos'],1],
+  ['Press de hombros con mancuernas','mancuernas',['hombros'],1],['Remo con mancuerna','mancuernas',['dorsales'],0],['Curl de bíceps con mancuernas','mancuernas',['biceps'],1],
+  ['Peso muerto con mancuernas','mancuernas',['isquios','gluteos','lumbares'],0],['Press de pecho con mancuernas','mancuernas',['pecho'],1],['Sentadilla goblet','mancuernas',['cuadriceps','gluteos'],1],
+  ['Elevaciones laterales','mancuernas',['hombros'],0],['Extensión de tríceps con mancuerna','mancuernas',['triceps'],0],['Sentadilla con press (thruster)','mancuernas',['cuadriceps','gluteos','hombros'],1],
+  ['Press de banca','gimnasio',['pecho'],1],['Prensa de piernas','gimnasio',['cuadriceps','gluteos'],0],['Jalón al pecho','gimnasio',['dorsales'],0],['Remo en polea','gimnasio',['dorsales'],0],
+  ['Curl femoral','gimnasio',['isquios'],0],['Extensión de cuádriceps','gimnasio',['cuadriceps'],0],['Sentadilla con barra','gimnasio',['cuadriceps','gluteos'],1],
+  ['Peso muerto con barra','gimnasio',['isquios','gluteos','lumbares'],0],['Press militar con barra','gimnasio',['hombros'],0],
+  ['Boxeo con saco','cardio',['hombros'],1],['Correr suave','cardio',['cuadriceps','gemelos'],0],['Caminar','cardio',['gemelos'],0],['Bicicleta','cardio',['cuadriceps'],0],
+  ['Comba','cardio',['gemelos'],1],['Natación','cardio',['dorsales','hombros'],0],['Remo en máquina','cardio',['dorsales','cuadriceps'],0],['Pilates','cardio',['abdominales'],0],
+].map(([name, place, primary, anim]) => ({ name, place, primary, anim: !!anim }));
+const PLACE = { casa: 'En casa', mancuernas: 'Mancuernas', gimnasio: 'Gimnasio', cardio: 'Cardio' };
+const LABEL = { pecho:'Pecho', hombros:'Hombros', biceps:'Bíceps', triceps:'Tríceps', antebrazos:'Antebrazos', abdominales:'Abdominales', dorsales:'Dorsales', trapecio:'Trapecio', lumbares:'Lumbares', gluteos:'Glúteos', cuadriceps:'Cuádriceps', isquios:'Isquios', gemelos:'Gemelos' };
+// Datos de ejemplo: series de la semana, días desde la última vez y lo último hecho.
+const WEEK = { pecho:[9,2], hombros:[6,2], biceps:[3,5], triceps:[8,2], antebrazos:[2,5], abdominales:[5,1], dorsales:[0,9], trapecio:[1,9], lumbares:[0,12], gluteos:[11,3], cuadriceps:[12,3], isquios:[4,3], gemelos:[2,6] };
+const DONE = { 'Flexiones':'3×15', 'Sentadillas':'4×12', 'Plancha':'3×45 s', 'Curl de bíceps con mancuernas':'3×12', 'Press de hombros con mancuernas':'3×10', 'Boxeo con saco':'60 min' };
+const level = (m) => { const s = WEEK[m][0]; return s >= 10 ? 3 : s >= 5 ? 2 : s > 0 ? 1 : 0; };
+const rank = (m, place) => CAT.filter((e) => e.primary.includes(m) && (!place || e.place === place))
+  .sort((a, b) => (DONE[b.name] ? 4 : 0) + (b.place === 'casa' ? 2 : 0) + (b.anim ? 1 : 0) - ((DONE[a.name] ? 4 : 0) + (a.place === 'casa' ? 2 : 0) + (a.anim ? 1 : 0)));
+
+// Cuerpo simplificado: de frente (izquierda) y de espaldas (derecha).
+const pair = (cls, m, x1, x2, y, w, h, r = 2) => [[m, x1, y, w, h, r], [m, x2, y, w, h, r]];
+const ZONES = (ox, back) => back ? [
+  ...pair(0,'hombros', ox+7, ox+41, 26, 10, 9, 4), ['trapecio', ox+20, 24, 18, 9, 3], ...pair(0,'dorsales', ox+18, ox+30, 35, 10, 16),
+  ['lumbares', ox+20, 52, 18, 9, 3], ...pair(0,'triceps', ox+8, ox+42, 37, 8, 13, 3), ...pair(0,'antebrazos', ox+7, ox+43, 52, 7, 14, 3),
+  ...pair(0,'gluteos', ox+18, ox+30, 62, 11, 11, 4), ...pair(0,'isquios', ox+18, ox+30, 75, 11, 20, 4), ...pair(0,'gemelos', ox+19, ox+31, 98, 9, 20, 4),
+] : [
+  ...pair(0,'hombros', ox+7, ox+41, 26, 10, 9, 4), ...pair(0,'pecho', ox+18, ox+30, 27, 10, 11, 3), ['abdominales', ox+21, 40, 16, 21, 3],
+  ...pair(0,'biceps', ox+8, ox+42, 37, 8, 13, 3), ...pair(0,'antebrazos', ox+7, ox+43, 52, 7, 14, 3),
+  ...pair(0,'cuadriceps', ox+18, ox+30, 64, 11, 30, 4), ...pair(0,'gemelos', ox+19, ox+31, 98, 9, 20, 4),
+];
+const baseBody = (ox) => `<circle class="base" cx="${ox+29}" cy="13" r="8"/><rect class="base" x="${ox+16}" y="22" width="26" height="42" rx="6"/><rect class="base" x="${ox+6}" y="24" width="11" height="44" rx="5"/><rect class="base" x="${ox+41}" y="24" width="11" height="44" rx="5"/><rect class="base" x="${ox+16}" y="60" width="13" height="62" rx="5"/><rect class="base" x="${ox+29}" y="60" width="13" height="62" rx="5"/>`;
+
+let option = 'A', selected = null, place = null;
+const OPTIONS = {
+  A: ['A · Tarjeta con los 3 mejores', 'Debajo del cuerpo, donde hoy sale la carga del músculo, aparecen además sus tres mejores ejercicios. Cada uno con ▶ si tiene movimiento, un botón para añadirlo con tu última cantidad y un enlace a todos.', ['Un toque y ya ves qué hacer, sin abrir nada.', 'No tapa el cuerpo: sigue visible mientras comparas músculos.', 'Reutiliza piezas que ya existen (lista, ▶, añadir).'], ['La pantalla crece hacia abajo; en móviles pequeños hay que desplazar.']],
+  B: ['B · Globo sobre el cuerpo', 'Un globo pegado al músculo tocado, dentro del visor, con su carga, dos ejercicios y «Ver todos». Es lo más parecido a un «tooltip».', ['Muy directo y vistoso: la respuesta sale donde tocas.', 'No mueve el resto de la pantalla.'], ['Tapa parte del cuerpo, justo lo que estás mirando.', 'Solo caben dos ejercicios y botones pequeños para el dedo.', 'Con el cuerpo 3D girando hay que recolocarlo: es la más delicada de hacer bien.']],
+  C: ['C · Ficha del músculo', 'El toque abre una hoja con todo sobre ese músculo: carga frente a la zona recomendada, cuándo lo trabajaste por última vez y los mejores ejercicios separados por sitio (casa, mancuernas, gimnasio).', ['La más completa: enseña y recomienda.', 'Sitio para crecer (progreso de cargas, historial).', 'Botones grandes y cómodos.'], ['Un paso más pesado para una consulta rápida.', 'Tapa el cuerpo mientras está abierta.']],
+};
+const toast = (t) => { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 1900); };
+const exRow = (e, m) => `<div class="ex"><span class="play${e.anim ? '' : ' no'}" title="${e.anim ? 'Tiene movimiento animado' : 'Sin movimiento todavía'}">${e.anim ? '▶' : '·'}</span>
+  <span class="n"><b>${e.name}</b><span>${PLACE[e.place]} · <span class="why">${DONE[e.name] ? 'Lo sueles hacer' : 'Principal'}</span></span></span>
+  <button class="add" type="button" data-add="${e.name}"><span>+</span> ${DONE[e.name] ?? 'Añadir'}</button></div>`;
+const loadBlock = (m) => { const [s, d] = WEEK[m]; const pct = Math.min(100, s / 20 * 100);
+  return `<div class="t"><b>${LABEL[m]}</b><span class="soft">${s} series · ${['sin trabajar','ligero','medio','intenso'][level(m)]}</span></div>
+  <div class="bar"><u style="left:50%;right:0"></u><i style="width:${pct}%"></i></div>
+  <div class="soft" style="font-size:12px">${s === 0 ? `Hace ${d} días que no lo trabajas.` : `Última vez hace ${d} ${d === 1 ? 'día' : 'días'}.`} Zona orientativa: 10–20 series por semana.</div>`; };
+
+function draw() {
+  $('seg').innerHTML = Object.entries(OPTIONS).map(([k, v]) => `<button type="button" data-o="${k}" aria-pressed="${option === k}">${v[0]}${k === 'A' ? ' <span class="tag rec" style="margin-left:4px">Recomendada</span>' : ''}</button>`).join('');
+  const zones = [...ZONES(8, false), ...ZONES(84, true)];
+  $('body').innerHTML = baseBody(8) + baseBody(84) + zones.map(([m, x, y, w, h, r]) => `<rect class="z l${level(m)}${selected === m ? ' sel' : ''}" data-m="${m}" x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"><title>${LABEL[m]}</title></rect>`).join('')
+    + `<text x="37" y="140" text-anchor="middle" font-size="7" fill="#9fc4e6">FRENTE</text><text x="113" y="140" text-anchor="middle" font-size="7" fill="#9fc4e6">ESPALDA</text>`;
+  const [title, text, pros, cons] = OPTIONS[option];
+  $('explain').innerHTML = `<h2>${title}</h2><p>${text}</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:14px"><div><h3 style="color:var(--ok)">A favor</h3><ul class="small" style="padding-left:18px;margin:0">${pros.map((p) => `<li>${p}</li>`).join('')}</ul></div><div><h3 style="color:var(--move)">En contra</h3><ul class="small" style="padding-left:18px;margin:0">${cons.map((p) => `<li>${p}</li>`).join('')}</ul></div></div>`;
+  $('under').innerHTML = ''; $('overlay').innerHTML = ''; document.querySelectorAll('.bubble').forEach((b) => b.remove());
+  if (!selected) { $('under').innerHTML = `<div class="mini soft">Toca un músculo del cuerpo para ver la propuesta ${option}.</div>`; return; }
+  const m = selected, top = rank(m), total = top.length;
+  if (option === 'A') {
+    $('under').innerHTML = `<div class="mini">${loadBlock(m)}</div><div class="mini"><div class="t"><b style="font-size:14.5px">Mejores ejercicios para ${LABEL[m].toLowerCase()}</b></div>
+      ${top.slice(0, 3).map((e) => exRow(e, m)).join('') || '<p class="soft" style="margin:8px 0 0">Ningún ejercicio del catálogo lo trabaja como principal.</p>'}
+      <button class="link" type="button" data-all>Ver los ${total} ejercicios de ${LABEL[m].toLowerCase()} →</button></div>`;
+  } else if (option === 'B') {
+    $('under').innerHTML = `<div class="mini soft">Con la propuesta B aquí debajo no aparece nada: todo va en el globo.</div>`;
+    const z = document.querySelector(`#body [data-m="${m}"]`).getBoundingClientRect(), v = $('viewer').getBoundingClientRect();
+    const b = document.createElement('div'); b.className = 'bubble';
+    b.innerHTML = `<b class="t">${LABEL[m]}</b> <span class="soft">· ${WEEK[m][0]} series</span><div class="chips">${top.slice(0, 2).map((e) => `<button type="button" data-add="${e.name}">${e.anim ? '▶ ' : ''}${e.name}<span>+</span></button>`).join('')}</div><a href="#" data-all>Ver los ${total} →</a>`;
+    $('viewer').appendChild(b);
+    const left = Math.min(v.width - 220, Math.max(6, z.left - v.left + z.width + 8));
+    b.style.left = (z.left - v.left > v.width / 2 ? Math.max(6, z.left - v.left - 222) : left) + 'px';
+    b.style.top = Math.min(v.height - b.offsetHeight - 6, Math.max(6, z.top - v.top - 10)) + 'px';
+  } else {
+    const list = rank(m, place);
+    $('overlay').innerHTML = `<div class="scrim" data-close></div><div class="sheet"><div class="grab"></div><button class="x" type="button" data-close aria-label="Cerrar">×</button>
+      ${loadBlock(m)}
+      <div class="tabs"><button type="button" data-p="" aria-pressed="${!place}">Todos</button>${['casa','mancuernas','gimnasio'].map((p) => `<button type="button" data-p="${p}" aria-pressed="${place === p}">${PLACE[p]}</button>`).join('')}</div>
+      ${list.slice(0, 5).map((e) => exRow(e, m)).join('') || '<p class="soft small" style="margin:10px 0">No hay ninguno así en el catálogo.</p>'}
+      <button class="link" type="button" data-all>Abrir el buscador con este filtro →</button></div>`;
+  }
+}
+document.addEventListener('click', (ev) => {
+  const t = ev.target.closest('[data-o],[data-m],[data-add],[data-all],[data-close],[data-p]'); if (!t) return;
+  if (t.dataset.o) { option = t.dataset.o; place = null; }
+  else if (t.dataset.m) { selected = selected === t.dataset.m && option !== 'C' ? null : t.dataset.m; place = null; }
+  else if (t.dataset.add) { toast(`Añadido: ${t.dataset.add}${DONE[t.dataset.add] ? ' · ' + DONE[t.dataset.add] : ''} · Deshacer`); return; }
+  else if ('all' in t.dataset) { ev.preventDefault(); toast('Aquí se abre «Añadir ejercicio» ya filtrado por ' + LABEL[selected].toLowerCase()); return; }
+  else if ('close' in t.dataset) { selected = null; }
+  else if ('p' in t.dataset) { place = t.dataset.p || null; }
+  draw();
+});
+selected = 'pecho'; draw();
+</script>
+</body>
+</html>
