@@ -15,12 +15,28 @@ Monorepo npm workspaces, TypeScript ESM ejecutado con `tsx` (no hay paso de comp
 | `apps/api/` | HTTP (Fastify): une web, servicios y harness | `apps/api/CLAUDE.md` |
 | `apps/web/` | Interfaz (Next.js), móvil primero | `apps/web/CLAUDE.md` |
 | `infrastructure/` | Docker: PostgreSQL y Langfuse | `infrastructure/CLAUDE.md` |
-| `docs/` | `arquitectura.html` (diagramas) y `DECISIONES.md` (por qué está hecho así) | — |
+| `docs/` | La foto del proyecto (ver «Documentos vivos») y `arquitectura.html` (diagramas) | — |
 | `tareas/` | Mini Jira: una tarea por `.md`, tablero kanban con RICE (`npm run tareas`, skill `tareas`) | `tareas/README.md` |
 | `prototipo/` | Maqueta HTML aprobada por el usuario. Referencia visual, no se ejecuta | — |
 
 Dependencias, siempre en este sentido: `web → api → harness → services → database`, y todos pueden usar `shared`.
 Nunca al revés (p. ej. `services` no importa de `harness`).
+
+## Documentos vivos: de dónde venimos, dónde estamos, a dónde vamos
+
+| Pregunta | Fichero | Cuándo se toca |
+|---|---|---|
+| Qué es el producto y para qué | `docs/PRD.md` | Solo si cambia el rumbo |
+| De dónde venimos | `docs/DECISIONES.md` | Con cada decisión de diseño nueva |
+| Dónde estamos | `docs/ESTADO.md` (índice) → `docs/estado/<área>.md` (detalle) | Al cerrar cada trabajo |
+| A dónde vamos, definido | `tareas/INDICE.md` (lo genera `npm run tareas`) → `tareas/NUT-*.md` | Al crear, mover o cerrar una tarea |
+| A dónde vamos, sin definir | `docs/OBJETIVOS.md` | Cuando sale una idea o un deseo |
+
+- Para situarse basta leer `docs/ESTADO.md`; el detalle de un área se abre solo si se va a trabajar en ella.
+- Al terminar un trabajo: actualizar la línea del área en `ESTADO.md` y su fichero de detalle (cada cifra con su
+  fecha), y proponer como tarea lo que quede pendiente (skill `tareas`; nunca crearla sin aprobación).
+- Una idea de `OBJETIVOS.md` que se concreta pasa a `tareas/` y se borra de allí.
+- Los informes con fecha de `docs/` (`estado-…`, `avance-…`, `auditoria-…`) son fotos de un día: no se actualizan.
 
 ## Reglas que no se rompen
 

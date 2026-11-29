@@ -1,10 +1,11 @@
 # tareas/ — mini Jira del proyecto
 
-Una tarea = un fichero `NUT-0xx-<slug>.md`. El tablero (`tablero.html`) se genera a partir de ellos; no se edita a mano.
+Una tarea = un fichero `NUT-0xx-<slug>.md`. El tablero (`tablero.html`) y el índice en Markdown (`INDICE.md`) se generan a partir de ellos; no se editan a mano.
+Lo que aún no está definido como tarea vive en `docs/OBJETIVOS.md`.
 Tablero publicado: https://claude.ai/artifact/HWgxrbAPQMbdoYtH3AobMi (privado, se republica en el mismo enlace).
 
 ```
-npm run tareas                          # regenera tablero.html
+npm run tareas                          # regenera tablero.html e INDICE.md
 npm run tareas -- lista                 # abiertas, ordenadas por RICE
 npm run tareas -- siguiente-id
 npm run tareas -- mover NUT-003 en-curso

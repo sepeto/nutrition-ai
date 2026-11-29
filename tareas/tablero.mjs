@@ -1,4 +1,4 @@
-// Mini Jira del proyecto: lee las tareas (tareas/NUT-*.md), calcula RICE y genera tareas/tablero.html.
+// Mini Jira del proyecto: lee las tareas (tareas/NUT-*.md), calcula RICE y genera tareas/tablero.html y tareas/INDICE.md.
 //   npm run tareas                         → regenera el tablero
 //   npm run tareas -- lista                → tabla en consola, ordenada por RICE
 //   npm run tareas -- siguiente-id         → próximo id libre (NUT-0xx)
@@ -42,7 +42,30 @@ function build() {
     .replace('__DATA__', JSON.stringify(tasks.map((t) => ({ ...t, que: md(t.que), porque: md(t.porque), esperado: md(t.esperado), resultado: md(t.resultado) }))).replace(/</g, '\\u003c'))
     .replace('__FECHA__', today());
   writeFileSync(path.join(DIR, 'tablero.html'), html);
+  writeFileSync(path.join(DIR, 'INDICE.md'), index(tasks));
   return tasks;
+}
+
+/** Índice en Markdown (tareas/INDICE.md): una línea por tarea, abiertas por RICE y cerradas por fecha. Se genera; no se edita. */
+function index(tasks) {
+  const cell = (s) => String(s ?? '').replace(/\|/g, '\\|');
+  const link = (t) => `[${t.id}](${encodeURI(t.file)})`;
+  const date = (d) => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d ?? ''));
+  const open = (estado) => tasks.filter((t) => t.estado === estado).sort((a, b) => b.rice.score - a.rice.score);
+  const table = (rows) => ['| Tarea | Título | Área | Impacto | Esfuerzo | RICE |', '|---|---|---|---|---|---|',
+    ...rows.map((t) => `| ${link(t)} | ${cell(t.titulo)} | ${t.area} | ${t.impacto} | ${t.esfuerzo} | ${t.rice.score} |`)].join('\n');
+  const out = ['# Índice de tareas', '',
+    `Generado por \`npm run tareas\` el ${today()}; **no se edita a mano**. El detalle de cada tarea está en su fichero.`,
+    'Lo que aún no es una tarea (deseos sin definir) vive en [docs/OBJETIVOS.md](../docs/OBJETIVOS.md).', ''];
+  for (const [estado, titulo] of [['en-curso', 'En curso'], ['siguiente', 'Siguiente'], ['backlog', 'Backlog']]) {
+    const rows = open(estado);
+    out.push(`## ${titulo} (${rows.length})`, '', rows.length ? table(rows) : '_Nada._', '');
+  }
+  const done = tasks.filter((t) => t.estado === 'hecho').sort((a, b) => date(b.cerrada).localeCompare(date(a.cerrada)));
+  out.push(`## Hecho (${done.length})`, '', ...done.map((t) => `- ${link(t)} · ${date(t.cerrada)} · ${t.titulo}`), '');
+  const dropped = tasks.filter((t) => t.estado === 'descartada');
+  if (dropped.length) out.push(`## Descartadas (${dropped.length})`, '', ...dropped.map((t) => `- ${link(t)} · ${t.titulo}`), '');
+  return out.join('\n');
 }
 
 const [cmd, ...args] = process.argv.slice(2);
