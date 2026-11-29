@@ -68,9 +68,11 @@ Móvil primero. Una sola página con cuatro pestañas (Chat · Hoy · Ejercicio 
   marco de `MoveAnimation` (se recuerda en `localStorage`, `nai-move-view`; empieza en Plano). No hay posturas nuevas:
   `lift.ts` da volumen a las planas según desde dónde está dibujado cada movimiento (`viewOf`: `side` separa los lados en
   profundidad; `front` los ensancha; `flat`, tumbado de lado, no separa nada) y `scene.ts` las pinta con three (cilindros
-  y esferas, músculo como relieve en su cara del hueso, atrezo con fondo), con giro por arrastre y vistas «Lado · Frente ·
-  Arriba». Un movimiento nuevo dibujado de frente se añade a `FRONT_VIEW` (hay test que lo exige). Lo dibujado de frente
+  y esferas, músculo como relieve en su cara del hueso, atrezo con fondo), con giro por arrastre (un dedo gira e inclina, el pellizco o la rueda acercan; el lienzo va con `touch-action: none`) y
+  vistas «Lado · Frente · Arriba», que devuelven el tamaño de salida. Un movimiento nuevo dibujado de frente se añade a `FRONT_VIEW` (hay test que lo exige). Lo dibujado de frente
   no tiene dato de fondo: girado queda plano y la ficha lo avisa. La comba no se pinta en 3D.
+- `Body3D` — al elegir un músculo pinta dentro del visor una pastilla («Cargando ejercicios…» y luego «Ejercicios de pecho ↓», con
+  la parte si hay una elegida) que baja hasta `#muscle-focus`: la tarjeta queda fuera de pantalla en el móvil.
 - `components/WorkoutCard.tsx` — tarjeta de sesión, **la misma** en el chat (`WorkoutCardById`) y en Ejercicio: corregir en
   línea (PATCH agrupado; `correctedAmount` deja pasar de minutos a series y al revés), quitar un ejercicio, añadir otro y
   «Eliminar sesión» como enlace discreto al final; todo con «Deshacer» (10 s), sin confirmaciones.

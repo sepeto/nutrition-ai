@@ -50,6 +50,21 @@ export interface Body3DPart { part: MusclePartId; label: string; level: number; 
 const FADE_MS = 450;
 const INSETS = VIEWER_INSETS;
 
+/** La tarjeta de ejercicios del músculo elegido, que `ExerciseView` pinta debajo del visor (`MuscleFocusCard`). */
+const BELOW_ID = 'muscle-focus';
+/** Animaciones de la pastilla «ejercicios abajo»: entra subiendo, tres puntos mientras carga y una flecha que bota. */
+const BELOW_CSS = `
+.b3d-below{font-size:12.5px;font-weight:700;animation:b3d-rise .28s ease-out both}
+.b3d-arrow{display:inline-block;font-size:14px;animation:b3d-bounce .9s ease-in-out 5}
+.b3d-dots{display:inline-flex;gap:3px}
+.b3d-dots i{width:5px;height:5px;border-radius:5px;background:#05080f;animation:b3d-dot .9s ease-in-out infinite}
+.b3d-dots i:nth-child(2){animation-delay:.15s}.b3d-dots i:nth-child(3){animation-delay:.3s}
+@keyframes b3d-rise{from{opacity:0;margin-bottom:-8px}to{opacity:1;margin-bottom:0}}
+@keyframes b3d-bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(5px)}}
+@keyframes b3d-dot{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}
+@media (prefers-reduced-motion: reduce){.b3d-below,.b3d-arrow,.b3d-dots i{animation:none}}
+`;
+
 const S: Record<string, CSSProperties> = {
   frame: {
     position: 'absolute', inset: 0, overflow: 'hidden', borderRadius: 20, isolation: 'isolate', userSelect: 'none', WebkitUserSelect: 'none',
@@ -60,6 +75,12 @@ const S: Record<string, CSSProperties> = {
   host: { position: 'absolute', inset: 0 },
   placeholder: {
     position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', overflow: 'hidden', transition: `opacity ${FADE_MS}ms ease`,
+  },
+  below: {
+    position: 'absolute', left: '50%', bottom: 58, transform: 'translateX(-50%)', display: 'inline-flex', alignItems: 'center', gap: 7,
+    minHeight: 38, padding: '0 16px', borderRadius: 999, border: '1px solid #62d6ff', whiteSpace: 'nowrap',
+    background: '#62d6ff', color: '#05080f', fontFamily: 'inherit', cursor: 'pointer',
+    boxShadow: '0 8px 20px rgba(0, 0, 0, 0.45)',
   },
   bar: { position: 'absolute', left: 8, right: 8, bottom: 8, display: 'flex', justifyContent: 'space-between', gap: 8, pointerEvents: 'none' },
   group: { display: 'flex', gap: 6, pointerEvents: 'auto' },
@@ -255,6 +276,19 @@ export function Body3D({
   const hasWaiting = waiting !== null && waiting !== undefined && waiting !== false;
   const full = fullLevels(levels);
   const text = current ? labelText(current, full[current]) : null;
+
+  // Al elegir un músculo, sus ejercicios aparecen DEBAJO del visor, a menudo fuera de pantalla: una pastilla lo anuncia
+  // (primero «cargando», luego una flecha que bota) y, al tocarla, baja hasta la tarjeta.
+  const [below, setBelow] = useState<'loading' | 'ready' | null>(null);
+  useEffect(() => {
+    if (compact || !current) { setBelow(null); return; }
+    setBelow('loading');
+    const t = window.setTimeout(() => setBelow(document.getElementById(BELOW_ID) ? 'ready' : null), 700);
+    return () => window.clearTimeout(t);
+  }, [current, compact]);
+  // Con una parte elegida la tarjeta de abajo ya filtra por ella: la pastilla lo dice.
+  const partName = part && own?.find((p) => p.part === part)?.label.toLowerCase();
+  const goBelow = () => document.getElementById(BELOW_ID)?.scrollIntoView({ behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   const scene = () => sceneRef.current;
   const stop = (e: { stopPropagation(): void }) => e.stopPropagation();
   const turn = (toBack: boolean) => {
@@ -344,6 +378,16 @@ export function Body3D({
               );
             })}
           </>
+        )}
+
+        {ready && !compact && below && text && (
+          <button key={current} type="button" className="b3d-below" style={S.below} onPointerDown={stop} onClick={goBelow}
+            aria-label={`Ver abajo los ejercicios de ${text.name.toLowerCase()}`}>
+            <style>{BELOW_CSS}</style>
+            {below === 'loading'
+              ? <><span className="b3d-dots" aria-hidden="true"><i /><i /><i /></span>Cargando ejercicios…</>
+              : <>Ejercicios de {text.name.toLowerCase()}{partName ? ` · ${partName}` : ''}<span className="b3d-arrow" aria-hidden="true">↓</span></>}
+          </button>
         )}
 
         {ready && compact && (

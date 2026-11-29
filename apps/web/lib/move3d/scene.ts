@@ -34,6 +34,8 @@ export interface MoveScene {
   setPreset(preset: MovePreset): void;
   /** Giro actual, en radianes (para tests y capturas). */
   getOrbit(): { azimuth: number; elevation: number };
+  /** Zoom actual: 1 = encuadre de salida, menos = más cerca. */
+  getZoom(): number;
   /** Fija instante y giro y pinta en el acto (para capturas de comprobación). */
   seek(phase: number, azimuth: number, elevation: number): void;
   dispose(): void;
@@ -47,6 +49,8 @@ const ELEVATION = { min: -0.12, max: 1.45, start: 0.12 };
 /** Giro de salida: a tres cuartos, para que se vea de entrada que tiene volumen. */
 const START_AZIMUTH = 0.5;
 const FLY_MS = 380;
+/** Cuánto se puede acercar (< 1) o alejar (> 1) respecto al encuadre de salida. */
+const ZOOM = { min: 0.6, max: 1.6 };
 
 const v = (p: V3) => new Vector3(p[0], p[1], p[2]);
 
@@ -263,13 +267,15 @@ export function createMoveScene(canvas: HTMLCanvasElement, opts: MoveSceneOption
   const size = sub(bounds.max, bounds.min);
   const target = v([(bounds.min[0] + bounds.max[0]) / 2, (bounds.min[1] + bounds.max[1]) / 2, 0]);
   const look = new Vector3();
+  let zoom = 1;
   const orbit = { azimuth: START_AZIMUTH, elevation: ELEVATION.start };
   let fly: { from: typeof orbit; to: typeof orbit; t0: number } | null = null;
+  let zoomFrom = 1;
   function placeCamera() {
     const half = Math.tan((FOV * Math.PI) / 360);
     // Al girar, lo ancho pasa a ser fondo y al revés: se encuadra para el peor caso, así la figura no cambia de tamaño.
     const wide = Math.max(size[0], size[2], 70);
-    const distance = Math.max(size[1] / 2 / half, wide / 2 / (half * camera.aspect)) * 1.42;
+    const distance = Math.max(size[1] / 2 / half, wide / 2 / (half * camera.aspect)) * 1.42 * zoom;
     const ce = Math.cos(orbit.elevation);
     // Se mira un poco por debajo del centro: la figura sube y los botones de vista, que van abajo, no le tapan los pies.
     look.copy(target).y -= distance * half * 0.2;
@@ -298,6 +304,8 @@ export function createMoveScene(canvas: HTMLCanvasElement, opts: MoveSceneOption
       const e = t * t * (3 - 2 * t);
       orbit.azimuth = fly.from.azimuth + (fly.to.azimuth - fly.from.azimuth) * e;
       orbit.elevation = fly.from.elevation + (fly.to.elevation - fly.from.elevation) * e;
+      // Una vista fija devuelve también el tamaño de salida.
+      zoom = zoomFrom + (1 - zoomFrom) * e;
       if (t >= 1) fly = null;
       dirty = true;
     }
@@ -326,39 +334,69 @@ export function createMoveScene(canvas: HTMLCanvasElement, opts: MoveSceneOption
   observer.observe(canvas);
   resize();
 
-  // ── Giro con el dedo o el ratón ────────────────────────────────────────────
-  let grab: { id: number; x: number; y: number; moved: boolean } | null = null;
+  // ── Giro y zoom con el dedo o el ratón ─────────────────────────────────────
+  // El lienzo se queda con todos los gestos (`touch-action: none`): con `pan-y` el navegador se llevaba como scroll
+  // cualquier arrastre que empezara un poco en vertical y el giro con un dedo fallaba. Un dedo gira e inclina; dos
+  // dedos acercan o alejan (pellizco); la rueda del ratón también.
+  const pointers = new Map<number, { x: number; y: number }>();
+  let pinch = 0;
+  let moved = false;
   let interacted = false;
+  const spread = () => { const [a, b] = [...pointers.values()]; return Math.hypot(a!.x - b!.x, a!.y - b!.y); };
+  const zoomBy = (factor: number) => { zoom = Math.min(ZOOM.max, Math.max(ZOOM.min, zoom * factor)); dirty = true; };
+  const noteMove = () => {
+    if (!moved) { moved = true; opts.onDrag?.(); }
+    if (!interacted) { interacted = true; opts.onInteract?.(); }
+  };
   const onDown = (e: PointerEvent) => {
     try { canvas.setPointerCapture(e.pointerId); } catch { /* puntero ya liberado */ }
-    grab = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 1) moved = false;
+    if (pointers.size === 2) pinch = spread();
     dragging = true;
     fly = null;
     schedule();
   };
   const onMove = (e: PointerEvent) => {
-    if (!grab || grab.id !== e.pointerId) return;
-    const dx = e.clientX - grab.x;
-    const dy = e.clientY - grab.y;
-    grab.x = e.clientX;
-    grab.y = e.clientY;
+    const p = pointers.get(e.pointerId);
+    if (!p) return;
+    const dx = e.clientX - p.x;
+    const dy = e.clientY - p.y;
+    p.x = e.clientX;
+    p.y = e.clientY;
+    if (pointers.size >= 2) {
+      const next = spread();
+      if (next > 4 && pinch > 4) zoomBy(pinch / next);
+      pinch = next;
+      noteMove();
+      return;
+    }
     orbit.azimuth -= dx * ROTATE_SPEED;
     orbit.elevation = Math.min(ELEVATION.max, Math.max(ELEVATION.min, orbit.elevation + dy * TILT_SPEED));
     dirty = true;
-    if (!grab.moved && Math.abs(dx) + Math.abs(dy) > 1) { grab.moved = true; opts.onDrag?.(); }
-    if (!interacted && Math.abs(dx) + Math.abs(dy) > 2) { interacted = true; opts.onInteract?.(); }
+    if (Math.abs(dx) + Math.abs(dy) > 1) noteMove();
   };
   const onUp = (e: PointerEvent) => {
-    if (!grab || grab.id !== e.pointerId) return;
+    if (!pointers.delete(e.pointerId)) return;
     try { canvas.releasePointerCapture(e.pointerId); } catch { /* ya liberado */ }
-    grab = null;
-    dragging = false;
+    pinch = 0;
+    dragging = pointers.size > 0;
   };
+  const onWheel = (e: WheelEvent) => {
+    e.preventDefault();
+    zoomBy(Math.exp(Math.max(-80, Math.min(80, e.deltaY)) * 0.0016));
+    noteMove();
+    schedule();
+  };
+  // Con dos dedos, que ni el scroll ni el zoom de la página se lleven el gesto.
+  const onTouchMove = (e: TouchEvent) => { if (e.cancelable) e.preventDefault(); };
   const onVisible = () => { if (!document.hidden) { last = 0; schedule(); } };
   canvas.addEventListener('pointerdown', onDown);
   canvas.addEventListener('pointermove', onMove);
   canvas.addEventListener('pointerup', onUp);
   canvas.addEventListener('pointercancel', onUp);
+  canvas.addEventListener('wheel', onWheel, { passive: false });
+  canvas.addEventListener('touchmove', onTouchMove, { passive: false });
   document.addEventListener('visibilitychange', onVisible);
 
   // «De frente» es mirar a la cara de la figura: de perfil está girada 90° respecto al dibujo; en las otras, es el dibujo.
@@ -381,10 +419,12 @@ export function createMoveScene(canvas: HTMLCanvasElement, opts: MoveSceneOption
       // Por el camino corto: el giro acumulado puede llevar varias vueltas.
       const turns = Math.round((orbit.azimuth - to.azimuth) / (2 * Math.PI));
       fly = { from: { ...orbit }, to: { azimuth: to.azimuth + turns * 2 * Math.PI, elevation: to.elevation }, t0: performance.now() };
+      zoomFrom = zoom;
       if (!interacted) { interacted = true; opts.onInteract?.(); }
       schedule();
     },
     getOrbit: () => ({ ...orbit }),
+    getZoom: () => zoom,
     seek(p, azimuth, elevation) {
       paused = true;
       fly = null;
@@ -403,6 +443,8 @@ export function createMoveScene(canvas: HTMLCanvasElement, opts: MoveSceneOption
       canvas.removeEventListener('pointermove', onMove);
       canvas.removeEventListener('pointerup', onUp);
       canvas.removeEventListener('pointercancel', onUp);
+      canvas.removeEventListener('wheel', onWheel);
+      canvas.removeEventListener('touchmove', onTouchMove);
       document.removeEventListener('visibilitychange', onVisible);
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());

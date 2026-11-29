@@ -51,7 +51,7 @@ export function MoveAnimation3D({ id, primary, secondary, paused, aspect, onUnav
     const canvas = document.createElement('canvas');
     canvas.setAttribute('role', 'img');
     canvas.setAttribute('aria-label', `${move.title} en 3D: arrastra para girar`);
-    canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;outline:none;cursor:grab;touch-action:pan-y';
+    canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;outline:none;cursor:grab;touch-action:none';
     host.appendChild(canvas);
     const [main, support] = muscles.split('|').map((list) => list.split(','));
     import('../lib/move3d/scene')
@@ -88,7 +88,7 @@ export function MoveAnimation3D({ id, primary, secondary, paused, aspect, onUnav
       {!ready && <div className="absolute inset-0 grid place-items-center text-[12.5px] text-[#9fc4e6]" role="status">Cargando el 3D…</div>}
       {ready && hint && (
         <div className="pointer-events-none absolute left-1/2 top-[52px] -translate-x-1/2 whitespace-nowrap rounded-full border border-[rgba(130,210,255,0.3)] bg-[rgba(10,22,38,0.62)] px-2.5 py-1 text-[11.5px] font-semibold text-[#d7ecff]">
-          ↔ Arrastra para girar
+          ↔ Arrastra para girar · pellizca para acercar
         </div>
       )}
       {ready && (
