@@ -95,3 +95,15 @@ Tests: `tests/training.test.ts` (puro) y `tests/wellbeing.integration.test.ts`.
 - `profile.ts` y `training.ts` — un día solo de estiramientos no es día de fuerza ni progreso.
 - `exercise.ts` — `exerciseFocus` (cuánto trabaja cada músculo en un ejercicio, por el ORDEN en que están guardados, y su reparto por
   partes con `partSplit`), `focusLevels`, `orderForPart`, `coverParts`, `strengthFirst`. Es el reparto del esfuerzo; la carga por series no cambia.
+
+## Asistente de rutinas y vigencia
+
+- `routinePlanner.ts` — `planRoutine` (puro, sin modelo): de las respuestas de la entrevista a una semana propuesta
+  (`RoutinePlanDTO`) con ejercicios del catálogo, sus alternativas, kcal, niveles por día y por semana y notas.
+  `rankForPlan` ordena los candidatos de un músculo; `STAPLES` y `HARD` son listas por NOMBRE del catálogo (hay test: al
+  renombrar un ejercicio de la semilla, revisarlas). El músculo que más trabaja sale de `focus`, no de `primaryMuscles`
+  (que llega reordenado).
+- `routines.ts` — `proposeRoutine` (catálogo + lo que la persona ya hace + su peso; no guarda), `routineEndDate` y la
+  vigencia: `setRoutine` admite `weeks` (undefined conserva, null quita) y una rutina con `endsOn` pasado está `expired`:
+  `routineToday` no devuelve ejercicios y `confirmRoutineToday` la rechaza.
+- Tests: `tests/routinePlanner.test.ts` (puro, con la semilla) y `tests/routinePlan.integration.test.ts`.

@@ -51,3 +51,4 @@ escribe: en `exercises.ts` las partes son el último argumento de `s(...)` y los
 - Cobertura (test): cada músculo y cada parte tiene tres o más ejercicios de fuerza propios, en casa y con material, y todo ejercicio de fuerza tiene pasos (`exerciseHowTo.ts`) o animación. Al añadir uno de fuerza, añade sus tres pasos (≤ 140 caracteres cada uno).
 - `prisma/exerciseSupportParts.ts`: partes que trabaja cada ejercicio en los músculos que su línea no detalla (casi siempre los de apoyo); `exercises.ts` las añade detrás de las suyas. Test: todo ejercicio (también el cardio) tiene pasos o animación y dice la parte de cada músculo principal que tenga partes.
 - Todo ejercicio del catálogo necesita animación: al añadir uno, su nombre va también en `ANIMATION_BY_NAME` (`shared/src/exercise.ts`); si no, falla el test de `apps/web/tests/moveFrames.test.ts`.
+- Migración `vigencia_rutina`: `Routine.endsOn` (último día en que vale, AAAA-MM-DD; null = sin fecha de fin).

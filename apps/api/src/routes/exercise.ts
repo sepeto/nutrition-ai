@@ -3,7 +3,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { chat, routines, time, workouts } from '@nutrition/services';
-import { CatalogEntryInputSchema, DateSchema, LOAD_PERIODS, MUSCLES,ExercisePreviewInputSchema, ManualWorkoutInputSchema, RoutineInputSchema, UpdateWorkoutEntryInputSchema, type ExerciseDayDTO } from '@nutrition/shared';
+import { CatalogEntryInputSchema, DateSchema, LOAD_PERIODS, MUSCLES,ExercisePreviewInputSchema, ManualWorkoutInputSchema, RoutineInputSchema, RoutinePlanInputSchema, UpdateWorkoutEntryInputSchema, type ExerciseDayDTO } from '@nutrition/shared';
 
 export async function exerciseRoutes(app: FastifyInstance) {
   const idOf = (req: { params: unknown }) => (req.params as { id: string }).id;
@@ -45,6 +45,9 @@ export async function exerciseRoutes(app: FastifyInstance) {
   app.put('/api/exercise/routine', async (req) => routines.setRoutine(req.user.id, RoutineInputSchema.parse(req.body)));
 
   app.delete('/api/exercise/routine', async (req) => routines.deleteRoutine(req.user.id));
+
+  /** Asistente de rutinas: la semana propuesta para las respuestas de la entrevista. Reglas fijas, sin modelo; no guarda nada. */
+  app.post('/api/exercise/routine/plan', async (req) => routines.proposeRoutine(req.user.id, RoutinePlanInputSchema.parse(req.body)));
 
   /** Confirma la rutina de hoy con un toque. Idempotente por día: repetir devuelve la misma sesión y no escribe más mensajes. */
   app.post('/api/exercise/routine/confirm', async (req) => {

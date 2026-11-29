@@ -39,3 +39,9 @@ suscripción push, periodos de carga (`LOAD_PERIODS`) y el resumen de entrenamie
 `ExerciseDTO.stretch` (estiramiento: suma kcal, no carga). `MuscleFocusDTO` trae `parts` (series de 7 días por
 parte) y `stretches` aparte de `suggestions`.
 - `ExerciseDTO.focus` (`ExerciseFocusDTO`): esfuerzo relativo por músculo y reparto por partes; `ExercisePreviewDTO.focus`; `MuscleFocusDTO.partOrder`.
+
+## Asistente de rutinas (`src/routinePlan.ts`)
+
+Respuestas de la entrevista (`RoutinePlanInputSchema`: objetivo, sitio, nivel, minutos, días y hasta tres músculos a
+reforzar; etiquetas `PLAN_*_LABEL`) y la propuesta (`RoutinePlanDTO`: días con sus ejercicios y alternativas, resumen de
+la semana y notas). `RoutineDTO` y `RoutineTodayDTO` llevan `endsOn` y `expired`; `RoutineInputSchema` admite `weeks`.

@@ -169,3 +169,14 @@ Móvil primero. Una sola página con cuatro pestañas (Chat · Hoy · Ejercicio 
   La figura de un ejercicio suelto y el cuerpo del panel de añadir pintan el reparto (`focus`), no la carga.
 - Efectos de Ejercicio en `globals.css`: `.vol` / `.vol-soft` (volumen), `.pop`, `.row-in`, `.bar-grow`, `.press`, `.part-on` / `.part-dim`.
   Cualquier animación nueva se anula en el bloque `prefers-reduced-motion`.
+
+## Asistente de rutinas
+
+- `components/RoutineWizard.tsx` — la «varita»: entrevista de toques con forma de conversación (cada respuesta queda
+  como globo y se puede tocar para cambiarla), franja fija con la semana propuesta (`WeekStrip`, un `MuscleMini` por día)
+  que se rehace con cada respuesta, y al final el detalle por día y las notas. No guarda: entrega la propuesta con
+  `onDraft`. La calcula el servidor (`POST /api/exercise/routine/plan`). `WandIcon` es su icono.
+- `RoutineEditor` lo aloja: tarjeta «Asistente de rutinas» arriba (o `startWizard`), y al recibir el borrador lo deja
+  sin guardar, con «↻» por ejercicio (`swapRow`) y el botón «Crear rutina». «¿Cuánto dura?» fija la vigencia (`weeks`).
+- `ExerciseView` — sin rutina: «Crear con el asistente» / «Crearla a mano»; caducada: «Nueva con el asistente» / «Renovarla».
+- `lib/routineWizardLogic.ts` — lo puro (pasos, valores de partida, textos, propuesta → filas, cambiar por otro), con tests.

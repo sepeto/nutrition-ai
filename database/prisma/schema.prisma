@@ -415,6 +415,8 @@ model Routine {
   userId    String   @unique
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   name      String
+  /// Último día (AAAA-MM-DD, domingo) en que vale. null = sin fecha de fin. Pasado ese día no propone nada.
+  endsOn    String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

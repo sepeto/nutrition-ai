@@ -1,0 +1,100 @@
+<!doctype html>
+<!-- Microdocumentación del asistente de rutinas (la «varita»): qué hace, cómo decide la semana, la vigencia y dónde está el código. Escrita el 29-11-2026. -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asistente de rutinas</title>
+<style>
+  :root { --bg:#f6f5f1; --card:#fff; --ink:#1c1b19; --ink2:#5d5a54; --line:#e2dfd7; --accent:#6350d6; --accentbg:#ebe8fb; --warn:#9a5b00; --warnbg:#fbeed6; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#151412; --card:#1f1e1b; --ink:#f0eee9; --ink2:#a9a59c; --line:#34322d; --accent:#a99cf5; --accentbg:#29244a; --warn:#f0b65a; --warnbg:#3a2c12; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width:780px; margin:0 auto; padding:28px 16px 56px; }
+  h1 { font-size:26px; line-height:1.2; margin:0 0 6px; }
+  h2 { font-size:18px; margin:34px 0 10px; }
+  p { margin:0 0 10px; }
+  .sub { color:var(--ink2); font-size:14.5px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px; }
+  ol.steps { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px; counter-reset:paso; }
+  ol.steps li { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 14px 12px 52px; position:relative; counter-increment:paso; }
+  ol.steps li::before { content:counter(paso); position:absolute; left:14px; top:12px; width:26px; height:26px; border-radius:50%; background:var(--accentbg); color:var(--accent); font-weight:700; font-size:14px; display:grid; place-items:center; }
+  ol.steps strong { display:block; }
+  ol.steps small { display:block; color:var(--ink2); font-size:14px; margin-top:2px; }
+  .scroll { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:14.5px; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:12.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--ink2); white-space:nowrap; }
+  tr:last-child td { border-bottom:0; }
+  ul { margin:0; padding-left:20px; }
+  li { margin-bottom:6px; }
+  .note { background:var(--warnbg); color:var(--ink); border-radius:14px; padding:12px 14px; font-size:14.5px; }
+  .note b { color:var(--warn); }
+  code { font:13px ui-monospace, Consolas, monospace; background:var(--line); border-radius:5px; padding:1px 5px; overflow-wrap:anywhere; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Asistente de rutinas</h1>
+  <p class="sub">La «varita»: seis preguntas de un toque y te propone una semana de entrenamiento, que retocas y creas. Funciona con reglas fijas sobre el catálogo de ejercicios: no usa ningún modelo, así que es instantáneo y no gasta API.</p>
+
+  <h2>Dónde está</h2>
+  <ul>
+    <li><strong>Ejercicio</strong>, tarjeta de rutina: «Crear con el asistente» si no tienes rutina, o «Nueva con el asistente» si la tuya ha caducado.</li>
+    <li><strong>Editor de rutina</strong> (Ejercicio → Editar rutina, o Ajustes → Mi rutina): tarjeta «Asistente de rutinas» arriba del todo.</li>
+  </ul>
+
+  <h2>El recorrido</h2>
+  <ol class="steps">
+    <li><strong>Entrevista</strong><small>Objetivo, días, sitio, tiempo por sesión, experiencia y hasta tres músculos a reforzar. Cada respuesta queda como globo y se puede tocar para cambiarla.</small></li>
+    <li><strong>Propuesta en vivo</strong><small>Desde la primera respuesta se ve arriba la semana, con un cuerpo por día entrenado, y se rehace con cada toque. Lo que aún no has respondido se supone: en casa, 40 minutos, empezando, lunes-miércoles-viernes.</small></li>
+    <li><strong>Detalle y sugerencias</strong><small>Al acabar: ejercicios y cantidades de cada día, y unas frases que explican el reparto y avisan de lo que queda corto o de días seguidos.</small></li>
+    <li><strong>Borrador en el editor</strong><small>«Retocar y crear» lo pasa al editor de siempre, sin guardar. «↻» cambia un ejercicio por otro parecido, «×» lo quita, «+ Añadir» suma más, y las cantidades se editan como en cualquier rutina.</small></li>
+    <li><strong>Duración y crear</strong><small>Eliges cuánto dura y pulsas «Crear rutina». Hasta ese momento no se guarda nada.</small></li>
+  </ol>
+
+  <h2>Cómo decide la semana</h2>
+  <div class="card scroll">
+    <table>
+      <tr><th>Respuesta</th><th>Qué cambia</th></tr>
+      <tr><td>Días</td><td>El reparto. 1-3 días: cuerpo entero cada día (empezando por músculos distintos). 4: torso y pierna alternos. 5-6: empuje, tirón y pierna.</td></tr>
+      <tr><td>Tiempo</td><td>Cuántos ejercicios por sesión: 3, 5 o 7 de fuerza para 20, 40 o 60 minutos (menos si hay cardio).</td></tr>
+      <tr><td>Objetivo</td><td>Repeticiones y cardio. Fuerza: 10 repeticiones, sin cardio. Perder grasa: 15 y cardio al final de cada sesión. En forma: 12 y algo de cardio en sesiones de 40 y 60.</td></tr>
+      <tr><td>Experiencia</td><td>Series por ejercicio: 2, 3 o 4. A quien empieza no se le proponen ejercicios exigentes (dominadas, fondos, curl nórdico…).</td></tr>
+      <tr><td>Sitio</td><td>El material permitido: solo peso corporal, también mancuernas, o también máquinas de gimnasio.</td></tr>
+      <tr><td>Prioridad</td><td>Esos músculos van los primeros en los días que les tocan.</td></tr>
+    </table>
+  </div>
+  <p class="sub" style="margin-top:10px">Para cada hueco se elige el mejor ejercicio del catálogo para ese músculo, por este orden: lo que ya sueles hacer, el material propio del sitio, que ese músculo sea el que más trabaja y que sea un básico conocido. De un día a otro se varía, pero solo entre los cuatro mejores. Las kcal salen de la fórmula de la app con tu peso.</p>
+
+  <h2>Cuánto dura una rutina</h2>
+  <ul>
+    <li>Opciones: esta semana, 2, 4 u 8 semanas, o sin fin. Cuenta la semana en curso y termina en domingo; si la creas en domingo, cuenta desde el lunes.</li>
+    <li>Al terminar sigue guardada, pero ya no propone «lo que toca hoy» ni se puede marcar como hecha. La tarjeta ofrece renovarla o preparar otra.</li>
+    <li>Hay una sola rutina por usuario: crear una nueva sustituye a la anterior.</li>
+    <li>Editar una rutina sin tocar la duración conserva la que tenía (también cuando la cambia el chat).</li>
+  </ul>
+
+  <h2>Lo que no hace</h2>
+  <div class="note">
+    <b>Límites actuales.</b> No entiende texto libre (para pedir una rutina con tus palabras está el chat). No programa una rutina que empiece la semana que viene conservando la actual. No hay progresión automática entre semanas (subir series o carga).
+  </div>
+
+  <h2>Dónde está el código</h2>
+  <div class="card scroll">
+    <table>
+      <tr><th>Pieza</th><th>Fichero</th></tr>
+      <tr><td>Reglas de la propuesta</td><td><code>services/src/routinePlanner.ts</code> (<code>planRoutine</code>, <code>rankForPlan</code>)</td></tr>
+      <tr><td>Proponer y vigencia</td><td><code>services/src/routines.ts</code> (<code>proposeRoutine</code>, <code>routineEndDate</code>)</td></tr>
+      <tr><td>Ruta</td><td><code>POST /api/exercise/routine/plan</code>; el <code>PUT /api/exercise/routine</code> admite <code>weeks</code></td></tr>
+      <tr><td>Contrato</td><td><code>shared/src/routinePlan.ts</code></td></tr>
+      <tr><td>Pantalla</td><td><code>apps/web/components/RoutineWizard.tsx</code>, alojada en <code>RoutineEditor.tsx</code></td></tr>
+      <tr><td>Lógica de la pantalla</td><td><code>apps/web/lib/routineWizardLogic.ts</code></td></tr>
+      <tr><td>Base de datos</td><td>Columna <code>Routine.endsOn</code> (migración <code>vigencia_rutina</code>)</td></tr>
+      <tr><td>Tests</td><td><code>services/tests/routinePlanner.test.ts</code>, <code>routinePlan.integration.test.ts</code> y <code>apps/web/tests/routineWizardLogic.test.ts</code></td></tr>
+    </table>
+  </div>
+  <p class="sub" style="margin-top:10px">El porqué de cada decisión está en <code>docs/DECISIONES.md</code>, sección «Asistente de rutinas».</p>
+</main>
+</body>
+</html>

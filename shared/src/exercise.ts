@@ -423,6 +423,9 @@ export interface RoutineDTO {
   id: string;
   name: string;
   updatedAt: string;
+  /** Último día (domingo) en que vale; null = sin fecha de fin. Pasado ese día, `expired` y ya no propone nada. */
+  endsOn: string | null;
+  expired: boolean;
   /** Ordenados por día de la semana y, dentro del día, por su orden. */
   items: RoutineItemDTO[];
 }
@@ -433,6 +436,9 @@ export interface RoutineTodayDTO {
   /** 1 = lunes … 7 = domingo. */
   weekday: number;
   routineName: string | null;
+  /** Vigencia de la rutina (ver `RoutineDTO`). Caducada: `items` vacío y `expired` true. */
+  endsOn: string | null;
+  expired: boolean;
   /** `done`: ese ejercicio ya está en alguna sesión del día. `estimatedKcal`: lo que sumaría con el peso actual. */
   items: (RoutineItemDTO & { done: boolean; estimatedKcal: number })[];
   /** Sesión creada al confirmar la rutina de hoy, si ya se confirmó. */

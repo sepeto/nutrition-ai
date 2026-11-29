@@ -834,6 +834,29 @@ El visor del cuerpo lleva un 15 % más de alto, a petición del usuario.
 - **Scroll.** Carcasa fija con `overflow-clip`, contenedores de scroll con `relative`, barra inferior dentro del flujo y
   `interactive-widget=resizes-content` para que el teclado encoja la app en vez de empujarla.
 
+## Asistente de rutinas: entrevista de toques, reglas fijas y vigencia (2026-11-29)
+
+- **Qué es.** Una «varita» en Ejercicio y en Ajustes → Mi rutina: seis preguntas de un toque (objetivo, días, sitio,
+  tiempo, nivel y músculos a reforzar) con forma de conversación. Desde la primera respuesta se ve arriba la semana
+  propuesta (un cuerpo por día) y se rehace con cada respuesta; al final, el detalle y unas sugerencias.
+- **Sin modelo.** La propuesta la calcula `services/routinePlanner.ts` con reglas fijas (`planRoutine`, puro): es
+  inmediata, no gasta API, da siempre lo mismo para las mismas respuestas y se puede testear. Encaja con la regla de que
+  los números y el catálogo son del código. Quien quiera pedirla con sus palabras sigue teniendo el chat (`set_routine`).
+- **Reparto.** 1-3 días: cuerpo entero (tres variantes que empiezan por músculos distintos); 4: torso y pierna; 5-6:
+  empuje, tirón y pierna. El tiempo decide cuántos ejercicios; el objetivo, las repeticiones y si hay cardio al final; el
+  nivel, las series. Cada hueco se llena con el mejor ejercicio del catálogo para ese músculo (`rankForPlan`: lo que la
+  persona ya hace, el material del sitio, que sea su músculo principal, que sea un básico), variando de un día a otro
+  solo entre los cuatro mejores. A quien empieza no se le ofrecen los exigentes (`HARD`).
+- **Proponer no guarda.** `POST /api/exercise/routine/plan` devuelve la semana y nada más. El borrador se entrega al
+  editor de rutina de siempre, que es donde se retoca («↻» cambia un ejercicio por otra de sus alternativas, que vienen
+  en la propuesta) y se crea con el mismo `PUT`. Un solo sitio para editar rutinas, venga de donde venga.
+- **Vigencia.** `Routine.endsOn` (domingo, o null = sin fin). Se elige en semanas contando la actual (`weeks` en el
+  `PUT`; en domingo cuenta desde el lunes). Pasado ese día la rutina sigue guardada pero `expired`: no propone «lo que
+  toca hoy» ni se puede confirmar, y la tarjeta ofrece renovarla o preparar otra. Sigue habiendo UNA rutina por usuario:
+  crear una nueva sustituye a la anterior. Editar sin decir `weeks` conserva la vigencia (así el chat no la borra).
+- **Pendiente si se pide.** Empezar «la semana que viene» conservando la rutina actual hasta entonces (hoy sería tener
+  dos rutinas), y progresión entre semanas (subir series o carga).
+
 ## Monigotes en 3D: dar volumen a las posturas planas, sin posturas nuevas (2026-11-29)
 
 - **Por qué.** Algunos movimientos no se entienden de perfil y no había forma de saber si el fallo era del dibujo o de

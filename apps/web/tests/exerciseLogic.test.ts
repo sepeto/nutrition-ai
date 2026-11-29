@@ -170,7 +170,7 @@ describe('barras de la semana', () => {
 
 describe('editor de rutina', () => {
   const routine: RoutineDTO = {
-    id: 'r', name: 'Casa', updatedAt: '2026-11-28T10:00:00Z',
+    id: 'r', name: 'Casa', updatedAt: '2026-11-28T10:00:00Z', endsOn: null, expired: false,
     items: [
       { id: 'i1', weekday: 1, exercise: flexiones, minutes: null, sets: 3, reps: 15, weightKg: null },
       { id: 'i2', weekday: 6, exercise: boxeo, minutes: 60, sets: null, reps: null, weightKg: null },

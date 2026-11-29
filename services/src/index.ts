@@ -11,6 +11,7 @@ export * as usual from './usual';
 export * as exercise from './exercise';
 export * as workouts from './workouts';
 export * as routines from './routines';
+export * as routinePlanner from './routinePlanner';
 export * as wellbeing from './wellbeing';
 export * as training from './training';
 export * as push from './push';

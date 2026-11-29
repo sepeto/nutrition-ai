@@ -5,3 +5,4 @@ export * from './exercise';
 export * from './quality';
 export * from './inputs';
 export * from './wellbeing';
+export * from './routinePlan';

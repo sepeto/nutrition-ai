@@ -2,7 +2,7 @@
 // borrador del editor de rutina (filas ↔ cuerpo del PUT) y lo del panel «Añadir ejercicio» (filtros del selector,
 // atajos, cantidad de partida, pasos de − y +). Sin React, con tests.
 // Aquí no se calcula ni una kcal: eso lo hace `services/` y la web lo pinta.
-import { AMOUNT_LIMITS, MUSCLE_LABEL, MUSCLE_PART_LABEL, muscleOfPart, type ExerciseAmount, type ExerciseDTO, type LoadPeriod, type MuscleId, type MuscleLevels, type MusclePartId, type MuscleSuggestionDTO, type MuscleSuggestionReason, type RoutineDTO, type RoutineInput, type WorkoutDTO } from '@nutrition/shared';
+import { AMOUNT_LIMITS, MUSCLE_LABEL, MUSCLE_PART_LABEL, muscleOfPart, type ExerciseAmount, type ExerciseDTO, type LoadPeriod, type MuscleId, type MuscleLevels, type MusclePartId, type MuscleSuggestionDTO, type MuscleSuggestionReason, type PlannedExerciseDTO, type RoutineDTO, type RoutineInput, type WorkoutDTO } from '@nutrition/shared';
 
 const es = (n: number, digits = 1) => n.toLocaleString('es-ES', { maximumFractionDigits: digits });
 
@@ -55,6 +55,8 @@ export interface RoutineRow {
   sets: string;
   reps: string;
   weightKg: string;
+  /** Solo en el borrador del asistente: otros ejercicios para ese hueco («cambiar por otro»). */
+  alternatives?: PlannedExerciseDTO[];
 }
 
 const str = (n: number | null) => (n == null ? '' : String(n).replace('.', ','));

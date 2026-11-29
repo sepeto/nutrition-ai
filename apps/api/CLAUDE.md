@@ -50,3 +50,8 @@ gemelas a la vez, fechas imposibles, topes y 409).
 - `GET /api/exercise/week` admite `period` (`7d` | `week` | `30d` | `month`).
 - `server.ts` crea el `PushSender` y lanza `reminders.runReminders` cada 5 minutos. `buildApp({ pushSender })` deja a los
   tests poner uno simulado. Test: `tests/wellbeing.integration.test.ts`.
+
+## Asistente de rutinas
+
+- `POST /api/exercise/routine/plan` — respuestas de la entrevista → semana propuesta (`RoutinePlanDTO`). Sin modelo y
+  sin guardar nada. `PUT /api/exercise/routine` admite `weeks` (vigencia) y `GET` devuelve `endsOn` / `expired`.

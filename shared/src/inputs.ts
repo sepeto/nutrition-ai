@@ -180,5 +180,10 @@ export const RoutineItemInputSchema = z.object({ weekday: z.number().int().min(1
 export const RoutineInputSchema = z.object({
   name: z.string().min(1).max(80),
   items: z.array(RoutineItemInputSchema).max(80),
+  /**
+   * Vigencia: semanas que dura contando la semana en curso (1 = solo esta semana); `null` = sin fecha de fin.
+   * Si falta, se conserva la que tuviera la rutina (una nueva nace sin fecha de fin).
+   */
+  weeks: z.number().int().min(1).max(12).nullable().optional(),
 });
 export type RoutineInput = z.input<typeof RoutineInputSchema>;

@@ -24,6 +24,7 @@ import { hasPartDiagram } from './PartDiagram';
 import { StretchToday } from './StretchToday';
 import { LevelDot } from './MuscleMap';
 import { RoutineEditor } from './RoutineEditor';
+import { WandIcon } from './RoutineWizard';
 import { useBackLayer } from '@/lib/nav';
 import { Sheet } from './Sheet';
 import { toast, toastError } from './Toast';
@@ -31,7 +32,7 @@ import { WeightNudge } from './WeightNudge';
 import { WorkoutCard } from './WorkoutCard';
 
 /** Lo que toca hoy según la rutina, lo ya hecho y el botón «Hecho». */
-function RoutineToday({ routine, onEdit, onInfo }: { routine: RoutineTodayDTO; onEdit: () => void; onInfo: (e: ExerciseDTO) => void }) {
+function RoutineToday({ routine, onEdit, onWizard, onInfo }: { routine: RoutineTodayDTO; onEdit: () => void; onWizard: () => void; onInfo: (e: ExerciseDTO) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const day = weekdayName(routine.weekday).toLowerCase();
@@ -40,8 +41,23 @@ function RoutineToday({ routine, onEdit, onInfo }: { routine: RoutineTodayDTO; o
     return (
       <div className="card text-[13.5px] text-ink2">
         <div className="card-title text-ink">¿Entrenas siempre parecido?</div>
-        <p className="mt-1">Crea tu rutina de la semana y cada día apuntarás lo que toca con un solo toque.</p>
-        <button type="button" className="btn-lg mt-2.5" onClick={onEdit}>Crear mi rutina</button>
+        <p className="mt-1">Crea tu rutina de la semana y cada día apuntarás lo que toca con un solo toque. El asistente te propone una con seis preguntas.</p>
+        <div className="mt-2.5 flex flex-wrap gap-2">
+          <button type="button" className="btn-lg btn-primary" onClick={onWizard}><WandIcon /> Crear con el asistente</button>
+          <button type="button" className="btn-lg" onClick={onEdit}>Crearla a mano</button>
+        </div>
+      </div>
+    );
+  }
+  if (routine.expired) {
+    return (
+      <div className="card text-[13.5px] text-ink2">
+        <div className="card-title text-ink">«{routine.routineName}» ya terminó</div>
+        <p className="mt-1">Valía hasta el {longDate(routine.endsOn!)}. Puedes renovarla tal cual o preparar otra semana con el asistente.</p>
+        <div className="mt-2.5 flex flex-wrap gap-2">
+          <button type="button" className="btn-lg btn-primary" onClick={onWizard}><WandIcon /> Nueva con el asistente</button>
+          <button type="button" className="btn-lg" onClick={onEdit}>Renovarla</button>
+        </div>
       </div>
     );
   }
@@ -243,7 +259,7 @@ export function ExerciseView() {
   const { data: focusData } = useFocus(muscle && hasPartDiagram(muscle) ? muscle : null);
   const selectedParts = focusData?.muscle === muscle ? focusData.parts.map((p) => ({ part: p.part, label: p.label, level: p.level, sets: p.sets })) : null;
   const [muscleSheet, setMuscleSheet] = useState(false);
-  const [editingRoutine, setEditingRoutine] = useState(false);
+  const [editingRoutine, setEditingRoutine] = useState<false | 'edit' | 'wizard'>(false);
   const [info, setInfo] = useState<ExerciseDTO | null>(null);
   // El día en curso según la última respuesta del servidor: /api/meta puede haberse quedado en ayer (cambia a las 7:00).
   const serverToday = useRef<string | undefined>(undefined);
@@ -406,7 +422,7 @@ export function ExerciseView() {
               {isToday && (
                 <>
                   <h2 className="section">{day.routine.routineName === null ? 'Rutina' : 'Lo que toca hoy'}</h2>
-                  <RoutineToday routine={day.routine} onEdit={() => setEditingRoutine(true)} onInfo={setInfo} />
+                  <RoutineToday routine={day.routine} onEdit={() => setEditingRoutine('edit')} onWizard={() => setEditingRoutine('wizard')} onInfo={setInfo} />
                 </>
               )}
 
@@ -428,8 +444,8 @@ export function ExerciseView() {
 
       {adding && <AddExerciseSheet context={`Añadir a: ${phrase}`} initialMuscle={adding.muscle} initialPart={adding.part} initialExercise={adding.exercise} submit={saveSession} onClose={() => setAdding(null)} />}
       {editingRoutine && (
-        <Sheet title="Mi rutina" subtitle="Qué haces cada día de la semana" onClose={() => setEditingRoutine(false)}>
-          <RoutineEditor onDone={() => setEditingRoutine(false)} />
+        <Sheet title={editingRoutine === 'wizard' ? 'Asistente de rutinas' : 'Mi rutina'} subtitle={editingRoutine === 'wizard' ? 'Te propongo una semana; tú la retocas y la creas' : 'Qué haces cada día de la semana'} tall={editingRoutine === 'wizard'} onClose={() => setEditingRoutine(false)}>
+          <RoutineEditor onDone={() => setEditingRoutine(false)} startWizard={editingRoutine === 'wizard'} suggestFocus={week?.leastWorked} />
         </Sheet>
       )}
       {muscleSheet && selected && <MuscleSheet load={selected} week={week} actions={focusActions} onClose={() => setMuscleSheet(false)} />}

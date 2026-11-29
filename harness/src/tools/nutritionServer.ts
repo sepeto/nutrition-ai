@@ -93,7 +93,7 @@ const compactWorkout = (w: WorkoutDTO) => ({
 });
 const WEEKDAYS = ['', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
 const compactRoutine = (r: RoutineDTO) => ({
-  name: r.name, items: r.items.map((i) => ({ weekday: i.weekday, day: WEEKDAYS[i.weekday], exercise_id: i.exercise.id, exercise: i.exercise.name, ...amountOf(i) })),
+  name: r.name, ends_on: r.endsOn, expired: r.expired, items: r.items.map((i) => ({ weekday: i.weekday, day: WEEKDAYS[i.weekday], exercise_id: i.exercise.id, exercise: i.exercise.name, ...amountOf(i) })),
 });
 
 export function createNutritionServer(ctx: ToolContext) {

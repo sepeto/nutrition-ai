@@ -350,6 +350,15 @@ describe('ejercicio', () => {
     expect((await app.inject({ method: 'POST', url: '/api/exercise/routine/confirm' })).statusCode).toBe(401);
     expect((await app.inject({ url: '/api/exercise/catalog' })).statusCode).toBe(401);
 
+    // Asistente de rutinas: propone una semana sin guardar nada; respuestas imposibles → 400; sin sesión, 401.
+    const answers = { goal: 'muscle', place: 'home', level: 'beginner', minutes: 20, weekdays: [1, 4] };
+    const proposal = await call({ method: 'POST', url: '/api/exercise/routine/plan', payload: answers }, other);
+    expect(proposal.statusCode).toBe(200);
+    expect(proposal.json()).toMatchObject({ name: 'Fuerza · 2 días', week: { sessions: 2 }, days: [{ weekday: 1, title: 'Cuerpo entero' }, { weekday: 4 }] });
+    expect((await call('/api/exercise/routine', other)).json()).toBeNull();
+    expect((await call({ method: 'POST', url: '/api/exercise/routine/plan', payload: { ...answers, weekdays: [] } }, other)).statusCode).toBe(400);
+    expect((await app.inject({ method: 'POST', url: '/api/exercise/routine/plan', payload: answers })).statusCode).toBe(401);
+
     // Borrar: deja de contar en el día.
     expect((await call({ method: 'DELETE', url: `/api/exercise/workouts/${workout.id}` })).json()).toEqual({ deleted: true });
     expect(((await call('/api/day')).json() as DayDTO).exercise.kcal).toBe(0);
