@@ -49,3 +49,44 @@ export function parseRoute(hash: string, isAdmin: boolean): Route {
   const section = SETTINGS_SECTIONS.find((s) => s.id === sub && (!s.admin || isAdmin));
   return { tab, section: section?.id ?? null };
 }
+
+// ── «Atrás» ──────────────────────────────────────────────────────────────────
+// Cada entrada del historial que crea la app lleva su rastro (`trail`): las pantallas que tiene debajo. Con él se
+// decide, sin navegador, qué hacer al ir a un sitio: volver (si ya está debajo), apilar (bajar un nivel) o sustituir
+// (cambiar de pestaña). Así «atrás» siempre deshace lo último y desde cualquier pestaña se vuelve a Chat y se sale.
+
+export const HOME: TabId = 'chat';
+
+/** Ruta de un hash para la navegación: sin `#`, y el hash vacío es Chat. */
+export const routePath = (hash: string): string => canonicalHash(hash) || HOME;
+
+export interface NavPlan {
+  /** Entradas que hay que retroceder antes de escribir (0 = ninguna). */
+  back: number;
+  /** Qué se escribe después en el historial; `null` si con retroceder basta (o no hay nada que hacer). */
+  write: { mode: 'push' | 'replace'; path: string; trail: string[] } | null;
+}
+
+const tabOf = (path: string) => path.split('/')[0] ?? '';
+
+/**
+ * Cómo ir de `current` a `target` con `trail` debajo:
+ * - si el destino ya está debajo, se retrocede hasta él (el «‹ Ajustes» y el botón Chat hacen lo mismo que «atrás»);
+ * - dentro de la misma pestaña, bajar un nivel apila y lo demás sustituye;
+ * - a otra pestaña: primero se sale de los niveles de esta; desde Chat se apila y entre las demás se sustituye.
+ */
+export function planNavigation(current: string, target: string, trail: string[]): NavPlan {
+  if (target === current) return { back: 0, write: null };
+  const below = trail.lastIndexOf(target);
+  if (below >= 0) return { back: trail.length - below, write: null };
+  if (tabOf(target) === tabOf(current)) {
+    return target.startsWith(`${current}/`)
+      ? { back: 0, write: { mode: 'push', path: target, trail: [...trail, current] } }
+      : { back: 0, write: { mode: 'replace', path: target, trail } };
+  }
+  const level = trail.findIndex((p) => tabOf(p) === tabOf(current));
+  const base = level >= 0 ? trail.slice(0, level) : trail;
+  const back = trail.length - base.length;
+  if (back === 0 && tabOf(current) === HOME) return { back: 0, write: { mode: 'push', path: target, trail: [...trail, current] } };
+  return { back, write: { mode: 'replace', path: target, trail: base } };
+}

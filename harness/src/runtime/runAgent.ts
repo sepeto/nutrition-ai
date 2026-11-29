@@ -118,11 +118,16 @@ type ApiUsage = { input_tokens?: number | null; output_tokens?: number | null; c
 
 /** Tokens y coste de una respuesta del modelo, con las claves que entiende Langfuse. Incluye la caché,
  *  que es la mayor parte de la entrada: sin ella Langfuse vería "2 tokens de entrada" por llamada. */
+const toUsage = (u: ApiUsage): TokenUsage => ({
+  inputTokens: u?.input_tokens ?? 0, outputTokens: u?.output_tokens ?? 0,
+  cacheReadTokens: u?.cache_read_input_tokens ?? 0, cacheWriteTokens: u?.cache_creation_input_tokens ?? 0,
+});
+/** Uso de una llamada: el del arranque (entrada y caché) completado con el del `message_delta` (salida real). */
+const mergeUsage = (start: ApiUsage, final: ApiUsage): ApiUsage =>
+  ({ ...start, ...Object.fromEntries(Object.entries(final ?? {}).filter(([, v]) => v !== null && v !== undefined)) });
+
 function generationUsage(model: string, u: ApiUsage) {
-  const t: TokenUsage = {
-    inputTokens: u?.input_tokens ?? 0, outputTokens: u?.output_tokens ?? 0,
-    cacheReadTokens: u?.cache_read_input_tokens ?? 0, cacheWriteTokens: u?.cache_creation_input_tokens ?? 0,
-  };
+  const t = toUsage(u);
   const usage = { input: t.inputTokens, output: t.outputTokens, cache_read_input_tokens: t.cacheReadTokens, cache_creation_input_tokens: t.cacheWriteTokens };
   const part = (n: keyof TokenUsage) => estimateCostUsd(model, { ...emptyUsage(), [n]: t[n] });
   const cost = { input: part('inputTokens'), output: part('outputTokens'), cache_read_input_tokens: part('cacheReadTokens'), cache_creation_input_tokens: part('cacheWriteTokens'), total: estimateCostUsd(model, t) };
@@ -229,6 +234,23 @@ function settleUsage(stats: AgentStats[], modelUsage: Record<string, { inputToke
   for (const s of stats) if (!s.costUsd) s.costUsd = estimateCostUsd(s.model, s.usage);
 }
 
+/**
+ * Plan B cuando la ejecución muere sin `result` (error de la API a medias, proceso cortado, crédito agotado):
+ * las llamadas ya hechas se han cobrado igual. Se suma lo visto llamada a llamada, a precio de lista.
+ * Es un mínimo (el SDK no enseña la última llamada de un subagente), pero antes se apuntaba 0 $.
+ */
+export function settleFromCalls(calls: Iterable<{ owner: AgentStats; model: string; usage: ApiUsage }>): number {
+  let total = 0;
+  for (const c of calls) {
+    const t = toUsage(c.usage);
+    for (const k of Object.keys(t) as (keyof TokenUsage)[]) c.owner.usage[k] += t[k];
+    const cost = estimateCostUsd(c.model, t);
+    c.owner.costUsd += cost;
+    total += cost;
+  }
+  return total;
+}
+
 export async function runAgent(o: RunOptions): Promise<RunResult> {
   const started = Date.now();
   const main = newStats(o.label, o.model, o.prompt);
@@ -254,7 +276,7 @@ export async function runAgent(o: RunOptions): Promise<RunResult> {
   const genEnd = new Map<string, number>();
   const genOut = new Map<string, string[]>();
   // Uso por llamada: el del arranque (entrada y caché) se completa con el del `message_delta` (salida real).
-  const genUsage = new Map<string, { model: string; usage: ApiUsage }>();
+  const genUsage = new Map<string, { owner: AgentStats; model: string; usage: ApiUsage }>();
   const streaming = new Map<string, string>(); // hilo (parent_tool_use_id o 'main') → id de la llamada en curso
   const finalUsage = new Map<string, ApiUsage>();
   const settleGeneration = (id: string) => {
@@ -262,8 +284,7 @@ export async function runAgent(o: RunOptions): Promise<RunResult> {
     const u = genUsage.get(id);
     const f = finalUsage.get(id);
     if (!g || !u || !f) return;
-    const merged = { ...u.usage, ...Object.fromEntries(Object.entries(f).filter(([, v]) => v !== null && v !== undefined)) } as ApiUsage;
-    const { usage, cost } = generationUsage(u.model, merged);
+    const { usage, cost } = generationUsage(u.model, mergeUsage(u.usage, f));
     g.update({ usageDetails: usage, costDetails: cost });
   };
   const weights = new Map<AgentStats, number>();
@@ -273,6 +294,7 @@ export async function runAgent(o: RunOptions): Promise<RunResult> {
   let structured: unknown;
   let error: string | undefined;
   let totalCostUsd = 0;
+  let settled = false; // ha llegado un `result` con el consumo exacto
 
   try {
     for await (const msg of query({ prompt: o.prompt, options: buildOptions(o) })) {
@@ -311,7 +333,7 @@ export async function runAgent(o: RunOptions): Promise<RunResult> {
         if (gen) gen.update({ output: parts.join('\n') });
         else {
           generations.set(m.id, span.generation({ name: 'llm', model: m.model, output: out, usage, cost, startedAt: lastAt.get(owner) ?? started }));
-          genUsage.set(m.id, { model: m.model, usage: m.usage });
+          genUsage.set(m.id, { owner, model: m.model, usage: m.usage });
           settleGeneration(m.id);
         }
         // Fin = llega el primer bloque; los siguientes pueden llegar tras ejecutarse herramientas anteriores.
@@ -352,13 +374,16 @@ export async function runAgent(o: RunOptions): Promise<RunResult> {
         if (sub && !sub.closed) closeSub(sub, msg.summary, msg.status !== 'completed');
       } else if (msg.type === 'result') {
         totalCostUsd = msg.total_cost_usd ?? 0;
+        settled = true;
         if (process.env.DEBUG_USAGE) console.error('[uso]', o.label, JSON.stringify({ total: msg.total_cost_usd, modelUsage: msg.modelUsage }));
         settleUsage(stats, msg.modelUsage ?? {}, weights);
         // Comprobación de cuadre: lo repartido entre agentes debe sumar el total que da el SDK.
         const assigned = stats.reduce((sum, s) => sum + s.costUsd, 0);
         if (totalCostUsd > 0 && Math.abs(assigned - totalCostUsd) > 0.01 * totalCostUsd) {
           hlog.warn({ agent: o.label, assigned, totalCostUsd }, 'coste repartido entre agentes no cuadra con el del SDK; se ajusta al total');
-          for (const s of stats) s.costUsd *= totalCostUsd / assigned;
+          // Sin nada repartido (el SDK dio total pero no desglose) va entero al hilo principal: dividir por 0 daba NaN.
+          if (assigned > 0) for (const s of stats) s.costUsd *= totalCostUsd / assigned;
+          else main.costUsd = totalCostUsd;
         }
         if (msg.subtype === 'success') {
           text = msg.result || text;
@@ -376,6 +401,10 @@ export async function runAgent(o: RunOptions): Promise<RunResult> {
     error = e instanceof Error ? e.message : String(e);
   }
 
+  if (!settled && genUsage.size) {
+    totalCostUsd = settleFromCalls([...genUsage].map(([id, u]) => ({ ...u, usage: mergeUsage(u.usage, finalUsage.get(id)) })));
+    hlog.warn({ agent: o.label, calls: genUsage.size, totalCostUsd, error }, 'ejecución sin resultado final del SDK; el gasto se apunta sumando sus llamadas');
+  }
   for (const s of subagents.values()) if (!s.closed) closeSub(s, s.stats.output || '(el subagente no avisó de su final)', false);
   for (const [id, g] of generations) g.end({ endAt: genEnd.get(id) });
   main.latencyMs = Date.now() - started;

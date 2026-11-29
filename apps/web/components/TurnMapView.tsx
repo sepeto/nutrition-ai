@@ -330,7 +330,7 @@ export function TurnMapView() {
   const pickTurn = (id: string) => {
     setTurnId(id);
     setSel(null);
-    history.replaceState(null, '', turnHash(id));
+    history.replaceState(history.state, '', turnHash(id)); // conserva el rastro de «atrás» (lib/nav.ts)
   };
 
   if (turns && !turns.length) return <div className="card text-ink2">Todavía no hay mensajes procesados. Envía uno en el chat y aparecerá aquí su mapa.</div>;

@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { MuscleId, MusclePartId } from '@nutrition/shared';
 import {
-  ariaSummary, fullLevels, labelText, LEVEL_RAMP, LEVEL_WORD, PART_BANDS, bandParts, parseCssColor, rampFromTokens, rgbCss,
+  ariaSummary, fullLevels, labelText, LEVEL_RAMP, LEVEL_WORD, PART_BANDS, bandParts, parseCssColor, rampFromTokens, rgbCss, VIEWER_INSETS,
   type MuscleLevel, type MuscleLevels, type RGB,
 } from '../lib/body3d/logic';
 import type { BodyScene } from '../lib/body3d/scene';
@@ -48,8 +48,7 @@ export interface Body3DProps {
 export interface Body3DPart { part: MusclePartId; label: string; level: number; sets: number }
 
 const FADE_MS = 450;
-/** Franjas del visor que ocupa el cromo, en px: el encuadre del cuerpo las deja libres. */
-const INSETS = { full: { top: 34, bottom: 66 }, compact: { top: 4, bottom: 6 } };
+const INSETS = VIEWER_INSETS;
 
 const S: Record<string, CSSProperties> = {
   frame: {

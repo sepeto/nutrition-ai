@@ -7,7 +7,8 @@ Tipos y esquemas sin lógica ni dependencias de Node: los importan el backend y 
   `RoutineDTO`, `RoutineTodayDTO`, `ExerciseDayDTO`, `WeeklyExerciseDTO`, `EnergyDTO`, `ExercisePreviewDTO`,
   `RecentExerciseDTO`, `MuscleFocusDTO`: lo que se enseña al tocar un músculo). Carga por músculo: `MuscleLevels = Partial<Record<MuscleId, 0 | 1 | 2 | 3>>` (`levels` en día, semana
   y vista previa) y `MuscleLoadDTO`. `MOVE_ANIMATIONS` / `animationFor(nombre)` asocian un ejercicio del catálogo con su
-  animación (`ExerciseDTO.animation`); un movimiento nuevo es una línea ahí y su pose en `apps/web/lib/moveFrames.ts`.
+  animación (`ExerciseDTO.animation`). Todo el catálogo tiene la suya (test en `apps/web/tests/moveFrames.test.ts`): al
+  añadir un ejercicio, apúntalo en `ANIMATION_BY_NAME` a un movimiento que exista o crea uno (`apps/web/lib/moves*.ts`).
   Entradas en `inputs.ts`: `CatalogEntryInputSchema`, `ExercisePreviewInputSchema` (`workoutId` opcional), `ManualWorkoutInputSchema`.
   Topes gruesos de cantidad en `AMOUNT_LIMITS` (480 min, 30 series, 300 reps); el fino por duración está en `services/exercise.ts`.
   `DateSchema` comprueba además que la fecha existe (`isRealDate`).

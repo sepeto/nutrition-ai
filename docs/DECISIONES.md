@@ -539,6 +539,20 @@ Arreglos tras la pasada de un juez de rigor (peticiones gemelas lanzadas a la ve
   no ve las herramientas del subagente y cree que las cifras son inventadas: fallo del juez, pendiente. El examen de fotos
   no se repitió (Food Vision no se ha tocado).
 
+## 2026-11-28 · Auditoría del gasto: la app decía 5 $ y Anthropic 10 $
+
+- **El precio por ejecución estaba bien.** Recalculando los tokens guardados a precio de lista sale el mismo coste que da
+  el SDK (`total_cost_usd`) al cuarto decimal, en Haiku y en Sonnet. No había error de tarifas ni de conteo de tokens.
+- **El hueco era de alcance:** producción tenía apuntados 4,65 $ y el portátil otros 4,33 $ (pruebas y evals contra la
+  misma cuenta de Anthropic, guardados solo en la base de datos local). Cada app enseña únicamente su base de datos.
+  Decisión pendiente del usuario: una clave de API por entorno, para que la consola de Anthropic lo separe igual.
+- **Fugas cerradas en el código:** (1) una ejecución que moría sin `result` del SDK se apuntaba a 0 $; ahora suma sus
+  llamadas ya cobradas (`settleFromCalls`, un mínimo a precio de lista); (2) `catalogo:investigar` gastaba sin dejar fila
+  `AgentRun`; (3) el ajuste al total del SDK dividía por cero si no había desglose; (4) `estimateCostUsd` daba 0 con un id
+  de modelo con fecha.
+- **Lo que sigue sin cuadrar al céntimo:** el plan B valora las escrituras de caché a 5 minutos y Haiku a su tramo de
+  menos de 100 000 tokens; solo afecta a ejecuciones cortadas.
+
 ## 2026-11-28 · Del músculo tocado a sus mejores ejercicios
 
 Sale de la maqueta `docs/maqueta-musculo-ejercicios.html` (tres propuestas); el usuario aceptó las recomendadas.
@@ -781,3 +795,41 @@ El «lateral del muslo» que separa la pierna no es un músculo nuevo: es el gl�
 ejercicios (abducciones, almeja, pasos laterales).
 
 El visor del cuerpo lleva un 15 % más de alto, a petición del usuario.
+
+## Todo ejercicio con su muñeco, y el movimiento en pequeño en las listas (2026-11-29)
+
+- **Qué pidió el usuario:** ver el movimiento ya en la lista (no solo el músculo), aunque sean dos fotogramas, y que al
+  abrir cualquier ejercicio esté el muñeco haciéndolo.
+- **Todo el catálogo tiene animación** (antes 21 de 225): 156 movimientos nuevos, 175 en total. Varios ejercicios
+  comparten movimiento cuando el gesto es el mismo (los curl de muñeca, las elevaciones laterales con mancuernas,
+  botellas, polea o banda…). Hay test: ningún ejercicio del catálogo se queda sin la suya.
+- **Remo, puente y abdominal vuelven.** Se retiraron por no quedar creíbles; el usuario prefiere verlos todos. Siguen
+  siendo un muñeco de palo: se busca que se entienda el gesto, no que sea un vídeo.
+- **Lo que de perfil no se ve, se dibuja de frente** (elevaciones laterales, abrir la pierna, zancada lateral, giros,
+  tumbado de lado). Mismo esqueleto: `near` es el lado derecho del dibujo y `far` el izquierdo. Limitación asumida: los
+  hombros y la cadera son un solo punto, así que de frente el muñeco es estrecho.
+- **Los movimientos nuevos no llevan indicaciones propias** (`cues` vacío): debajo de la animación van los pasos del
+  ejercicio (`howTo`), que ya existían. Así no hay dos textos distintos para lo mismo.
+- **Aproximaciones conocidas:** el muñeco no tiene muñeca ni escápula (los curl de muñeca mueven el antebrazo; los
+  encogimientos doblan un poco el codo); aperturas y pájaros se ven como un press o un remo corto; yoga, pilates, pádel
+  y fútbol enseñan UN gesto de ejemplo; las gomas y los cables no se dibujan (sí el poste).
+- **Miniatura en las listas** (`MoveThumb`): las dos posiciones que resumen el gesto (`Move.still`), alternándose con
+  un fundido. Va dibujada con trazos sueltos, sin articulaciones ni fotogramas clave, y las filas fuera de pantalla no
+  se pintan (`.row-lazy`): la lista completa son 225 filas. Es además el botón de «cómo se hace». Con «reducir
+  movimiento» no alterna: se ve la primera posición y, tenue, la segunda.
+- **Orden de la fila del buscador:** músculo en rojo, movimiento en pequeño, nombre.
+
+## «Atrás» deshace lo último y la página no se desplaza (2026-11-29)
+
+- **Qué fallaba.** Cada pestaña apilaba una entrada del historial y los paneles o el músculo tocado no contaban: con
+  un panel abierto en Ejercicio, «atrás» saltaba a Chat. Y la página entera podía desplazarse 45 px (los botones
+  `sr-only` de los músculos, al ser absolutos, se salían del contenedor con scroll): la cabecera desaparecía y quedaba
+  un hueco en blanco sobre la barra, que además tapaba 4 px del contenido.
+- **Decisión.** Un solo modelo (`lib/nav.ts`, reglas en `planNavigation`): «atrás» cierra lo último abierto (panel,
+  paso del panel, músculo, sección de Ajustes); cambiar de pestaña sustituye en vez de apilar, salvo desde Chat, de modo
+  que desde cualquier pestaña «atrás» vuelve a Chat y el siguiente sale. «‹ Ajustes» y el botón Chat retroceden en
+  vez de apilar. Cada entrada lleva su rastro en `history.state.nai`.
+- **Por qué así.** Es lo que hace una app de Android con barra inferior, y es donde se usa (TWA). Las capas son entradas
+  con la misma URL: recargar o compartir el enlace no reabre paneles.
+- **Scroll.** Carcasa fija con `overflow-clip`, contenedores de scroll con `relative`, barra inferior dentro del flujo y
+  `interactive-widget=resizes-content` para que el teclado encoja la app en vez de empujarla.

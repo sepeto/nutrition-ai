@@ -5,6 +5,13 @@
 Móvil primero. Una sola página con cuatro pestañas (Chat · Hoy · Ejercicio · Ajustes); la pestaña activa va en el `#hash` de la URL
 (`#chat`, `#dashboard` = Hoy, `#exercise`, `#settings`, `#settings/<sección>`). Modelos y Monitor son secciones de Ajustes, solo de administrador.
 
+- `lib/nav.ts` — el historial: `navigate(ruta)` (pestañas y secciones) y `useBackLayer(activo, alVolver)` para lo que se
+  abre encima (lo usan `Sheet` y el músculo tocado). **«Atrás» deshace lo último abierto** (panel → músculo → sección) y
+  desde una pestaña vuelve a Chat. Un panel o estado nuevo que tape la pantalla lleva su `useBackLayer`. No usar
+  `location.hash = …` ni `replaceState(null, …)`: pisan el rastro (`history.state.nai`). Las reglas, en `planNavigation`.
+- La carcasa es fija (`fixed … h-dvh overflow-clip`) y **el documento nunca se desplaza**: solo el contenedor de cada
+  pestaña, que va con `relative` para que lo `sr-only` y lo absoluto se mueva con él (si no, alarga la página y deja un
+  hueco en blanco). La barra de pestañas del móvil va dentro del flujo, no fija: no hay que reservarle sitio.
 - `app/page.tsx` — carcasa y navegación. `lib/navLogic.ts` — lista de pestañas (`TABS`: una pestaña nueva es una línea ahí y su vista
   en `page.tsx`), secciones de Ajustes y lectura del hash; traduce los enlaces antiguos `#models` y `#observability/...`. Con tests.
 - `app/globals.css` — tokens de color (claro/oscuro) y piezas comunes.
@@ -43,16 +50,20 @@ Móvil primero. Una sola página con cuatro pestañas (Chat · Hoy · Ejercicio 
   reintentos y `retry`. `ExerciseView` lo pide (y los recientes) al montar: el panel abre con la lista ya puesta.
 - `components/Sheet.tsx` — panel modal (hoja inferior en móvil, ventana en escritorio): foco atrapado, Esc, pila de paneles.
 - `components/Toast.tsx` — avisos con «Deshacer» (`toast`, `toastError`, `ToastHost` montado en `page.tsx`). Sustituyen a `confirm()`.
-- `components/MoveAnimation.tsx` + `lib/moveFrames.ts` — «vídeos» propios: figura articulada de perfil en SVG, poses resueltas
-  con cinemática inversa y emitidas como `@keyframes` CSS, sobre el mismo marco oscuro que el cuerpo 3D; músculos principales
+- `components/MoveAnimation.tsx` + `lib/moveFrames.ts` — «vídeos» propios: figura articulada en SVG, poses resueltas con
+  cinemática inversa y emitidas como `@keyframes` CSS, sobre el mismo marco oscuro que el cuerpo 3D; músculos principales
   en `--m3` y de apoyo en `--m1`, pausa, y con `prefers-reduced-motion` dos posiciones fijas. Se asocian por
-  `ExerciseDTO.animation`: **19 movimientos** (flexión, plancha y plancha lateral, zancada, press, curl, boxeo, dominada,
-  superman, press de banca con barra y con mancuernas, comba, rodillas arriba para HIIT y seis sentadillas: normal, goblet,
-  con barra, búlgara, con salto y con press). Remo, puente y abdominales siguen retirados por no ser creíbles, y `moveFor`
-  devuelve `null` con cualquier clave que no conozca. El lienzo admite figuras por encima de y = 0 (`STAGE.top`: de pie con
-  los brazos arriba, o colgado). Atrezo: banco (`Move.bench` lo coloca), mancuerna, disco, barra de dominadas y comba.
-  `moveViewBox` encuadra cada figura. `ExerciseInfo.tsx` es el panel «Cómo se hace» (animación, claves de técnica y músculos);
-  sin animación enseña solo los músculos. `InfoIcon` es el único icono de información (con un ▶ si hay animación).
+  `ExerciseDTO.animation` y **todo el catálogo tiene la suya** (175 movimientos; hay test). Las piezas comunes están en
+  `lib/moveKit.ts`; los 19 primeros (con indicaciones de técnica propias) en `moveFrames.ts`; el resto, sin indicaciones
+  (debajo van los pasos `howTo` del ejercicio), en `lib/movesStrength.ts` (fuerza) y `lib/movesMobility.ts` (cardio,
+  calentar y estirar). Lo que de perfil no se vería se dibuja de frente (`near` = lado derecho). `moveFor` devuelve
+  `null` con cualquier clave que no conozca. Atrezo: banco (`Move.bench`), mancuerna, disco, barra de dominadas, comba y,
+  por movimiento, tramos y aros fijos (`Move.lines`, `Move.dots`: pared, poste, respaldo, balón). `moveViewBox` encuadra
+  cada figura. Un movimiento nuevo: su pose, su entrada en `STRENGTH_MOVES` o `MOBILITY_MOVES`, su clave en
+  `MOVE_ANIMATIONS` y el nombre del ejercicio en `ANIMATION_BY_NAME` (ambos en `shared/src/exercise.ts`).
+  `MoveThumb` es la miniatura de las listas: las dos posiciones de `Move.still` alternándose, con trazos sueltos.
+  `ExerciseInfo.tsx` es el panel «Cómo se hace» (animación y, debajo, indicaciones o pasos) e `InfoThumb` lo que lleva el
+  botón de cada fila (la miniatura o, si el ejercicio no es del catálogo, `InfoIcon`).
 - `components/WorkoutCard.tsx` — tarjeta de sesión, **la misma** en el chat (`WorkoutCardById`) y en Ejercicio: corregir en
   línea (PATCH agrupado; `correctedAmount` deja pasar de minutos a series y al revés), quitar un ejercicio, añadir otro y
   «Eliminar sesión» como enlace discreto al final; todo con «Deshacer» (10 s), sin confirmaciones.

@@ -166,7 +166,7 @@ function Efficacy() {
 export function ModelsView() {
   const [sub, setSub] = useState<'config' | 'efficacy'>('config');
   return (
-    <div className="h-full overflow-y-auto">
+    <div className="relative h-full overflow-y-auto">
       <div className="mx-auto flex max-w-[900px] flex-col gap-3 p-4">
         <div className="seg self-start">
           <button aria-pressed={sub === 'config'} onClick={() => setSub('config')}>Configuración</button>

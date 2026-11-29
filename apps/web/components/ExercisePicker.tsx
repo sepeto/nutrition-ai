@@ -3,7 +3,8 @@
 // buscador (con el foco puesto solo en escritorio: en el móvil no se abre el teclado sin pedirlo; con lupa y botón de
 // borrar), filtros visuales —«dónde» en cinco botones con icono y cuántos hay (el quinto, «Estirar»), y los 14 músculos como mini cuerpos con
 // la zona en rojo, todos a la vista sin deslizar—, «lo que sueles hacer» arriba (GET /api/exercise/recent) con un atajo de un
-// toque que añade la última cantidad, y cada ejercicio con su mini figura de músculos. El catálogo viene guardado
+// toque que añade la última cantidad, y cada ejercicio con su mini figura de músculos y, al lado, su movimiento en
+// pequeño (dos posiciones que se alternan), que es además el botón de «cómo se hace». El catálogo viene guardado
 // (`useCatalog`): mientras llega se ve un esqueleto con forma de lista y, si falla del todo, un reintento. Lo que no
 // está en el catálogo se manda al chat, que es quien tiene criterio para estimar intensidad y músculos.
 import { useState, type ReactNode } from 'react';
@@ -11,7 +12,7 @@ import { EQUIPMENT_LABEL, MUSCLE_LABEL, MUSCLE_PART_LABEL, MUSCLES, partsOf, typ
 import { amountText, effortOf, exerciseLevels, filterExercises, PLACE_FILTERS, starterExercises, type PlaceFilter, shortName } from '@/lib/exerciseLogic';
 import { useCatalog, useRecents } from '@/lib/useCatalog';
 import { FocusMini } from './FocusBars';
-import { InfoIcon, hasMove, hasSteps, musclesLine } from './ExerciseInfo';
+import { InfoThumb, hasMove, hasSteps, musclesLine } from './ExerciseInfo';
 import { MuscleMini } from './MuscleMap';
 
 /** Icono de cada filtro de «dónde» (trazo, 24×24). */
@@ -40,9 +41,14 @@ function Row({ exercise, hint, part, quick, onPick, onQuick, onInfo }: {
 }) {
   const animated = hasMove(exercise);
   return (
-    <li className="flex items-stretch gap-1 border-t border-grid first:border-t-0">
-      <button type="button" className="press flex min-h-[60px] min-w-0 flex-1 items-center gap-3 rounded-xl py-1.5 text-left" onClick={onPick}>
-        <MuscleMini levels={exerciseLevels(exercise)} />
+    <li className="row-lazy flex items-stretch gap-2 border-t border-grid first:border-t-0">
+      {/* Primero el músculo en rojo y, a su lado, el movimiento en pequeño, que abre «cómo se hace». */}
+      <button type="button" tabIndex={-1} aria-hidden="true" className="press grid flex-none place-items-center" onClick={onPick}><MuscleMini levels={exerciseLevels(exercise)} /></button>
+      <button type="button" className="press grid min-h-11 flex-none place-items-center rounded-xl text-ink2" onClick={onInfo}
+        aria-label={`${animated || hasSteps(exercise) ? 'Cómo se hace' : 'Qué trabaja'}: ${exercise.name}`}>
+        <InfoThumb exercise={exercise} />
+      </button>
+      <button type="button" className="press flex min-h-[60px] min-w-0 flex-1 items-center rounded-xl py-1.5 text-left" onClick={onPick}>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[14.5px] font-semibold">{shortName(exercise)}</span>
           {hint ? <span className="block truncate text-[12.5px] text-muted first-letter:uppercase">{hint}</span>
@@ -57,10 +63,6 @@ function Row({ exercise, hint, part, quick, onPick, onQuick, onInfo }: {
           <span aria-hidden className="text-accent">+</span>{amountText({ ...quick, weightKg: null }, exercise)}
         </button>
       )}
-      <button type="button" className="grid w-11 flex-none place-items-center rounded-xl text-ink2" onClick={onInfo}
-        aria-label={`${animated || hasSteps(exercise) ? 'Cómo se hace' : 'Qué trabaja'}: ${exercise.name}`}>
-        <InfoIcon animated={animated} />
-      </button>
     </li>
   );
 }
@@ -72,8 +74,8 @@ function ListSkeleton({ rows = 6 }: { rows?: number }) {
       {Array.from({ length: rows }, (_, i) => (
         <li key={i} className="flex min-h-[60px] items-center gap-3 border-t border-grid py-1.5 first:border-t-0">
           <span className="skel h-[46px] w-[42px] flex-none" />
+          <span className="skel h-[40px] w-[54px] flex-none" />
           <span className="flex min-w-0 flex-1 flex-col gap-1.5"><span className="skel h-3.5" style={{ width: `${46 + ((i * 17) % 34)}%` }} /><span className="skel h-3 w-2/5" /></span>
-          <span className="skel h-8 w-8 flex-none !rounded-full" />
         </li>
       ))}
     </ul>

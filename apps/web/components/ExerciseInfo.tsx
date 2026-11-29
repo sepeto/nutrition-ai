@@ -1,13 +1,14 @@
 'use client';
-// «Cómo se hace»: panel con la ficha de un ejercicio del catálogo. Si el movimiento tiene animación propia, la enseña
-// con sus indicaciones de técnica; siempre, los músculos que trabaja (en la figura y en texto) y el material. Los
-// ejercicios sin animación no dejan hueco: simplemente no hay bloque de animación. Se abre desde cualquier lista.
+// «Cómo se hace»: panel con la ficha de un ejercicio del catálogo. Arriba, su animación (todo el catálogo la tiene) y,
+// debajo, cómo se hace: las indicaciones de técnica de la animación si las trae o, si no, los pasos del ejercicio
+// (`howTo`). Siempre, los músculos que trabaja (en la figura y en texto) y el material. Un ejercicio de fuera del
+// catálogo no tiene animación y no deja hueco. Se abre desde cualquier lista. `InfoButton` es la puerta desde una fila.
 import type { ReactNode } from 'react';
 import { EQUIPMENT_LABEL, type ExerciseDTO } from '@nutrition/shared';
 import { STRETCH_NOTE, WARMUP_NOTE, amountMode, aroundExercise, exerciseLevels, mainWork, muscleNames, shortName } from '@/lib/exerciseLogic';
 import { useCatalog } from '@/lib/useCatalog';
 import { moveFor } from '@/lib/moveFrames';
-import { MoveAnimation } from './MoveAnimation';
+import { MoveAnimation, MoveThumb } from './MoveAnimation';
 import { FocusBars } from './FocusBars';
 import { MuscleMap } from './MuscleMap';
 import { Sheet } from './Sheet';
@@ -37,6 +38,17 @@ export function InfoIcon({ animated = false, size = 30 }: { animated?: boolean; 
   );
 }
 
+/** ¿La animación trae sus propias indicaciones de técnica? Si no, «cómo se hace» son los pasos del ejercicio. */
+const moveHasCues = (e: Pick<ExerciseDTO, 'animation'>) => (moveFor(e.animation)?.cues.length ?? 0) > 0;
+
+/**
+ * Lo que va en el botón de «cómo se hace» de una fila: la miniatura del movimiento (dos posiciones alternándose) o,
+ * si el ejercicio no tiene animación, el icono de información.
+ */
+export function InfoThumb({ exercise, size = 30 }: { exercise: Pick<ExerciseDTO, 'animation'>; size?: number }) {
+  return hasMove(exercise) ? <MoveThumb id={exercise.animation} /> : <InfoIcon size={size} />;
+}
+
 /** Texto corto de lo que trabaja un ejercicio: «pecho y tríceps · apoyo: hombros». */
 export function musclesLine(e: Pick<ExerciseDTO, 'primaryMuscles' | 'secondaryMuscles'>): string {
   const main = muscleNames(e.primaryMuscles);
@@ -60,7 +72,7 @@ export function ExerciseInfoSheet({ exercise, onClose, footer, onOpen }: { exerc
     <Sheet title={exercise.name} subtitle={hasMove(exercise) || hasSteps(exercise) ? 'Cómo se hace' : 'Qué trabaja'} onClose={onClose} footer={footer}>
       <div className="flex flex-col gap-4">
         {exercise.animation && hasMove(exercise) && <MoveAnimation id={exercise.animation} primary={exercise.primaryMuscles} secondary={exercise.secondaryMuscles} />}
-        {hasSteps(exercise) && !hasMove(exercise) && (
+        {hasSteps(exercise) && !moveHasCues(exercise) && (
           <div className="card vol-soft">
             <div className="card-title">Cómo se hace</div>
             <ol className="mt-1 flex flex-col gap-2.5">

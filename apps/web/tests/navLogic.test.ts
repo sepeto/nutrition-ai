@@ -1,6 +1,6 @@
 // Navegación por hash: pestañas, secciones de Ajustes, permisos de administrador y enlaces antiguos.
 import { describe, expect, it } from 'vitest';
-import { canonicalHash, parseRoute, TABS, turnHash } from '../lib/navLogic';
+import { canonicalHash, parseRoute, planNavigation, routePath, TABS, turnHash } from '../lib/navLogic';
 
 describe('parseRoute', () => {
   it('pestañas: Chat · Hoy · Ejercicio · Ajustes; «Hoy» conserva el id dashboard', () => {
@@ -40,5 +40,43 @@ describe('parseRoute', () => {
   it('el enlace al mapa de un turno lo sigue encontrando TurnMapView (busca «turn/<id>»)', () => {
     expect(turnHash('abc123')).toBe('#settings/monitor/turn/abc123');
     expect(turnHash('abc123').match(/turn\/([^/?#]+)/)?.[1]).toBe('abc123');
+  });
+});
+
+describe('planNavigation: qué hace el historial al ir a un sitio', () => {
+  it('el hash vacío es Chat', () => {
+    expect(routePath('')).toBe('chat');
+    expect(routePath('#models')).toBe('settings/models');
+  });
+
+  it('de Chat a una pestaña se apila: «atrás» vuelve a Chat', () => {
+    expect(planNavigation('chat', 'exercise', [])).toEqual({ back: 0, write: { mode: 'push', path: 'exercise', trail: ['chat'] } });
+  });
+
+  it('entre pestañas que no son Chat se sustituye: «atrás» no las recorre una a una', () => {
+    expect(planNavigation('exercise', 'dashboard', ['chat'])).toEqual({ back: 0, write: { mode: 'replace', path: 'dashboard', trail: ['chat'] } });
+  });
+
+  it('ir a Chat teniéndolo debajo es retroceder, no apilar otro Chat', () => {
+    expect(planNavigation('dashboard', 'chat', ['chat'])).toEqual({ back: 1, write: null });
+    expect(planNavigation('settings/profile', 'chat', ['chat', 'settings'])).toEqual({ back: 2, write: null });
+  });
+
+  it('abrir una sección de Ajustes apila y «‹ Ajustes» retrocede a la lista', () => {
+    expect(planNavigation('settings', 'settings/profile', ['chat'])).toEqual({ back: 0, write: { mode: 'push', path: 'settings/profile', trail: ['chat', 'settings'] } });
+    expect(planNavigation('settings/profile', 'settings', ['chat', 'settings'])).toEqual({ back: 1, write: null });
+  });
+
+  it('desde una sección a otra pestaña: sale de la sección y sustituye', () => {
+    expect(planNavigation('settings/routine', 'dashboard', ['chat', 'settings'])).toEqual({ back: 1, write: { mode: 'replace', path: 'dashboard', trail: ['chat'] } });
+  });
+
+  it('abierta directamente en una sección (sin nada debajo), «‹ Ajustes» sustituye', () => {
+    expect(planNavigation('settings/profile', 'settings', [])).toEqual({ back: 0, write: { mode: 'replace', path: 'settings', trail: [] } });
+    expect(planNavigation('exercise', 'chat', [])).toEqual({ back: 0, write: { mode: 'replace', path: 'chat', trail: [] } });
+  });
+
+  it('ir a donde ya se está no hace nada', () => {
+    expect(planNavigation('exercise', 'exercise', ['chat'])).toEqual({ back: 0, write: null });
   });
 });

@@ -92,10 +92,19 @@ button:disabled { cursor: default; opacity: 0.5; }
 .mv-joint { animation-duration: var(--mv-s, 3s); animation-timing-function: linear; animation-iteration-count: infinite; }
 .mv-paused .mv-joint { animation-play-state: paused; }
 .mv-still { display: none; }
+/* Miniatura del movimiento en las listas: dos posiciones que se alternan con un fundido corto. */
+.mv-thumb { display: block; flex: none; overflow: hidden; border-radius: 10px; box-shadow: inset 0 0 0 1px rgba(120, 205, 255, 0.18); }
+.mv-f1, .mv-f2 { animation: mv-flip 2s ease-in-out infinite; }
+.mv-f2 { animation-delay: -1s; }
+@keyframes mv-flip { 0%, 40% { opacity: 1; } 50%, 90% { opacity: 0; } 100% { opacity: 1; } }
+/* Filas de listas largas: lo que no está en pantalla no se pinta. */
+.row-lazy { content-visibility: auto; contain-intrinsic-size: auto 64px; }
 @media (prefers-reduced-motion: reduce) {
   .sheet-scrim, .sheet-panel, .toast { animation: none; }
   .muscle { transition: none; }
   .mv-anim, .mv-pause { display: none; }
+  .mv-f1, .mv-f2 { animation: none; }
+  .mv-f2 { opacity: 0.35; }
   .skel { animation: none; }
   .mv-still { display: block; }
 }

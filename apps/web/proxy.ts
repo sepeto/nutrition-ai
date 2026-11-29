@@ -18,5 +18,6 @@ export function proxy(request: NextRequest) {
   return NextResponse.redirect(url);
 }
 
-// Fuera del candado: la API (se protege sola), los recursos de Next, los iconos, el manifiesto de la PWA y su service worker (sw.js).
-export const config = { matcher: ['/((?!api/|_next/|icon\\.svg|icon-\\d+\\.png|sw\\.js|manifest\\.webmanifest|favicon\\.ico).*)'] };
+// Fuera del candado: la API (se protege sola), los recursos de Next, los iconos, el manifiesto de la PWA, su service worker (sw.js)
+// y /.well-known/ (assetlinks.json, que Android lee sin sesión para dar por buena la app contenedora).
+export const config = { matcher: ['/((?!api/|_next/|\\.well-known/|icon\\.svg|icon-\\d+\\.png|sw\\.js|manifest\\.webmanifest|favicon\\.ico).*)'] };

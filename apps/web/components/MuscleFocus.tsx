@@ -12,7 +12,7 @@ import { fetcher } from '@/lib/api';
 import { STRETCH_NOTE, WARMUP_NOTE, FOCUS_CARD_COUNT, FOCUS_SHEET_COUNT, PERIOD_WHEN, PLACE_FILTERS, amountText, filterExercises, lastWorkedText, loadText, placeLabel, effortOf, setsText, shortName, stretchesOfPart, NECK_NOTE, suggestionWhy, suggestionsIn, suggestionsOfPart, weekBarScale, LEVEL_LABEL, type PlaceFilter } from '@/lib/exerciseLogic';
 import { PART_INFO, PART_SHAPES } from '@/lib/partShapes';
 import { useCatalog } from '@/lib/useCatalog';
-import { InfoIcon, hasMove, hasSteps } from './ExerciseInfo';
+import { InfoThumb, hasMove, hasSteps } from './ExerciseInfo';
 import { LevelDot } from './MuscleMap';
 import { PartDiagram } from './PartDiagram';
 import { Sheet } from './Sheet';
@@ -50,9 +50,9 @@ function Rows({ list, muscle, actions, part = null }: { list: MuscleSuggestionDT
         const why = s.reason === 'usual' ? suggestionWhy(s, muscle) : '';
         return (
           <li key={s.exercise.id} className="row-in flex items-center gap-2 border-t border-grid first:border-t-0" style={{ ['--i' as string]: i }}>
-            <button type="button" className="-ml-1.5 grid h-11 w-11 flex-none place-items-center" onClick={() => actions.onInfo(s.exercise)}
+            <button type="button" className="press grid min-h-11 flex-none place-items-center" onClick={() => actions.onInfo(s.exercise)}
               aria-label={`${animated || hasSteps(s.exercise) ? 'Cómo se hace' : 'Qué trabaja'}: ${s.exercise.name}`}>
-              <InfoIcon animated={animated} size={28} />
+              <InfoThumb exercise={s.exercise} size={28} />
             </button>
             <span className="min-w-0 flex-1 py-2">
               <span className="line-clamp-2 text-[14px] font-semibold leading-snug">{shortName(s.exercise)}</span>

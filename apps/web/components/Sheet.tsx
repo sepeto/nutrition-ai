@@ -4,6 +4,7 @@
 // pie fijo para el botón principal. Lo usan «Añadir ejercicio», «Cómo se hace» y «Editar rutina».
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useBackLayer } from '@/lib/nav';
 
 /** Paneles abiertos, el último encima: solo ese responde al teclado. */
 const stack: symbol[] = [];
@@ -19,6 +20,9 @@ export function Sheet({ title, subtitle, onClose, onBack, footer, tall = false, 
 
   const close = useRef(onClose);
   close.current = onClose;
+  // El «atrás» del móvil cierra el panel; con un paso anterior dentro del panel, primero vuelve a ese paso.
+  useBackLayer(true, () => close.current());
+  useBackLayer(!!onBack, () => onBack?.());
 
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
@@ -67,7 +71,7 @@ export function Sheet({ title, subtitle, onClose, onBack, footer, tall = false, 
           </div>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Cerrar"><span aria-hidden>×</span></button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">{children}</div>
+        <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">{children}</div>
         {footer && <div className="flex-none border-t border-line bg-surface px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-3">{footer}</div>}
       </div>
     </div>,

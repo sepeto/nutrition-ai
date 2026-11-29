@@ -85,7 +85,7 @@ function UsualPortions() {
 }
 
 const Narrow = ({ children }: { children: ReactNode }) => (
-  <div className="h-full overflow-y-auto">
+  <div className="relative h-full overflow-y-auto">
     <div className="mx-auto flex max-w-[760px] flex-col gap-3 p-4">{children}</div>
   </div>
 );

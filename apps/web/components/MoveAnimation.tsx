@@ -4,9 +4,11 @@
 // a partir de las posturas de lib/moveFrames.ts. Es de la misma familia que el visor 3D: marco oscuro con su degradado,
 // figura en azul holograma con contorno cian y los músculos que trabajan con la rampa única de intensidad (principal
 // --m3, de apoyo --m1). Botón de pausa; con «reducir movimiento» se enseñan dos posiciones fijas.
+// `MoveThumb` es la miniatura para las listas: las dos posiciones del gesto alternándose, dibujadas con trazos sueltos
+// (sin articulaciones ni fotogramas clave), para que una lista de doscientos ejercicios no pese.
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import type { MuscleId } from '@nutrition/shared';
-import { BENCH_TOP, BONES, PULL_BAR, ROPE, SAMPLES, SEAT_HIP, STAGE, moveFor, moveViewBox, sampleFrames, toFrame, type Frame, type Move } from '@/lib/moveFrames';
+import { BENCH_TOP, BONES, PULL_BAR, ROPE, SAMPLES, SEAT_HIP, STAGE, moveFor, moveViewBox, sampleFrames, toFrame, type Frame, type Move, type P, type Pose } from '@/lib/moveFrames';
 
 type Side = 'near' | 'far';
 /** Giro de cada articulación RESPECTO a su hueso padre (los grupos van anidados), más dónde está la cadera. */
@@ -192,6 +194,9 @@ function Scenery({ move }: { move: Move }) {
           <line x1={PULL_BAR[0] + 26} x2={PULL_BAR[0] + 54} y1={F - 1} y2={F - 1} strokeWidth={4} />
         </g>
       )}
+      {/* Atrezo propio del movimiento: pared, poste, respaldo, cajón (tramos) y balón o ruedas (aros). */}
+      {move.lines?.map((l, i) => <line key={`l${i}`} x1={l[0]} y1={l[1]} x2={l[2]} y2={l[3]} stroke={HOLO.prop} strokeWidth={l[4] ?? 3} strokeLinecap="round" opacity={0.7} />)}
+      {move.dots?.map((d, i) => <circle key={`d${i}`} cx={d[0]} cy={d[1]} r={d[2]} fill="none" stroke={HOLO.prop} strokeWidth={2.5} opacity={0.7} />)}
       {move.props.includes('mat') && <rect x={24} y={F} width={192} height={4.5} rx={2.2} fill={HOLO.prop} opacity={0.55} />}
       <line x1={-400} x2={STAGE.width + 400} y1={F + 0.75} y2={F + 0.75} stroke={HOLO.floor} strokeWidth={1.2} />
     </g>
@@ -243,7 +248,7 @@ export function MoveAnimation({ id, primary, secondary, cues = true, className =
           <span className="grid h-7 w-7 place-items-center rounded-full border border-[rgba(130,210,255,0.3)] bg-[rgba(10,22,38,0.62)]" aria-hidden>{paused ? '▶' : '❚❚'}</span>
         </button>
       </div>
-      {cues && (
+      {cues && move.cues.length > 0 && (
         <ol className="mt-2.5 flex flex-col gap-1.5 text-[13.5px] text-ink2">
           {move.cues.map((c, i) => (
             <li key={c} className="flex gap-2"><b className="grid h-5 w-5 flex-none place-items-center rounded-full bg-surface2 text-[11.5px] tabular-nums text-ink">{i + 1}</b><span>{c}</span></li>
@@ -251,5 +256,58 @@ export function MoveAnimation({ id, primary, secondary, cues = true, className =
         </ol>
       )}
     </div>
+  );
+}
+
+/** Una postura con trazos sueltos (miniatura): brazo y pierna de detrás, tronco y cabeza, y pierna y brazo de delante. */
+function StickPose({ pose, move }: { pose: Pose; move: Move }) {
+  const path = (pts: P[], width: number, color: string, key: string) => (
+    <polyline key={key} points={pts.map(([x, y]) => `${n(x)},${n(y)}`).join(' ')} fill="none" stroke={color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" />
+  );
+  const held = move.props.includes('plate') ? 11 : move.props.includes('dumbbell') ? 7 : move.props.includes('gloves') ? 6.5 : 0;
+  const hand = (pt: P, key: string) => held > 0 && <circle key={key} cx={n(pt[0])} cy={n(pt[1])} r={held} fill={HOLO.prop} />;
+  return (
+    <>
+      {path([pose.shoulder, pose.far.elbow, pose.far.hand], 9, HOLO.far, 'fa')}
+      {hand(pose.far.hand, 'fh')}
+      {path([pose.hip, pose.far.knee, pose.far.ankle, pose.far.toe], 12, HOLO.far, 'fl')}
+      {path([pose.hip, pose.waist, pose.shoulder], 23, HOLO.near, 't')}
+      {path([pose.shoulder, pose.head], 9, HOLO.near, 'n')}
+      <circle cx={n(pose.head[0])} cy={n(pose.head[1])} r={11} fill={HOLO.near} stroke={HOLO.line} strokeWidth={1.6} />
+      {path([pose.hip, pose.near.knee, pose.near.ankle, pose.near.toe], 12, HOLO.line, 'nl')}
+      {path([pose.shoulder, pose.near.elbow, pose.near.hand], 9, HOLO.line, 'na')}
+      {hand(pose.near.hand, 'nh')}
+    </>
+  );
+}
+
+/** Lo que necesita la miniatura de cada movimiento, calculado una sola vez. */
+const THUMBS = new Map<string, { viewBox: string; poses: [Pose, Pose] } | null>();
+function thumbOf(id: string, move: Move) {
+  let t = THUMBS.get(id);
+  if (t === undefined) {
+    const box = moveViewBox(move);
+    t = { viewBox: `${box.x} ${box.y} ${box.width} ${box.height}`, poses: [move.pose(move.still[0]), move.pose(move.still[1])] };
+    THUMBS.set(id, t);
+  }
+  return t;
+}
+
+/**
+ * Miniatura del movimiento para las filas de una lista: las dos posiciones que lo resumen, alternándose. Con «reducir
+ * movimiento» no alterna: se ve la primera y, detrás y tenue, la segunda. Decorativa (el botón que la lleva dice qué es).
+ */
+export function MoveThumb({ id, width = 54 }: { id: string | null | undefined; width?: number }) {
+  const move = moveFor(id);
+  const thumb = move && id ? thumbOf(id, move) : null;
+  if (!move || !thumb) return null;
+  return (
+    <span className="mv-thumb" style={{ width, height: (width * 3) / 4, background: MOVE_FRAME_BG }} aria-hidden="true">
+      <svg viewBox={thumb.viewBox} className="block h-full w-full">
+        <Scenery move={move} />
+        <g className="mv-f2"><StickPose pose={thumb.poses[1]} move={move} /></g>
+        <g className="mv-f1"><StickPose pose={thumb.poses[0]} move={move} /></g>
+      </svg>
+    </span>
   );
 }

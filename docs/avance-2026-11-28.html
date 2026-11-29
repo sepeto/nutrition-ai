@@ -1,0 +1,413 @@
+<meta charset="utf-8">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Avance Nutrition AI</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Avance del 22 al 28-11-2026: lo hecho por áreas, lo pendiente por estado y el camino a Android y reloj.
+   Disposición: cabecera con cifras y ritmo de la semana · rejilla de áreas · tres carriles de pendiente · escalera web → app → reloj. */
+:root {
+  --bg: #f3f6f4; --surface: #ffffff; --sunken: #e8eeeb; --line: #d5dfda;
+  --fg: #14211c; --muted: #56675f;
+  --accent: #0c6b58; --accent-soft: #d9efe8;
+  --done: #1d7a4c; --done-soft: #dcf1e4;
+  --doing: #9a5b00; --doing-soft: #fbecd0;
+  --next: #2456b8; --next-soft: #dfe8fa;
+  --later: #5d6470; --later-soft: #e6e8ec;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: Inter, "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0f1614; --surface: #17211e; --sunken: #1e2b27; --line: #2c3c36;
+  --fg: #e7efeb; --muted: #9db0a7;
+  --accent: #5fd0b4; --accent-soft: #17382f;
+  --done: #6fd39a; --done-soft: #173527;
+  --doing: #f0b95a; --doing-soft: #3a2c10;
+  --next: #8fb2ff; --next-soft: #1a2947;
+  --later: #a9b1bd; --later-soft: #262c34;
+  color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0f1614; --surface: #17211e; --sunken: #1e2b27; --line: #2c3c36;
+  --fg: #e7efeb; --muted: #9db0a7;
+  --accent: #5fd0b4; --accent-soft: #17382f;
+  --done: #6fd39a; --done-soft: #173527;
+  --doing: #f0b95a; --doing-soft: #3a2c10;
+  --next: #8fb2ff; --next-soft: #1a2947;
+  --later: #a9b1bd; --later-soft: #262c34;
+  color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font: 15px/1.55 var(--body); }
+.wrap { max-width: 1080px; margin: 0 auto; padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 44px; }
+h1, h2, h3 { font-family: var(--display); margin: 0; text-wrap: balance; line-height: 1.15; }
+h1 { font-size: clamp(28px, 5vw, 40px); font-weight: 700; letter-spacing: -0.02em; }
+h2 { font-size: 24px; font-weight: 600; letter-spacing: -0.01em; }
+h3 { font-size: 16px; font-weight: 600; }
+p { margin: 0; }
+.muted { color: var(--muted); }
+.eyebrow { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+.lead { color: var(--muted); max-width: 65ch; }
+section { display: flex; flex-direction: column; gap: 16px; }
+.head { display: flex; flex-direction: column; gap: 6px; }
+
+/* Cabecera */
+.hero { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 28px; align-items: end; }
+.hero > div { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.fig b { display: block; font: 700 30px/1 var(--display); font-variant-numeric: tabular-nums; }
+.fig span { font-size: 12.5px; color: var(--muted); }
+.rhythm { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; align-items: end; height: 112px; }
+.day { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; height: 100%; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.bar { width: 100%; background: var(--accent); border-radius: 3px 3px 0 0; min-height: 2px; }
+.bar.zero { background: var(--line); }
+.day i { font-style: normal; color: var(--fg); font-weight: 600; }
+
+/* Estado */
+.pill { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 99px; white-space: nowrap; }
+.pill.done { background: var(--done-soft); color: var(--done); }
+.pill.doing { background: var(--doing-soft); color: var(--doing); }
+.pill.next { background: var(--next-soft); color: var(--next); }
+.pill.later { background: var(--later-soft); color: var(--later); }
+.id { font: 600 11.5px/1 var(--display); color: var(--muted); letter-spacing: 0.03em; }
+
+/* Hecho por áreas */
+.areas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.area { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.area header { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.area header span { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.area ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 9px; }
+.area li { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 8px; }
+.area li::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--done); margin-top: 7px; }
+.area li b { font-weight: 600; }
+.area li small { display: block; color: var(--muted); font-size: 13px; }
+
+/* Pendiente */
+.lanes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.lane { background: var(--sunken); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.lane > header { display: flex; justify-content: space-between; align-items: center; padding: 2px 4px; }
+.task { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+.task .meta { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 12px; color: var(--muted); }
+.task p { font-size: 13.5px; color: var(--muted); }
+.yours { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
+.yours ol { margin: 10px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
+
+/* Android y reloj */
+.ladder { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.step { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.step.here { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.step .n { font: 700 12px/1 var(--display); color: var(--accent); letter-spacing: 0.06em; text-transform: uppercase; }
+.step p { font-size: 13.5px; color: var(--muted); }
+.step .gain { font-size: 13.5px; color: var(--fg); }
+.qa { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.qa > div { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.qa p, .qa li { font-size: 14px; }
+.qa ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; }
+.tablewrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+table { border-collapse: collapse; width: 100%; min-width: 620px; font-size: 13.5px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 600 12px/1.3 var(--body); letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+tr:last-child td { border-bottom: 0; }
+.reco { background: var(--accent-soft); border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 6px; }
+.reco p { max-width: 75ch; }
+footer { font-size: 12.5px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 16px; }
+
+@media (max-width: 860px) {
+  .hero, .areas, .lanes, .qa { grid-template-columns: minmax(0, 1fr); }
+  .ladder { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 480px) { .ladder { grid-template-columns: minmax(0, 1fr); } }
+</style>
+
+<div class="wrap">
+
+<div class="hero">
+  <div>
+    <span class="eyebrow">Nutrition AI · avance al 28-11-2026</span>
+    <h1>Una semana: de diario de comidas a comida, ejercicio y avisos</h1>
+    <p class="lead">Qué se ha construido desde el primer despliegue (22 de noviembre), qué está a medias y qué viene después, incluido el camino hacia una app de Android y un reloj.</p>
+    <div class="figs">
+      <div class="fig"><b>31</b><span>entregas en 7 días</span></div>
+      <div class="fig"><b>4</b><span>pestañas: Chat · Hoy · Ejercicio · Ajustes</span></div>
+      <div class="fig"><b>8</b><span>tareas abiertas en el tablero</span></div>
+    </div>
+  </div>
+  <div>
+    <span class="muted" style="font-size:12.5px">Entregas por día (commits)</span>
+    <div class="rhythm" role="img" aria-label="Commits por día: 22 de noviembre 5, día 23 5, día 24 2, día 25 0, día 26 2, día 27 0, día 28 17">
+      <div class="day"><i>5</i><div class="bar" style="height:29%"></div>22</div>
+      <div class="day"><i>5</i><div class="bar" style="height:29%"></div>23</div>
+      <div class="day"><i>2</i><div class="bar" style="height:12%"></div>24</div>
+      <div class="day"><i>0</i><div class="bar zero" style="height:2px"></div>25</div>
+      <div class="day"><i>2</i><div class="bar" style="height:12%"></div>26</div>
+      <div class="day"><i>0</i><div class="bar zero" style="height:2px"></div>27</div>
+      <div class="day"><i>17</i><div class="bar" style="height:100%"></div>28</div>
+    </div>
+  </div>
+</div>
+
+<section>
+  <div class="head">
+    <span class="eyebrow">Hecho</span>
+    <h2>Lo desarrollado, por áreas</h2>
+    <p class="lead">Todo esto está subido al repositorio. La fecha es la del día en que entró.</p>
+  </div>
+  <div class="areas">
+
+    <div class="area">
+      <header><h3>Ejercicio</h3><span>28 nov · pestaña nueva</span></header>
+      <ul>
+        <li><div><b>Catálogo, sesiones y rutina semanal</b><small>52 ejercicios con sus músculos; se apuntan por chat o desde un panel en la web.</small></div></li>
+        <li><div><b>Calorías y balance del día calculados por código</b><small>Comido, basal, movimiento y ejercicio; el objetivo sube la mitad de lo gastado.</small></div></li>
+        <li><div><b>Cuerpo 3D con la carga por músculo</b><small>Se gira y se amplía; tres intensidades; figura 2D si el móvil no puede con el 3D.</small></div></li>
+        <li><div><b>19 movimientos animados</b><small>Con las claves de técnica de cada uno.</small></div></li>
+        <li><div><b>Carga por periodo y coach de entrenamiento</b><small>7 días, semana, 30 días o mes, comparado con el periodo anterior.</small></div></li>
+        <li><div><b>Selector con iconos y buscador</b><small>Filtros con iconos y músculos como mini cuerpos.</small></div></li>
+      </ul>
+    </div>
+
+    <div class="area">
+      <header><h3>Comida y calidad de la dieta</h3><span>24 – 28 nov</span></header>
+      <ul>
+        <li><div><b>Calidad de la semana</b><small>Plantas distintas, fermentados, fruta y verdura, legumbres, pescado azul, ultraprocesados y alcohol.</small></div></li>
+        <li><div><b>Seis micronutrientes</b><small>Hierro, calcio, B12, vitamina D, potasio y magnesio frente a la referencia europea.</small></div></li>
+        <li><div><b>«Lo de siempre» con un toque</b><small>Repite una comida habitual sin llamar a ningún modelo; ración habitual por alimento.</small></div></li>
+        <li><div><b>Catálogo más rico</b><small>Fibra, azúcares, sal, ingredientes, alérgenos y grado de procesado desde Open Food Facts.</small></div></li>
+        <li><div><b>Alimentos que no están: se buscan en internet</b><small>Tres fuentes y la media la hace el código.</small></div></li>
+        <li><div><b>Gramos de fotos más fiables</b><small>Se mide el total del plato antes de repartirlo; examen con 8 fotos de referencia.</small></div></li>
+        <li><div><b>Suplementos y sueño</b><small>Se apuntan por chat y se ven en una tarjeta de Hoy.</small></div></li>
+      </ul>
+    </div>
+
+    <div class="area">
+      <header><h3>Chat, voz y cámara</h3><span>23 – 28 nov</span></header>
+      <ul>
+        <li><div><b>Notas de voz</b><small>Se transcriben en el propio servidor, sin coste por uso.</small></div></li>
+        <li><div><b>Micrófono fiable</b><small>Varias notas seguidas sin cortes y calidad de llamada medida.</small></div></li>
+        <li><div><b>Foto siempre analizada</b><small>El texto que la acompaña cuenta como aclaración, no la sustituye.</small></div></li>
+        <li><div><b>Cámara en Android</b><small>Menú «Hacer foto» y «Galería».</small></div></li>
+        <li><div><b>Recuperación tras cortes de red</b><small>Al volver a la app retoma lo que estaba en marcha.</small></div></li>
+      </ul>
+    </div>
+
+    <div class="area">
+      <header><h3>App en el móvil</h3><span>28 nov</span></header>
+      <ul>
+        <li><div><b>Instalable, con icono propio</b><small>Desde Ajustes → Avisos y app.</small></div></li>
+        <li><div><b>Lectura sin conexión</b><small>Lo último visto se puede consultar sin red.</small></div></li>
+        <li><div><b>Avisos al móvil</b><small>Objetivo de kcal superado y desayuno, comida o cena sin apuntar. Uno de cada tipo por día.</small></div></li>
+        <li><div><b>Pestaña Ajustes</b><small>Ficha, rutina, habituales y, para el administrador, Modelos y Monitor.</small></div></li>
+      </ul>
+    </div>
+
+    <div class="area">
+      <header><h3>Agentes y control de calidad</h3><span>22 – 28 nov</span></header>
+      <ul>
+        <li><div><b>Juez externo con Claude Code</b><small>Puntúa ejecuciones de producción por suscripción, sin gastar API. <span class="id">NUT-008</span></small></div></li>
+        <li><div><b>Contexto limpio para los agentes</b><small>Cada agente recibe solo lo suyo. <span class="id">NUT-009</span></small></div></li>
+        <li><div><b>Reglas aprendidas por alcance</b><small>Ficha de usuario y objetivo sugerido.</small></div></li>
+        <li><div><b>Pestaña Evaluaciones y logs de punta a punta</b><small>Se puede seguir un mensaje del móvil a la base de datos.</small></div></li>
+        <li><div><b>Tests de contrato</b><small>Agentes, funcionamiento sin conexión y emisor de avisos.</small></div></li>
+      </ul>
+    </div>
+
+    <div class="area">
+      <header><h3>Coste y operación</h3><span>22 – 28 nov</span></header>
+      <ul>
+        <li><div><b>Producción en Oracle con login</b><small>Varios usuarios, Docker y HTTPS.</small></div></li>
+        <li><div><b>Tope de 1 $ por persona y día</b><small>A la mitad se dejan de lanzar jueces.</small></div></li>
+        <li><div><b>Jueces por muestreo</b><small>15 % de los turnos y meta-juez al 5 %; las fotos ya no se juzgan siempre.</small></div></li>
+        <li><div><b>Copias completas</b><small>Base de datos, fotos y reglas; copia semanal automática al portátil.</small></div></li>
+        <li><div><b>Mini Jira del proyecto</b><small>Tareas ordenadas por valor y tablero kanban.</small></div></li>
+      </ul>
+    </div>
+
+  </div>
+</section>
+
+<section>
+  <div class="head">
+    <span class="eyebrow">Pendiente</span>
+    <h2>Lo que está a medias y lo que viene</h2>
+    <p class="lead">Las tareas con código NUT salen del tablero y van ordenadas por RICE (alcance × impacto × confianza ÷ esfuerzo). El resto sale de los informes del 28.</p>
+  </div>
+  <div class="lanes">
+
+    <div class="lane">
+      <header><h3>En marcha</h3><span class="pill doing">3</span></header>
+      <div class="task">
+        <h3>Del músculo tocado a sus mejores ejercicios</h3>
+        <p>Tocas un músculo en el cuerpo y ves qué ejercicios lo trabajan mejor. Programado, sin subir todavía.</p>
+        <div class="meta"><span class="pill doing">sin subir</span><span>19 ficheros</span></div>
+      </div>
+      <div class="task">
+        <h3>Gasto real frente a gasto apuntado</h3>
+        <p>La app decía 5 $ y Anthropic 10 $. Cuatro fugas de apunte cerradas; falta subirlo.</p>
+        <div class="meta"><span class="pill doing">sin subir</span></div>
+      </div>
+      <div class="task">
+        <h3>Revisión tras 3,5 días de uso real</h3>
+        <p>Ocho bloques: foto y texto, caja de texto, red, alimentos por web, gráficas apiladas… La mayoría ya entró; falta cerrarla.</p>
+        <div class="meta"><span class="id">NUT-010</span><span>RICE 16</span><span>1-2 días</span></div>
+      </div>
+    </div>
+
+    <div class="lane">
+      <header><h3>Siguiente</h3><span class="pill next">2</span></header>
+      <div class="task">
+        <h3>Food Vision en Sonnet, el resto en Haiku</h3>
+        <p>Mejor modelo solo donde más se nota: al mirar la foto. Es un cambio de ajuste.</p>
+        <div class="meta"><span class="id">NUT-002</span><span>RICE 80</span><span>menos de 1 h</span></div>
+      </div>
+      <div class="task">
+        <h3>Fotos de referencia pesadas en báscula</h3>
+        <p>15-20 platos reales pesados, para medir de verdad cuánto falla la estimación de gramos. Las fotos las haces tú.</p>
+        <div class="meta"><span class="id">NUT-001</span><span>RICE 32</span><span>medio día</span></div>
+      </div>
+    </div>
+
+    <div class="lane">
+      <header><h3>Más adelante</h3><span class="pill later">8</span></header>
+      <div class="task">
+        <h3>Regla de aceite y de dudas en fotos</h3>
+        <p>Mínimo de aceite en salteados y fritos; preguntar antes de elegir entre dos alimentos parecidos.</p>
+        <div class="meta"><span class="id">NUT-003</span><span>RICE 24</span></div>
+      </div>
+      <div class="task">
+        <h3>Búsqueda en lote en el catálogo</h3>
+        <p>Buscar todos los alimentos de un plato de una vez: respuestas más rápidas.</p>
+        <div class="meta"><span class="id">NUT-004</span><span>RICE 21</span></div>
+      </div>
+      <div class="task">
+        <h3>Atajo para fotos</h3>
+        <p>Menos saltos entre agentes. Ataca los 35 s que tarda hoy un mensaje con foto.</p>
+        <div class="meta"><span class="id">NUT-005</span><span>RICE 8</span></div>
+      </div>
+      <div class="task">
+        <h3>Limpieza del orquestador</h3>
+        <p>Quitar subagentes que no usa y agrupar herramientas poco usadas.</p>
+        <div class="meta"><span class="id">NUT-007</span><span class="id">NUT-006</span></div>
+      </div>
+      <div class="task">
+        <h3>Que el juez vea el trabajo del coach</h3>
+        <p>Hoy puntúa con un 2 los turnos bien delegados porque no ve las herramientas del subagente.</p>
+        <div class="meta"><span>informe de costes</span></div>
+      </div>
+      <div class="task">
+        <h3>Más movimientos animados</h3>
+        <p>19 de 52 ejercicios tienen animación.</p>
+        <div class="meta"><span>guía de ejercicio</span></div>
+      </div>
+      <div class="task">
+        <h3>Progresión de cargas</h3>
+        <p>Ver si subes de peso o repeticiones en cada ejercicio a lo largo de las semanas.</p>
+        <div class="meta"><span>guía de ejercicio</span></div>
+      </div>
+      <div class="task">
+        <h3>App de Android y reloj</h3>
+        <p>Aparcado por falta de disco. Detalle en el apartado siguiente.</p>
+        <div class="meta"><span>plan de Android</span></div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="yours">
+    <h3>Decisiones que dependen de ti</h3>
+    <ol>
+      <li><b>Repositorio remoto privado.</b> El código solo vive en el portátil y en el servidor; falta una URL donde subirlo.</li>
+      <li><b>Una clave de API por entorno.</b> Para que la consola de Anthropic separe pruebas de producción.</li>
+      <li><b>Probar un aviso en tu móvil.</b> Los avisos pasan los tests, pero nadie ha visto llegar uno a un teléfono real.</li>
+      <li><b>Cuánto ejercicio se devuelve al objetivo.</b> Hoy es el 50 % fijo; la propuesta es que se elija en Ajustes.</li>
+    </ol>
+  </div>
+</section>
+
+<section>
+  <div class="head">
+    <span class="eyebrow">Horizonte</span>
+    <h2>De la web a una app de Android con reloj</h2>
+    <p class="lead">Cuatro escalones. Cada uno se apoya en el anterior y solo los dos últimos dan acceso a datos de salud.</p>
+  </div>
+
+  <div class="ladder">
+    <div class="step">
+      <span class="n">1 · Web en Chrome</span>
+      <h3>Abrir la dirección</h3>
+      <p class="gain">Cámara, micrófono y avisos en Android.</p>
+      <p>En iPhone, sin avisos.</p>
+    </div>
+    <div class="step here">
+      <span class="n">2 · PWA instalada · estás aquí</span>
+      <h3>«Instalar app»</h3>
+      <p class="gain">Icono propio, pantalla completa, lectura sin conexión, avisos más fiables.</p>
+      <p>Sigue siendo el navegador: no lee pasos, pulso ni sueño.</p>
+    </div>
+    <div class="step">
+      <span class="n">3 · Contenedor de PWA</span>
+      <h3>TWA (Bubblewrap, PWABuilder)</h3>
+      <p class="gain">Un APK que se puede publicar en Google Play.</p>
+      <p>Por dentro es Chrome: no añade ningún sensor.</p>
+    </div>
+    <div class="step">
+      <span class="n">4 · Envoltorio nativo</span>
+      <h3>Capacitor</h3>
+      <p class="gain">Health Connect, Bluetooth, avisos nativos, tareas en segundo plano.</p>
+      <p>Es el que ya eligió el plan de Android. Pide instalar Android Studio (~20 GB).</p>
+    </div>
+  </div>
+
+  <div class="qa">
+    <div>
+      <h3>¿Hay que instalar la PWA para recibir avisos?</h3>
+      <ul>
+        <li><b>Android con Chrome:</b> no. Basta activar los avisos en Ajustes → Avisos y app y aceptar el permiso. Llegan aunque la pestaña esté cerrada.</li>
+        <li><b>iPhone:</b> sí. Solo funcionan con la app añadida a la pantalla de inicio.</li>
+        <li><b>Aun así, instálala:</b> los avisos salen con el nombre y el icono de la app, y Android no la trata como una web poco visitada a la que puede retirar el permiso.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>¿Qué falta para una app «de verdad»?</h3>
+      <ul>
+        <li>Liberar disco e instalar Android Studio.</li>
+        <li>Crear el proyecto Capacitor apuntando al servidor, que ya tiene HTTPS y login.</li>
+        <li>Probar en emulador y en el móvil por USB.</li>
+        <li>Firmar el APK. Publicar en Google Play es opcional; para uso propio se instala a mano.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>¿Ayuda a conectar un reloj?</h3>
+      <p>Sí, pero no hablando con el reloj. El reloj vuelca sus datos en <b>Health Connect</b>, el almacén de salud de Android, y la app los lee de ahí: pulso, pasos, sueño y entrenos. Una web no puede leer Health Connect; una app con Capacitor sí.</p>
+    </div>
+    <div>
+      <h3>¿Qué ganaría la app?</h3>
+      <ul>
+        <li>Calorías de ejercicio con pulso real, en vez de la fórmula orientativa.</li>
+        <li>Sueño y pasos sin apuntarlos.</li>
+        <li>Entrenos del reloj convertidos en sesiones automáticamente.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="tablewrap">
+    <table>
+      <tr><th>Reloj o pulsera</th><th>Camino con app nativa</th><th>Camino sin app, desde el servidor</th><th>Dificultad</th></tr>
+      <tr><td>Pixel Watch, Galaxy Watch, Fitbit</td><td>Health Connect</td><td>API web de Fitbit</td><td>Media</td></tr>
+      <tr><td>Garmin</td><td>Health Connect, vía Garmin Connect</td><td>API propia, solo con aprobación como empresa. Alternativa: Strava</td><td>Media con app · alta sin ella</td></tr>
+      <tr><td>Xiaomi, Amazfit</td><td>Health Connect, vía su app</td><td>Sin API abierta fiable</td><td>Media</td></tr>
+      <tr><td>Polar, Withings, Oura</td><td>Health Connect</td><td>API abierta de cada marca</td><td>Baja-media</td></tr>
+      <tr><td>Apple Watch</td><td>No en Android: pide app de iPhone y un Mac</td><td>No hay</td><td>Alta</td></tr>
+    </table>
+  </div>
+
+  <div class="reco">
+    <h3>Recomendación</h3>
+    <p>Hoy: instala la PWA y prueba un aviso real; no hace falta nada más para los avisos. Para el reloj, el paso útil es Capacitor con lectura de Health Connect: unos días de trabajo una vez instalado Android Studio, y sirve para casi cualquier reloj con Android. Si tus entrenos ya van a Strava, leerlos desde el servidor es más corto y no pide app. El contenedor TWA solo compensa si quieres estar en Google Play.</p>
+    <p class="muted">Lo que cada marca vuelca en Health Connect cambia con el tiempo: conviene comprobarlo con tu modelo concreto antes de empezar.</p>
+  </div>
+</section>
+
+<footer>
+  Fuentes: historial de git (31 commits, 22 a 28-11-2026), tablero de tareas, informe de tests y costes del 28-11, guía de ejercicio y plan de Android. Los cambios «sin subir» son los que hay en el portátil sin commit a fecha de hoy.
+</footer>
+
+</div>

@@ -12,6 +12,7 @@ import { LOAD_PERIOD_LABEL, LOAD_PERIODS, MUSCLE_LABEL, MUSCLES, type ExerciseDa
 import { fetcher, sendExercise } from '@/lib/api';
 import { newClientId } from '@/lib/clientLog';
 import { PERIOD_WHEN, amountText, dayPhrase, effectiveToday, kcalText, lateNightNote, loadText, setsDelta, setsText, toEntryInput, weekBarScale, weekdayName, workedText } from '@/lib/exerciseLogic';
+import { bodyHeightInFrame, frameHeightForBody } from '@/lib/body3d/logic';
 import { addDays, dayNumber, int, longDate, nowMinutesIn, shortDate, weekdayLetter } from '@/lib/format';
 import { useCatalog, useRecents } from '@/lib/useCatalog';
 import { friendlyError } from '@/lib/usePreview';
@@ -23,6 +24,7 @@ import { hasPartDiagram } from './PartDiagram';
 import { StretchToday } from './StretchToday';
 import { LevelDot } from './MuscleMap';
 import { RoutineEditor } from './RoutineEditor';
+import { useBackLayer } from '@/lib/nav';
 import { Sheet } from './Sheet';
 import { toast, toastError } from './Toast';
 import { WeightNudge } from './WeightNudge';
@@ -231,6 +233,8 @@ export function ExerciseView() {
     try { localStorage.setItem('exercise.period', p); } catch { /* da igual */ }
   };
   const [muscle, setMuscle] = useState<MuscleId | null>(null);
+  // El músculo tocado cuenta como un paso: «atrás» lo suelta en vez de salir de la pestaña.
+  useBackLayer(muscle !== null, () => setMuscle(null));
   const [adding, setAdding] = useState<Adding | null>(null);
   // Parte del músculo que se está mirando: la comparten la tarjeta y el detalle desplegable. Si es de otro músculo, se ignora.
   const [part, setPart] = useState<MusclePartId | null>(null);
@@ -288,7 +292,14 @@ export function ExerciseView() {
   // El visor cabe casi entero en la primera pantalla con la fecha, las kcal y el botón; en escritorio aprovecha la
   // columna. Lleva un 15 % más de alto (pedido por el usuario: el cuerpo se veía pequeño), a costa de que el botón
   // de guardar quede algo más abajo.
-  const viewer = Math.round(1.15 * (viewport.wide ? Math.min(560, Math.max(360, viewport.height - 400)) : Math.min(430, Math.max(260, viewport.height - 520))));
+  // El cuerpo 3D y la figura plana se ven igual de grandes (pedido por el usuario): dentro del visor, la leyenda y los
+  // botones le quitan sitio al cuerpo, así que el visor crece hasta que su cuerpo mida al menos lo que la figura plana
+  // (300 px), y la plana toma el alto con el que se dibuja el cuerpo 3D.
+  const viewer = Math.round(Math.max(
+    frameHeightForBody(300),
+    1.15 * (viewport.wide ? Math.min(560, Math.max(360, viewport.height - 400)) : Math.min(430, Math.max(260, viewport.height - 520))),
+  ));
+  const flatSize = Math.round(bodyHeightInFrame(viewer));
 
   const saveSession = {
     label: isToday ? 'Guardar sesión' : `Guardar en ${phrase}`,
@@ -321,7 +332,7 @@ export function ExerciseView() {
 
   return (
     <div className="ex-scope flex h-full flex-col">
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="relative min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-[760px] flex-col gap-3 p-4 pb-5 lg:max-w-[1120px]">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between sm:gap-3">
             <div className="min-w-0">
@@ -363,7 +374,7 @@ export function ExerciseView() {
                   tocables; la figura plana, sin 3D, pone encima su dibujo ampliado. Tocar una cambia los ejercicios de abajo. */}
               <BodyFigure levels={showWeek ? week.levels : day.levels} selected={muscle}
                 onSelect={(m) => { if (m !== null && muscle === m && hasPartDiagram(m) && !zoomed) { setZoomed(true); return; } setZoomed(true); setMuscle(m === null || muscle === m ? null : m); }}
-                size={Math.min(300, viewer)} viewer={viewer} scope={showWeek ? 'week' : 'day'} period={showWeek ? { weeks: Math.max(1, week.days / 7), when } : undefined}
+                size={flatSize} viewer={viewer} scope={showWeek ? 'week' : 'day'} period={showWeek ? { weeks: Math.max(1, week.days / 7), when } : undefined}
                 parts={selectedParts} part={part} onPart={setPart}
                 flatZoom={selected && zoomed && hasPartDiagram(selected.muscle) ? <MuscleZoom key={selected.muscle} load={selected} part={part} onPart={setPart} onClose={() => setZoomed(false)} /> : null} />
 

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { MUSCLES, MUSCLE_LABEL } from '@nutrition/shared';
 import { LOFTS, PATCHES } from '../lib/body3d/anatomy';
 import {
-  ariaSummary, CAMERA_LIMITS, clampOrbit, fitRadius, focusAzimuth, focusView, FOV_DEG, fullLevels, hexToRgb, homeView, isTap,
+  ariaSummary, bodyHeightInFrame, CAMERA_LIMITS, clampOrbit, frameHeightForBody, VIEWER_INSETS, fitRadius, focusAzimuth, focusView, FOV_DEG, fullLevels, hexToRgb, homeView, isTap,
   labelText, lerpOrbit, LEVEL_RAMP, LEVEL_WORD, levelColor, levelContour, levelGlow, levelSwell, MUSCLE_AZIMUTH, normalizeLevel,
   ONE_SIDED, parseCssColor, rampFromTokens, shortestAngle, SKIN_RGB, START_AZIMUTH,
 } from '../lib/body3d/logic';
@@ -92,6 +92,17 @@ describe('cámara', () => {
   it('el encuadre completo se aleja en visores estrechos para que quepa el ancho', () => {
     expect(homeView(0.45).radius).toBeGreaterThan(homeView(1.6).radius);
     expect(fitRadius(1, 0.5, 2)).toBeCloseTo(1 / Math.tan((15 * Math.PI) / 180), 6);
+  });
+
+  it('el cuerpo 3D y la figura plana miden lo mismo: el alto del visor sale del alto de cuerpo que se quiere', () => {
+    const t = Math.tan((FOV_DEG * Math.PI) / 360);
+    const frame = frameHeightForBody(300);
+    expect(bodyHeightInFrame(frame)).toBeCloseTo(300, 6);
+    // Lo mismo, medido con la cámara de verdad: 1,8 m de cuerpo en un visor de móvil (330 px de ancho) con su cromo.
+    const view = homeView(330 / frame, 0, { top: VIEWER_INSETS.full.top / frame, bottom: VIEWER_INSETS.full.bottom / frame });
+    expect((1.8 / (2 * view.radius * t)) * frame).toBeCloseTo(300, 4);
+    // El visor compacto casi no tiene cromo: el cuerpo ocupa casi todo su alto.
+    expect(bodyHeightInFrame(240, VIEWER_INSETS.compact)).toBeGreaterThan(210);
   });
 
   it('el encuadre deja libres las franjas del cromo: los pies quedan por encima de la barra de botones', () => {

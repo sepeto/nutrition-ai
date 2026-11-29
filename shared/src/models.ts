@@ -41,7 +41,8 @@ export interface TokenUsage {
 }
 
 export function estimateCostUsd(model: string, u: TokenUsage): number {
-  const m = MODELS.find((x) => x.id === model);
+  // La API puede devolver el id con fecha (`claude-haiku-5-5-2026…`): también cuenta.
+  const m = MODELS.find((x) => model === x.id || model.startsWith(`${x.id}-`));
   if (!m) return 0;
   return (u.inputTokens * m.input + u.outputTokens * m.output + u.cacheReadTokens * m.cacheRead + u.cacheWriteTokens * m.cacheWrite) / 1e6;
 }

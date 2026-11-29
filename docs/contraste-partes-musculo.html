@@ -1,0 +1,156 @@
+<!doctype html>
+<!-- Contraste de las partes de cada músculo (dibujo de partShapes.ts y reparto 3D de PART_BANDS) con fuentes de anatomía, para decidir qué corregir. Informe del 29-11-2026; no se ejecuta. -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contraste de partes del músculo</title>
+<style>
+  :root { --bg:#f6f5f1; --card:#fff; --ink:#1c1b19; --ink2:#5d5a54; --line:#e2dfd7; --a:#c8553d; --b:#e39a4c; --c:#f1d08a; --stroke:#7a2f20;
+    --ok:#1f7a4d; --okbg:#e4f3ea; --warn:#9a5b00; --warnbg:#fbeed6; --bad:#a3312b; --badbg:#f8e3e1; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#151412; --card:#1f1e1b; --ink:#f0eee9; --ink2:#a9a59c; --line:#34322d; --a:#d9664d; --b:#c9853d; --c:#9c8444; --stroke:#f3c9bd;
+    --ok:#6fd09b; --okbg:#173325; --warn:#f0b65a; --warnbg:#3a2c12; --bad:#f08f88; --badbg:#3d1b19; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width:880px; margin:0 auto; padding:28px 16px 56px; }
+  h1 { font-size:25px; line-height:1.2; margin:0 0 8px; }
+  h2 { font-size:19px; margin:36px 0 6px; }
+  p { margin:0 0 10px; } .sub { color:var(--ink2); font-size:14px; }
+  .tag { display:inline-block; font-size:12px; font-weight:700; border-radius:999px; padding:1px 9px; vertical-align:middle; margin-left:6px; }
+  .ok { color:var(--ok); background:var(--okbg); } .warn { color:var(--warn); background:var(--warnbg); } .bad { color:var(--bad); background:var(--badbg); }
+  .pair { display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:10px; margin:10px 0; }
+  figure { margin:0; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px; }
+  figcaption { font-size:13px; font-weight:700; margin-bottom:4px; }
+  svg { width:100%; height:auto; display:block; }
+  svg path { stroke:var(--stroke); stroke-width:.8; stroke-linejoin:round; }
+  .pa { fill:var(--a); } .pb { fill:var(--b); } .pc { fill:var(--c); } .deep { fill:var(--a); fill-opacity:.55; stroke-dasharray:3 2; }
+  svg text { font:700 8px system-ui,sans-serif; fill:var(--ink); text-anchor:middle; stroke:none; }
+  .scroll { overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; min-width:560px; font-size:14px; background:var(--card); border:1px solid var(--line); border-radius:14px; }
+  th,td { text-align:left; padding:8px 10px; border-top:1px solid var(--line); vertical-align:top; }
+  tr:first-child th { border-top:0; } th { font-size:13px; color:var(--ink2); }
+  td.n { font-variant-numeric:tabular-nums; white-space:nowrap; }
+  ul { margin:6px 0 10px; padding-left:20px; } li { margin-bottom:4px; }
+  code { font:13px ui-monospace,Consolas,monospace; background:var(--line); border-radius:5px; padding:1px 5px; overflow-wrap:anywhere; }
+  a { color:inherit; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Tres músculos tienen las partes mal repartidas: pecho, trapecio y glúteos. Los otros tres valen con retoques.</h1>
+  <p class="sub">He comparado el dibujo ampliado (<code>partShapes.ts</code>) y el reparto sobre el cuerpo 3D (<code>PART_BANDS</code>) con atlas y estudios de disección. Los porcentajes del 3D salen de leer la fórmula, no de mirar el modelo en pantalla. Las «propuestas» son dibujos míos para discutir; no he cambiado nada en la app.</p>
+
+  <div class="scroll">
+  <table>
+    <tr><th>Músculo</th><th>Qué falla</th><th>Veredicto</th></tr>
+    <tr><td><b>Pecho</b></td><td>La parte superior ocupa el 30 % del esternón; en realidad nace de la clavícula y en el esternón casi no tiene altura.</td><td><span class="tag bad">Corregir</span></td></tr>
+    <tr><td><b>Trapecio</b></td><td>En el 3D la parte inferior ocupa la mitad de la columna; le corresponden unos dos tercios.</td><td><span class="tag bad">Corregir</span></td></tr>
+    <tr><td><b>Glúteos</b></td><td>El menor es profundo y no se ve en superficie, pero en el borde de fuera ocupa más que el medio.</td><td><span class="tag bad">Corregir</span></td></tr>
+    <tr><td><b>Abdominales</b></td><td>El corte por el ombligo está bien en el 3D; en el dibujo las dos mitades salen casi iguales. El borde con los oblicuos es recto y debería ser curvo.</td><td><span class="tag warn">Retocar</span></td></tr>
+    <tr><td><b>Hombros</b></td><td>Los tres haces están donde toca. El del medio sale algo estrecho.</td><td><span class="tag ok">Vale</span></td></tr>
+    <tr><td><b>Cuello</b></td><td>Son franjas rectas; es una convención, no anatomía. Sirve para lo que se usa.</td><td><span class="tag ok">Vale</span></td></tr>
+  </table>
+  </div>
+
+  <h2>Pecho <span class="tag bad">Corregir</span></h2>
+  <p>El pectoral tiene una cabeza clavicular, que nace de la mitad interna de la clavícula, y una esternocostal, que ocupa todo el esternón y los cartílagos de las costillas 1 a 6. La parte abdominal es la más pequeña y a veces ni existe. Todas se juntan en el húmero.</p>
+  <ul>
+    <li><b>Ahora, en el esternón:</b> inferior 40 %, medio 31 %, superior 30 %.</li>
+    <li><b>Según las fuentes:</b> la superior arranca en la esquina de arriba (la unión con la clavícula) y se ensancha hacia la axila. El límite entre superior y medio es una diagonal, no una franja.</li>
+    <li><b>El punto donde se juntan</b> está puesto al 55 % de la altura del pectoral. La axila queda más arriba; habría que subirlo.</li>
+    <li>«Inferior» en el gimnasio es más que la parte abdominal del atlas: incluye las fibras bajas del esternón. Un 25 % de la altura es defendible; el 40 % actual es mucho.</li>
+  </ul>
+  <div class="pair">
+    <figure><figcaption>Ahora</figcaption>
+      <svg viewBox="0 0 220 112" role="img" aria-label="Pecho, reparto actual en tres franjas parecidas">
+        <path class="pc" d="M112,14 L186,18 Q202,26 207,46 L112,40 Z"/><path class="pb" d="M112,43 L207,49 Q208,53 205,56 L112,70 Z"/><path class="pa" d="M112,73 L204,59 Q190,92 150,98 Q125,100 112,94 Z"/>
+        <path class="pc" d="M108,14 L34,18 Q18,26 13,46 L108,40 Z"/><path class="pb" d="M108,43 L13,49 Q12,53 15,56 L108,70 Z"/><path class="pa" d="M108,73 L16,59 Q30,92 70,98 Q95,100 108,94 Z"/>
+        <text x="152" y="33">Superior</text><text x="148" y="60">Medio</text><text x="148" y="87">Inferior</text>
+      </svg></figure>
+    <figure><figcaption>Propuesta</figcaption>
+      <svg viewBox="0 0 220 112" role="img" aria-label="Pecho, propuesta: la parte superior es una cuña que nace en la clavícula">
+        <path class="pc" d="M112,14 L186,18 Q202,26 207,43 L112,21 Z"/><path class="pb" d="M112,24 L207,46 Q208,53 205,57 L112,74 Z"/><path class="pa" d="M112,77 L204,60 Q190,92 150,98 Q125,100 112,94 Z"/>
+        <path class="pc" d="M108,14 L34,18 Q18,26 13,43 L108,21 Z"/><path class="pb" d="M108,24 L13,46 Q12,53 15,57 L108,74 Z"/><path class="pa" d="M108,77 L16,60 Q30,92 70,98 Q95,100 108,94 Z"/>
+        <text x="168" y="30">Superior</text><text x="150" y="54">Medio</text><text x="148" y="88">Inferior</text>
+      </svg></figure>
+  </div>
+
+  <h2>Trapecio <span class="tag bad">Corregir</span></h2>
+  <p>Los atlas lo parten así a lo largo de la columna: la parte de arriba va del cráneo a C7, la del medio de C7 a T3 o T4, y la de abajo de T4 a T12. La de abajo se inserta en la mitad interna de la espina del omóplato, no en la punta del hombro.</p>
+  <ul>
+    <li><b>En el 3D</b> la subida a la nuca ya cuenta como cuello, así que el trapecio empieza en la base del cuello. De ahí a T12 casi todo es parte inferior: unos dos tercios. Ahora tiene la mitad, el medio un 30 % y el superior un 20 %.</li>
+    <li><b>Propuesta para el 3D:</b> inferior cerca del 68 %, medio 25 % y superior solo la cresta que va al hombro.</li>
+    <li><b>En el dibujo</b> (que sí incluye la nuca) el fallo es menor: el superior está algo grande y el inferior algo corto.</li>
+    <li>Las fuentes no coinciden en dónde acaba el medio (T3 o T4): el corte exacto es discutible.</li>
+  </ul>
+  <div class="pair">
+    <figure><figcaption>Ahora</figcaption>
+      <svg viewBox="0 0 220 112" role="img" aria-label="Trapecio, reparto actual">
+        <path class="pc" d="M112,4 Q124,24 200,30 L198,46 L112,44 Z"/><path class="pb" d="M112,47 L198,49 Q190,62 168,64 L112,62 Z"/><path class="pa" d="M112,65 L166,67 Q140,84 112,108 Z"/>
+        <path class="pc" d="M108,4 Q96,24 20,30 L22,46 L108,44 Z"/><path class="pb" d="M108,47 L22,49 Q30,62 52,64 L108,62 Z"/><path class="pa" d="M108,65 L54,67 Q80,84 108,108 Z"/>
+        <text x="152" y="40">Superior</text><text x="146" y="58">Medio</text><text x="130" y="78">Inferior</text>
+      </svg></figure>
+    <figure><figcaption>Propuesta</figcaption>
+      <svg viewBox="0 0 220 112" role="img" aria-label="Trapecio, propuesta: inferior más largo y con el vértice en el omóplato">
+        <path class="pc" d="M112,4 Q124,22 200,30 L198,40 L112,35 Z"/><path class="pb" d="M112,38 L198,43 Q192,54 160,54 L112,50 Z"/><path class="pa" d="M112,53 L158,57 Q138,80 112,108 Z"/>
+        <path class="pc" d="M108,4 Q96,22 20,30 L22,40 L108,35 Z"/><path class="pb" d="M108,38 L22,43 Q28,54 60,54 L108,50 Z"/><path class="pa" d="M108,53 L62,57 Q82,80 108,108 Z"/>
+        <text x="156" y="35">Superior</text><text x="148" y="49">Medio</text><text x="128" y="70">Inferior</text>
+      </svg></figure>
+  </div>
+
+  <h2>Glúteos <span class="tag bad">Corregir</span></h2>
+  <p>De fuera adentro van el mayor, el medio y el menor. El mayor solo tapa el tercio de atrás del medio; el resto del medio queda bajo la piel, arriba y hacia fuera. El menor está entero debajo del medio: en superficie no se ve.</p>
+  <ul>
+    <li><b>Ahora:</b> el menor tiene zona propia en el borde de fuera, y ahí ocupa más que el medio (el medio queda en una tira entre el 55 % y el 64 % de la altura).</li>
+    <li><b>Propuesta:</b> el medio como abanico grande arriba y fuera, sin llegar a la línea media. El menor, una zona pequeña dentro del medio, con otro trazo y la palabra «profundo».</li>
+    <li>La diagonal del borde del mayor (alto junto al sacro, bajo hacia fuera) sí está bien.</li>
+  </ul>
+  <div class="pair">
+    <figure><figcaption>Ahora</figcaption>
+      <svg viewBox="0 0 220 112" role="img" aria-label="Glúteos, reparto actual">
+        <path class="pc" d="M116,34 Q150,36 188,60 Q192,84 160,98 Q130,104 114,92 Z"/><path class="pb" d="M118,18 Q138,10 154,13 L185,54 Q150,30 117,31 Z"/><path class="pa" d="M158,14 Q198,22 192,57 L188,55 Z"/>
+        <path class="pc" d="M104,34 Q70,36 32,60 Q28,84 60,98 Q90,104 106,92 Z"/><path class="pb" d="M102,18 Q82,10 66,13 L35,54 Q70,30 103,31 Z"/><path class="pa" d="M62,14 Q22,22 28,57 L32,55 Z"/>
+        <text x="146" y="78">Mayor</text><text x="143" y="26">Medio</text><text x="184" y="36">Menor</text>
+      </svg></figure>
+    <figure><figcaption>Propuesta</figcaption>
+      <svg viewBox="0 0 220 112" role="img" aria-label="Glúteos, propuesta: medio grande arriba y fuera, menor pequeño dentro y marcado como profundo">
+        <path class="pc" d="M116,30 Q150,34 188,60 Q192,84 160,98 Q130,104 114,92 Z"/><path class="pb" d="M128,24 Q150,6 184,16 Q198,32 192,57 Q162,32 126,29 Z"/><path class="deep" d="M166,20 Q190,24 189,48 Q178,34 164,30 Z"/>
+        <path class="pc" d="M104,30 Q70,34 32,60 Q28,84 60,98 Q90,104 106,92 Z"/><path class="pb" d="M92,24 Q70,6 36,16 Q22,32 28,57 Q58,32 94,29 Z"/><path class="deep" d="M54,20 Q30,24 31,48 Q42,34 56,30 Z"/>
+        <text x="146" y="78">Mayor</text><text x="146" y="22">Medio</text><text x="178" y="32">Menor</text>
+      </svg></figure>
+  </div>
+
+  <h2>Abdominales <span class="tag warn">Retocar</span></h2>
+  <ul>
+    <li>El recto tiene tres bandas tendinosas: en la punta del esternón, en el ombligo y a medio camino. Partirlo por el ombligo es correcto. En el 3D el corte cae al 42 % desde abajo, que cuadra con el modelo.</li>
+    <li>En el dibujo las dos mitades miden casi lo mismo; la de arriba debería ser cerca del 58 %.</li>
+    <li>El borde del recto es una curva (de la costilla 9 al pubis: ancho arriba, estrecho abajo). En el 3D es un corte recto, y una tira del oblicuo se pinta como recto.</li>
+    <li>Que «superior» e «inferior» no se aíslan ya lo dice el texto de la app; está bien dicho.</li>
+  </ul>
+
+  <h2>Hombros <span class="tag ok">Vale</span></h2>
+  <ul>
+    <li>Delante nace del tercio externo de la clavícula, el lado del acromion y detrás de la espina del omóplato. El orden y la forma en abanico hacia el brazo coinciden.</li>
+    <li>El haz del lado ocupa un 28 % del ancho arriba. Podría subir a un tercio. No he encontrado una cifra fiable del tamaño de cada haz: las fuentes se contradicen.</li>
+  </ul>
+
+  <h2>Cuello <span class="tag ok">Vale</span></h2>
+  <ul>
+    <li>Delante, lados y detrás son grupos de función (flexores, inclinadores, extensores), no músculos con borde claro. Tres franjas valen.</li>
+    <li>La mejora posible es que el corte entre delante y lados siga la diagonal del esternocleidomastoideo. Es cosmética.</li>
+  </ul>
+
+  <h2>Una mejora que arregla varias a la vez</h2>
+  <p>El modelo 3D ya tiene piezas separadas para algunas partes: los tres haces del deltoides, el glúteo mayor y el medio, el recto y el oblicuo. Hoy la parte se decide con una fórmula sobre la caja del músculo, que puede no coincidir con el borde de esas piezas. Decidirla por la pieza donde existe daría bordes exactos en hombros, glúteos y oblicuos, y dejaría la fórmula solo para pecho y trapecio. No lo he comprobado en pantalla.</p>
+
+  <h2>Fuentes</h2>
+  <ul class="sub">
+    <li>Pecho: <a href="https://www.kenhub.com/en/library/anatomy/major-pectoralis-muscle">Kenhub</a>, <a href="https://en.wikipedia.org/wiki/Pectoralis_major">Wikipedia</a>, <a href="https://rad.washington.edu/muscle-atlas/pectoralis-major">Muscle Atlas (Univ. Washington)</a>, <a href="https://zendy.io/title/10.1002/ca.20784">Fung et al. 2009</a> (cabeza clavicular uniforme, esternal en 6-7 segmentos).</li>
+    <li>Trapecio: <a href="https://www.kenhub.com/en/library/anatomy/trapezius-muscle">Kenhub</a>, <a href="https://www.elsevier.com/resources/anatomy/muscular-system/muscles-of-back/transverse-part-of-trapezius-muscle/19991">Elsevier Complete Anatomy</a>, <a href="https://scilit.net/publications/d6e20877ee8bfa4f4c62f46c4edb76c8">Johnson et al. 1994</a> (solo la cita; no he podido leer el texto completo).</li>
+    <li>Glúteos: <a href="https://ncbi.nlm.nih.gov/books/NBK557509">StatPearls</a>, <a href="https://www.kenhub.com/en/library/anatomy/gluteus-medius-and-minimus-muscles">Kenhub</a>, <a href="https://www.radiopaedia.org/articles/gluteal-muscles">Radiopaedia</a>.</li>
+    <li>Abdominales: <a href="https://teachmeanatomy.info/abdomen/muscles/the-abdominal-wall/">TeachMeAnatomy</a>, <a href="https://www.statpearls.com/point-of-care/84534">StatPearls</a>.</li>
+    <li>Hombros: <a href="https://kenhub.com/en/library/anatomy/the-deltoid-muscle">Kenhub</a>, <a href="https://en.wikipedia.org/wiki/Deltoid_muscle">Wikipedia</a>, <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3042752">estudio de segmentos (PMC3042752)</a>.</li>
+  </ul>
+</main>
+</body>
+</html>

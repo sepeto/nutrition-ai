@@ -16,9 +16,11 @@ const bones = (p: Pose): [string, number, number][] => [
 const points = (p: Pose): P[] => [p.hip, p.waist, p.shoulder, p.head, ...(['near', 'far'] as const).flatMap((s) => [p[s].elbow, p[s].hand, p[s].knee, p[s].ankle, p[s].toe])];
 
 describe('animaciones de movimientos', () => {
-  it('hay una por cada clave del contrato, con 2-3 indicaciones cortas', () => {
+  it('hay una por cada clave del contrato; las indicaciones, si las lleva, son 2-3 y cortas', () => {
     expect(Object.keys(MOVES).sort()).toEqual([...MOVE_ANIMATIONS].sort());
     for (const m of Object.values(MOVES)) {
+      // Los movimientos sin indicaciones propias se apoyan en los pasos del ejercicio (`howTo`).
+      if (m.cues.length === 0) continue;
       expect(m.cues.length).toBeGreaterThanOrEqual(2);
       expect(m.cues.length).toBeLessThanOrEqual(3);
       for (const c of m.cues) expect(c.length).toBeLessThanOrEqual(90);
@@ -65,7 +67,8 @@ describe('animaciones de movimientos', () => {
     expect(animationFor('Flexiones')).toBe('pushup');
     expect(animationFor('  SENTADILLAS ')).toBe('squat');
     expect(animationFor('Curl de bíceps con mancuernas')).toBe('curl');
-    expect(animationFor('Yoga')).toBeNull();
+    expect(animationFor('Yoga')).toBe('yoga');
+    expect(animationFor('Un ejercicio que no está en el catálogo')).toBeNull();
     expect(animationFor('Press de banca')).toBe('benchpress');
     expect(animationFor('Sentadilla búlgara')).toBe('bulgarian');
     expect(animationFor('Sentadilla con press (thruster)')).toBe('thruster');
@@ -97,12 +100,29 @@ describe('animaciones de movimientos', () => {
     expect(up.near.hand[1]).toBeLessThan(up.head[1]);
   });
 
-  it('las animaciones retiradas (remo, puente y abdominal) no existen: esos ejercicios enseñan solo músculos', () => {
-    for (const name of ['Remo con mancuerna', 'Puente de glúteo', 'Abdominales']) expect(animationFor(name), name).toBeNull();
-    // La API puede mandar una clave que esta web no conozca (antigua o más nueva): no debe romperse.
-    for (const id of ['row', 'bridge', 'crunch', 'toString', '', null, undefined]) expect(moveFor(id)).toBeNull();
+  it('TODO ejercicio del catálogo tiene su animación, y el que no trae indicaciones propias trae sus pasos', () => {
+    for (const e of EXERCISES) {
+      const move = moveFor(animationFor(e.name));
+      expect(move, e.name).not.toBeNull();
+      if (move!.cues.length === 0) expect(e.howTo?.length ?? 0, `${e.name}: sin indicaciones ni pasos`).toBeGreaterThan(0);
+    }
+    // Remo, puente y abdominal estuvieron retirados; ahora tienen su movimiento.
+    expect(animationFor('Remo con mancuerna')).toBe('bentrow');
+    expect(animationFor('Puente de glúteo')).toBe('bridge');
+    expect(animationFor('Abdominales')).toBe('crunch');
+  });
+
+  it('una clave que esta web no conozca (antigua o más nueva) no rompe nada', () => {
+    for (const id of ['row', 'toString', '', null, undefined]) expect(moveFor(id)).toBeNull();
     expect(moveFor('pushup')).toBe(MOVES.pushup);
-    expect(Object.keys(MOVES)).toHaveLength(19);
+  });
+
+  it('las dos posiciones que resumen cada movimiento se distinguen (la miniatura de las listas alterna entre ellas)', () => {
+    for (const [id, move] of Object.entries(MOVES)) {
+      const [a, b] = move.still.map((t) => points(move.pose(t))) as [P[], P[]];
+      const moved = Math.max(...a.map((pt, i) => dist(pt, b[i]!)));
+      expect(moved, id).toBeGreaterThan(0.5);
+    }
   });
 
   // Ángulo interior en `b` (grados): 180 = los tres puntos en línea.

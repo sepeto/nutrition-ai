@@ -392,7 +392,7 @@ export function DashboardView() {
   if (!today || !date || !day) return <div className="p-4 text-muted">Cargando…</div>;
   const strip = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
   return (
-    <div className="h-full overflow-y-auto">
+    <div className="relative h-full overflow-y-auto">
       <div className="mx-auto flex max-w-[1180px] flex-col gap-3 p-4">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between sm:gap-3">
           <div className="min-w-0">

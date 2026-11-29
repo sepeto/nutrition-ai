@@ -1,108 +1,15 @@
-// Geometría de las animaciones de movimientos («Cómo se hace»): un esqueleto articulado visto de lado y, por cada
-// movimiento, una función que da la postura en cada instante del ciclo. Las posturas se resuelven con cinemática
-// inversa de dos huesos (manos y pies apoyados no resbalan) y se convierten en ángulos por articulación, que
-// `MoveAnimation.tsx` pinta como fotogramas clave de CSS. Sin React ni DOM, con tests. Aquí no hay kcal ni músculos.
+// Animaciones de movimientos («Cómo se hace»): por cada movimiento, una función que da la postura en cada instante del
+// ciclo (las piezas y la geometría están en moveKit.ts) y el paso de posturas a fotogramas, que `MoveAnimation.tsx`
+// pinta como fotogramas clave de CSS. Aquí están los primeros movimientos, con sus indicaciones de técnica; el resto,
+// en movesStrength.ts (fuerza) y movesMobility.ts (cardio, calentar y estirar). Sin React ni DOM, con tests.
 import type { MoveAnimationId } from '@nutrition/shared';
+import { ANKLE_Y, B, BENCH_TOP, BOARD, FLOOR, PULL_BAR, RAD, SEAT_HIP, STAGE, add, arm, board, leg, lerp, mix, polar, ramp, spine, wave, type Frame, type Limb, type LimbAngles, type Move, type P, type Pose } from './moveKit';
+import { STRENGTH_MOVES } from './movesStrength';
+import { MOBILITY_MOVES } from './movesMobility';
 
-export type P = readonly [number, number];
-
-/**
- * Lienzo de todas las animaciones y altura del suelo. `top` es hasta dónde puede subir una figura (de pie con los
- * brazos arriba o colgada de una barra no cabe en 160 de alto) y `maxWidth` el encuadre más ancho admitido.
- */
-export const STAGE = { width: 240, height: 180, floor: 160, top: -48, maxWidth: 296 };
-
-/** Longitud de cada hueso, en unidades del lienzo. */
-export const BONES = { lowTorso: 22, upTorso: 24, neck: 17, upperArm: 25, forearm: 23, thigh: 37, shin: 36, foot: 9 };
-
-export interface Limb { elbow: P; hand: P; knee: P; ankle: P; toe: P }
-/** Postura: posición de cada articulación. `near` es el lado que mira al espectador; `far`, el de detrás. */
-export interface Pose { hip: P; waist: P; shoulder: P; head: P; near: Limb; far: Limb }
-
-export interface LimbAngles { upperArm: number; forearm: number; thigh: number; shin: number; foot: number }
-/** Fotograma: dónde está la cadera y el ángulo ABSOLUTO (grados) de cada hueso; 0 = apunta hacia abajo. */
-export interface Frame { root: P; lowTorso: number; upTorso: number; neck: number; near: LimbAngles; far: LimbAngles }
-
-export type Prop = 'floor' | 'mat' | 'bench' | 'dumbbell' | 'gloves' | 'plate' | 'bar' | 'rope';
-
-export interface Move {
-  /** Nombre del gesto, para la etiqueta accesible. */
-  title: string;
-  /** Segundos que dura un ciclo. */
-  seconds: number;
-  /** 2-3 indicaciones de técnica, cortas. */
-  cues: string[];
-  props: Prop[];
-  /** Postura en el instante `p` del ciclo (0 ≤ p < 1). */
-  pose: (p: number) => Pose;
-  /** Dos instantes que resumen el gesto (inicio y final), para quien pide menos movimiento. */
-  still: [number, number];
-  /** Nombre de cada una de esas dos posiciones. */
-  stillLabels: [string, string];
-  /** Puntos que no deben moverse en todo el ciclo (pies o manos apoyados); lo comprueba el test. */
-  planted: ('near.hand' | 'far.hand' | 'near.ankle' | 'far.ankle')[];
-  /** Banco distinto del de sentarse: de dónde a dónde va el tablero (misma altura). */
-  bench?: { x0: number; x1: number };
-  /** Puntos del atrezo (barra, comba) que el encuadre también debe contener. */
-  extra?: P[];
-}
-
-// ── Utilidades de geometría ──────────────────────────────────────────────────
-
-const RAD = Math.PI / 180;
-const add = (a: P, b: P): P => [a[0] + b[0], a[1] + b[1]];
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-const mix = (a: P, b: P, t: number): P => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)];
-export const dist = (a: P, b: P) => Math.hypot(b[0] - a[0], b[1] - a[1]);
-/** Punto a `len` de `from` en la dirección `deg` (0 = derecha, 90 = abajo, −90 = arriba). */
-const polar = (from: P, deg: number, len: number): P => [from[0] + Math.cos(deg * RAD) * len, from[1] + Math.sin(deg * RAD) * len];
-/** Ida y vuelta suave: 0 → 1 → 0 a lo largo del ciclo. */
-const wave = (p: number) => (1 - Math.cos(2 * Math.PI * p)) / 2;
-/** Tramo suave: 0 antes de `a`, 1 después de `b`. */
-const ramp = (p: number, a: number, b: number) => { const t = Math.min(1, Math.max(0, (p - a) / (b - a))); return t * t * (3 - 2 * t); };
-
-/**
- * Cinemática inversa de dos huesos: la articulación intermedia entre `a` y `b` con huesos `l1` y `l2`, doblada hacia
- * `prefer`. Si `b` queda fuera de alcance, el miembro se estira hacia él y `end` es hasta donde llega.
- */
-export function ik(a: P, b: P, l1: number, l2: number, prefer: P): { mid: P; end: P } {
-  const d = Math.max(1e-6, dist(a, b));
-  const ux = (b[0] - a[0]) / d;
-  const uy = (b[1] - a[1]) / d;
-  if (d >= l1 + l2 - 1e-6) return { mid: [a[0] + ux * l1, a[1] + uy * l1], end: [a[0] + ux * (l1 + l2), a[1] + uy * (l1 + l2)] };
-  const reach = Math.max(d, Math.abs(l1 - l2) + 1e-6);
-  const along = (l1 * l1 - l2 * l2 + reach * reach) / (2 * reach);
-  const off = Math.sqrt(Math.max(0, l1 * l1 - along * along));
-  const side = (-uy * prefer[0] + ux * prefer[1]) >= 0 ? 1 : -1;
-  return { mid: [a[0] + ux * along - uy * off * side, a[1] + uy * along + ux * off * side], end: b };
-}
-
-const B = BONES;
-const arm = (shoulder: P, hand: P, prefer: P) => { const r = ik(shoulder, hand, B.upperArm, B.forearm, prefer); return { elbow: r.mid, hand: r.end }; };
-const leg = (hip: P, ankle: P, prefer: P, footDeg: number) => { const r = ik(hip, ankle, B.thigh, B.shin, prefer); return { knee: r.mid, ankle: r.end, toe: polar(r.end, footDeg, B.foot) }; };
-/** Tronco recto desde la cadera: `lean` grados hacia delante (0 = vertical). */
-const spine = (hip: P, lean: number, headLean = lean) => {
-  const waist = polar(hip, -90 + lean, B.lowTorso);
-  const shoulder = polar(waist, -90 + lean, B.upTorso);
-  return { hip, waist, shoulder, head: polar(shoulder, -90 + headLean, B.neck) };
-};
-
-const FLOOR = STAGE.floor;
-/** Altura del tobillo con el pie plano en el suelo. */
-const ANKLE_Y = FLOOR - 5;
+export * from './moveKit';
 
 // ── Movimientos ──────────────────────────────────────────────────────────────
-
-/**
- * Cuerpo en tabla entre los tobillos y los hombros (flexión y plancha): rodilla, cadera y cintura van EXACTAMENTE sobre
- * la recta (cadera y rodilla a 180° todo el ciclo), sin cinemática inversa, que con un milímetro de holgura doblaba la
- * rodilla y la cintura. `sag` hunde un poco el centro (la respiración de la plancha).
- */
-const BOARD = B.shin + B.thigh + B.lowTorso + B.upTorso;
-function board(ankle: P, shoulder: P, sag = 0) {
-  const at = (len: number): P => add(mix(ankle, shoulder, len / BOARD), [0, sag * Math.sin((Math.PI * len) / BOARD)]);
-  return { knee: at(B.shin), hip: at(B.shin + B.thigh), waist: at(B.shin + B.thigh + B.lowTorso) };
-}
 
 function pushup(p: number): Pose {
   const t = wave(p);
@@ -153,9 +60,6 @@ function lunge(p: number): Pose {
   const back = leg(hip, [86, FLOOR - 11], [1, 0.6], 95);
   return { ...body, near: { ...hands(0), ...front }, far: { ...hands(4), ...back } };
 }
-
-/** Sentado en un banco (press de hombros): cadera, muslos horizontales y pies en el suelo. */
-export const SEAT_HIP: P = [96, FLOOR - 42];
 
 function press(p: number): Pose {
   const t = wave(p);
@@ -244,9 +148,6 @@ function jumpSquat(p: number): Pose {
   return { ...body, near: limb(0), far: limb(5) };
 }
 
-/** Altura del tablero de cualquier banco (el de sentarse, el de la sentadilla búlgara y el largo del press de banca). */
-export const BENCH_TOP = SEAT_HIP[1] + 11;
-
 function bulgarian(p: number): Pose {
   const t = wave(p);
   const hip: P = [112, lerp(ANKLE_Y - 68, ANKLE_Y - 44, t)];
@@ -267,9 +168,6 @@ function benchPress(p: number): Pose {
   const limb = (dx: number): Limb => ({ ...arm(body.shoulder, add(hand, [dx * 0.6, 0]), [1, 1]), ...leg(hip, [168 + dx, ANKLE_Y], [0, -1], 8) });
   return { ...body, near: limb(0), far: limb(6) };
 }
-
-/** Barra de dominadas: dónde se agarran las manos. */
-export const PULL_BAR: P = [120, -22];
 
 function pullup(p: number): Pose {
   const t = wave(p);
@@ -346,7 +244,7 @@ function highKnees(p: number): Pose {
   return { ...body, near: limb(1), far: limb(-1) };
 }
 
-export const MOVES: Record<MoveAnimationId, Move> = {
+const FIRST_MOVES = {
   pushup: {
     title: 'Flexión', seconds: 2.6, pose: pushup, still: [0, 0.5], stillLabels: ['Arriba', 'Abajo'], props: ['floor'], planted: ['near.hand', 'far.hand', 'near.ankle'],
     cues: ['Cuerpo en línea de la cabeza a los talones, sin hundir la cadera.', 'Codos a unos 45° del tronco, no abiertos en cruz.', 'Baja hasta casi tocar el suelo con el pecho y empuja.'],
@@ -423,7 +321,10 @@ export const MOVES: Record<MoveAnimationId, Move> = {
     title: 'Jab y cross', seconds: 2, pose: boxing, still: [0.19, 0.67], stillLabels: ['Jab', 'Cross'], props: ['floor', 'gloves'], planted: ['far.ankle'],
     cues: ['Guardia alta: puños junto a la barbilla, codos cerrados.', 'El jab sale recto y vuelve a la guardia.', 'El cross nace del giro de la cadera y del pie de atrás.'],
   },
-};
+} satisfies Record<string, Move>;
+
+/** Todos los movimientos, por su clave de animación (`MOVE_ANIMATIONS` en shared; un test exige que coincidan). */
+export const MOVES = { ...FIRST_MOVES, ...STRENGTH_MOVES, ...MOBILITY_MOVES } as Record<MoveAnimationId, Move>;
 
 /**
  * El movimiento de una clave de animación, o null si no hay (también si la API manda una clave ya retirada: remo,
@@ -437,7 +338,8 @@ export const moveFor = (id: string | null | undefined): Move | null => (id && Ob
  */
 export function moveViewBox(move: Move, pad = 15): { x: number; y: number; width: number; height: number } {
   let x0 = Infinity; let x1 = -Infinity; let y0 = Infinity;
-  for (const [x, y] of move.extra ?? []) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); }
+  const fixed: P[] = [...(move.extra ?? []), ...(move.lines ?? []).flatMap((l): P[] => [[l[0], l[1]], [l[2], l[3]]]), ...(move.dots ?? []).flatMap((d): P[] => [[d[0] - d[2], d[1] - d[2]], [d[0] + d[2], d[1]]])];
+  for (const [x, y] of fixed) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); }
   for (let i = 0; i < 48; i++) {
     const p = move.pose(i / 48);
     for (const [x, y] of [p.hip, p.waist, p.shoulder, p.head, ...[p.near, p.far].flatMap((l) => [l.elbow, l.hand, l.knee, l.ankle, l.toe])]) {

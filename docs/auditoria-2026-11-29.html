@@ -1,0 +1,345 @@
+<title>Auditoría Nutrition AI</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Informe de una columna: veredicto arriba, hallazgos por gravedad, cifras en tablas y barras, DAFO en cuadrícula 2×2. */
+:root {
+  --bg: #f5f7f6; --surface: #ffffff; --ink: #14201d; --muted: #586662; --line: #d9e0dd;
+  --accent: #0f6b5c; --accent-soft: #e2f0ec;
+  --bad: #b3261e; --bad-soft: #fbe9e7; --warn: #8a5a00; --warn-soft: #fbf0d9; --ok: #1f6f3d; --ok-soft: #e3f2e7;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "Inter", "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0f1614; --surface: #17211e; --ink: #e6eeeb; --muted: #9aaaa5; --line: #2a3733;
+  --accent: #5fc9b3; --accent-soft: #17332d;
+  --bad: #ff8a80; --bad-soft: #3a1c1a; --warn: #f0c36a; --warn-soft: #33290f; --ok: #7fd49b; --ok-soft: #173021;
+  color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0f1614; --surface: #17211e; --ink: #e6eeeb; --muted: #9aaaa5; --line: #2a3733;
+  --accent: #5fc9b3; --accent-soft: #17332d;
+  --bad: #ff8a80; --bad-soft: #3a1c1a; --warn: #f0c36a; --warn-soft: #33290f; --ok: #7fd49b; --ok-soft: #173021;
+  color-scheme: dark }
+body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 16px; line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 32px 64px; }
+main { max-width: 880px; margin: 0 auto; display: flex; flex-direction: column; gap: 44px; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; line-height: 1.2; }
+h1 { font-size: clamp(1.8rem, 5vw, 2.5rem); }
+h2 { font-size: 1.45rem; }
+h3 { font-size: 1.05rem; }
+p { margin: 0; max-width: 68ch; }
+section { display: flex; flex-direction: column; gap: 16px; }
+.eyebrow { font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.lead { font-size: 1.1rem; }
+.muted { color: var(--muted); }
+.small { font-size: .88rem; }
+.verdict { background: var(--accent-soft); border-radius: 10px; padding: 18px 20px; display: flex; flex-direction: column; gap: 8px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.kpi { border-top: 2px solid var(--line); padding-top: 10px; }
+.kpi b { display: block; font-family: var(--display); font-size: 1.7rem; font-variant-numeric: tabular-nums; }
+.kpi span { font-size: .85rem; color: var(--muted); }
+.finding { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; }
+.finding .head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.pill { font-size: .72rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+.pill.bad { background: var(--bad-soft); color: var(--bad); }
+.pill.warn { background: var(--warn-soft); color: var(--warn); }
+.pill.ok { background: var(--ok-soft); color: var(--ok); }
+.finding dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: .92rem; }
+.finding dt { color: var(--muted); }
+.finding dd { margin: 0; min-width: 0; }
+.list { display: flex; flex-direction: column; gap: 12px; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { color: var(--muted); font-weight: 600; font-size: .78rem; letter-spacing: .04em; text-transform: uppercase; }
+td.n, th.n { text-align: right; }
+.bars { display: grid; grid-template-columns: max-content 1fr max-content; gap: 6px 10px; align-items: center; font-size: .88rem; font-variant-numeric: tabular-nums; }
+.bars .track { background: var(--line); border-radius: 3px; height: 12px; min-width: 0; }
+.bars .fill { background: var(--accent); border-radius: 3px; height: 12px; }
+.bars .fill.warn { background: var(--warn); }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; }
+.two > div { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.swot { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.swot > div { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; min-width: 0; }
+.swot h3 { margin-bottom: 8px; }
+.swot .tag { font-size: .75rem; color: var(--muted); font-weight: 500; }
+ul { margin: 0; padding-left: 1.1em; display: flex; flex-direction: column; gap: 6px; }
+li { max-width: 68ch; }
+ol.steps { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 10px; }
+code { font-size: .88em; background: var(--accent-soft); padding: 1px 5px; border-radius: 4px; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 0; }
+</style>
+
+<main>
+  <header style="display:flex;flex-direction:column;gap:14px">
+    <span class="eyebrow">Nutrition AI · producción · 22 a 29 de noviembre de 2026</span>
+    <h1>Auditoría de logs, trazas y calidad de los agentes</h1>
+    <div class="verdict">
+      <p class="lead"><strong>No hay errores graves.</strong> En 140 turnos no ha fallado ninguna ejecución ni se ha quedado ningún mensaje sin respuesta.</p>
+      <p>Los problemas reales son tres: las respuestas son lentas (la mitad tarda más de 10 s y una de cada cuatro más de 20 s), la calidad de los agentes está en un 6,7 sobre 10 con fallos que se repiten, y el uso ha caído a un mensaje al día con casi todo lo que no es comida sin estrenar.</p>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><b>0</b><span>ejecuciones con error de 368</span></div>
+      <div class="kpi"><b>10,1 s</b><span>duración mediana de un turno</span></div>
+      <div class="kpi"><b>36,8 s</b><span>el 5 % más lento (p95)</span></div>
+      <div class="kpi"><b>6,7 / 10</b><span>nota media de los jueces</span></div>
+      <div class="kpi"><b>4,74 $</b><span>gasto total en 8 días</span></div>
+    </div>
+    <p class="small muted">Fuentes: base de datos de producción (ejecuciones, pasos de cada turno, veredictos de jueces, correcciones) y logs de los tres contenedores. Todo en solo lectura. Los logs de la aplicación solo cubren las últimas 7 horas: ver hallazgo 6.</p>
+  </header>
+
+  <section>
+    <span class="eyebrow">Estado · actualizado el 29-11 a las 13:25</span>
+    <h2>Qué está hecho y qué sigue</h2>
+    <p>Desde la auditoría de esta mañana no se ha arreglado ninguno de los hallazgos. Los 2 despliegues de hoy son del cuerpo en 3D y del catálogo de ejercicios. Cuatro hallazgos ya tienen tarea en el tablero; el resto no.</p>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Hallazgo</th><th>Estado</th><th>Tarea</th><th>Siguiente paso</th></tr></thead>
+        <tbody>
+          <tr><td>1 · Cifras sin herramienta</td><td><span class="pill bad">Pendiente</span></td><td>NUT-005 (atajo para fotos), sin empezar</td><td>Ampliarla: que el código llame a Food Vision</td></tr>
+          <tr><td>2 · Turnos lentos</td><td><span class="pill bad">Pendiente</span></td><td>NUT-004 (búsqueda en lote), sin empezar</td><td>Empezar por aquí: es la más barata</td></tr>
+          <tr><td>3 · Totales que no cuadran</td><td><span class="pill bad">Sin investigar</span></td><td>No tiene</td><td>Reproducir con los turnos del 25 y 26-11</td></tr>
+          <tr><td>4 · Fotos corregidas</td><td><span class="pill warn">A medias</span></td><td>NUT-002 hecha (Sonnet) · NUT-001 y NUT-003 abiertas</td><td>Medir: aún no hay fotos nuevas con Sonnet</td></tr>
+          <tr><td>5 · La memoria no aprende</td><td><span class="pill bad">Pendiente</span></td><td>No tiene</td><td>Sigue en 0 reglas tras otra pasada hoy</td></tr>
+          <tr><td>6 · Logs que se pierden</td><td><span class="pill bad">Pendiente</span></td><td>No tiene</td><td>Se han vuelto a perder en el despliegue de las 13:20</td></tr>
+          <tr><td>7 · Coste de los jueces</td><td><span class="pill warn">Mitigado</span></td><td>No hace falta</td><td>Comprobar el gasto cuando vuelva el uso</td></tr>
+          <tr><td>8 · Cortes al desplegar</td><td><span class="pill ok">Aceptado</span></td><td>No hace falta</td><td>Nada por ahora</td></tr>
+          <tr><td>Avisos sin activar</td><td><span class="pill bad">Pendiente</span></td><td>No tiene</td><td>Sigue habiendo 0 dispositivos suscritos</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small muted">Único cambio en el uso: las sesiones de ejercicio pasan de 3 a 6. En el chat ha habido 2 turnos más, de 28 y 36 s, uno de ellos con otra búsqueda en internet de 27 s. Mi orden sugerido: NUT-004, hallazgo 1 dentro de NUT-005, hallazgo 3, y activar tus avisos.</p>
+  </section>
+
+  <section>
+    <span class="eyebrow">Hallazgos</span>
+    <h2>Lo que conviene arreglar, por orden de importancia</h2>
+    <div class="list">
+
+      <div class="finding">
+        <div class="head"><span class="pill bad">Alto</span><h3>1 · El orquestador da cifras que no salen de ninguna herramienta</h3></div>
+        <p>Es el fallo que más se repite en los veredictos y choca con la regla del proyecto de que los números los calcula el código.</p>
+        <dl>
+          <dt>Fotos</dt><dd>8 de 51 fotos (16 %) no pasaron por Food Vision: el orquestador estimó los gramos él mismo. El 25-11 fueron 4 de 11.</dd>
+          <dt>Medias</dt><dd>Al pedirle una valoración del avance dio «156 g de proteína de media» sin consultar nada (nota 3).</dd>
+          <dt>Detalles</dt><dd>Describió «un cuenco de 23 cm» y «430 g de caldo» en un mensaje que no traía foto.</dd>
+          <dt>Arreglo</dt><dd>No dejarlo en manos del prompt: si el mensaje trae foto, que el código llame a Food Vision antes de que el orquestador responda. Y un test que falle si un turno con foto registra sin esa llamada.</dd>
+        </dl>
+      </div>
+
+      <div class="finding">
+        <div class="head"><span class="pill bad">Alto</span><h3>2 · Los turnos son lentos porque dan demasiadas vueltas</h3></div>
+        <p>Cada llamada al modelo tarda 2,9 s de media, que es razonable. El tiempo se va en el número de idas y venidas: la mitad de los turnos hace 5 o más llamadas al modelo, y algunos 14.</p>
+        <dl>
+          <dt>Con foto</dt><dd>Mediana de 23,8 s (sin foto, 8,0 s).</dd>
+          <dt>Catálogo</dt><dd>3,7 búsquedas por turno de media; 21 turnos con 5 o más y uno con 16.</dd>
+          <dt>Investigar</dt><dd>Buscar la salsa de soja costó 44 s: 2 búsquedas web y 7 páginas para un alimento corriente. Ese turno duró 65 s.</dd>
+          <dt>Erratas</dt><dd>«Kedir» por kéfir disparó tres consultas a Open Food Facts de 4 a 11 s cada una. Turno de 51 s para un desayuno.</dd>
+          <dt>Arreglo</dt><dd>Una herramienta de búsqueda que acepte varios alimentos en una sola llamada, tope de 3 páginas al investigar, y espera máxima de 3 s a Open Food Facts con estimación si no responde.</dd>
+        </dl>
+      </div>
+
+      <div class="finding">
+        <div class="head"><span class="pill bad">Alto</span><h3>3 · Totales del día que no cuadran entre turnos</h3></div>
+        <p>Entre el 24 y el 26-11 varios veredictos recogen lo mismo: el total del día baja de 1.775 a 1.239 kcal sin explicación, o una comida ya confirmada «no aparece» al consultar el día.</p>
+        <dl>
+          <dt>Qué sé</dt><dd>En la base de datos solo hay una comida borrada en toda la semana, así que no es un borrado masivo.</dd>
+          <dt>Qué no sé</dt><dd>Si es un fallo de datos (por ejemplo, comidas de madrugada que caen en otro día) o confusión del modelo al leer el día. No lo he podido confirmar.</dd>
+          <dt>Siguiente paso</dt><dd>Reproducir con los turnos del 25-11 a las 21 h y del 26-11 a las 14 h, que tienen el mapa completo guardado.</dd>
+        </dl>
+      </div>
+
+      <div class="finding">
+        <div class="head"><span class="pill warn">Medio</span><h3>4 · Casi la mitad de las comidas con foto se corrigen</h3></div>
+        <dl>
+          <dt>Fotos</dt><dd>10 de 21 comidas corregidas (48 %). Por texto, 5 de 30 (17 %).</dd>
+          <dt>Sentido</dt><dd>Cuando se corrigen los gramos, bajan un tercio de media: Food Vision tiende a pasarse. La muestra es corta (10 ingredientes).</dd>
+          <dt>Etiquetas</dt><dd>Lee bien la tabla nutricional, pero no calcula la ración aunque el usuario la diga («la mitad del bote» de 300 g).</dd>
+          <dt>Confianza</dt><dd>Media de 0,54: el propio agente declara que duda en la mayoría de registros.</dd>
+          <dt>Nota</dt><dd>Todo esto es anterior al cambio a Sonnet del 28-11. Desde entonces solo ha habido 2 turnos: todavía no se puede medir si mejora.</dd>
+        </dl>
+      </div>
+
+      <div class="finding">
+        <div class="head"><span class="pill warn">Medio</span><h3>5 · La memoria no ha aprendido nada en 9 pasadas</h3></div>
+        <p>Ha estudiado 56 correcciones y no ha propuesto ninguna regla. Exige tres correcciones en la misma dirección sobre el mismo alimento, y con este volumen eso no ocurre casi nunca.</p>
+        <dl>
+          <dt>Arreglo</dt><dd>Bajar el listón por familias («verduras salteadas», «aceite de cocinar») en vez de por alimento exacto, o permitir reglas personales con dos correcciones.</dd>
+          <dt>Detalle</dt><dd>Una pasada (23-11) guardó como resumen texto interno del sistema en lugar de su conclusión.</dd>
+        </dl>
+      </div>
+
+      <div class="finding">
+        <div class="head"><span class="pill warn">Medio</span><h3>6 · Los logs de la aplicación se pierden en cada despliegue</h3></div>
+        <p>El contenedor se recrea al desplegar y sus logs desaparecen. Hoy solo había 7 horas de historia. Si algo falla y se despliega encima, no queda rastro.</p>
+        <dl>
+          <dt>Atenuante</dt><dd>Lo importante de cada turno está en la base de datos (ejecuciones y pasos), y eso sí se conserva.</dd>
+          <dt>Arreglo</dt><dd>Escribir los logs a un volumen con rotación, o guardar los del contenedor saliente antes de recrearlo en <code>deploy.sh</code>.</dd>
+          <dt>Además</dt><dd>Langfuse está vacío en producción: no hay trazas externas, solo el mapa del turno propio.</dd>
+        </dl>
+      </div>
+
+      <div class="finding">
+        <div class="head"><span class="pill warn">Medio</span><h3>7 · Los jueces cuestan 2,6 veces más que los agentes</h3></div>
+        <dl>
+          <dt>Cifras</dt><dd>Del 23 al 29-11: jueces 1,21 $, agentes 0,47 $. El meta-juez en Sonnet es la segunda partida de gasto (1,09 $).</dd>
+          <dt>Estado</dt><dd>La configuración actual ya muestrea al 15 % (y el meta-juez al 5 %), así que esto debería bajar solo. Conviene comprobarlo cuando vuelva a haber uso.</dd>
+          <dt>Fallo menor</dt><dd>9 de 177 salidas de juez (5 %) fueron rechazadas por formato, casi todas por faltar el campo <code>improvement</code>. Se reintenta solo, pero cada rechazo es una llamada de más: hacerlo opcional.</dd>
+          <dt>Fiabilidad</dt><dd>El meta-juez discrepa del juez Haiku en 8 de 33 notas del orquestador. Las notas son orientativas, no una medida fina.</dd>
+        </dl>
+      </div>
+
+      <div class="finding">
+        <div class="head"><span class="pill ok">Bajo</span><h3>8 · Cortes de unos segundos al desplegar</h3></div>
+        <p>12 respuestas 502 en tres ventanas (22-11 a las 19:45 y 19:56, 28-11 a las 13:37), todas mientras la aplicación arrancaba. Con un usuario activo no molesta; con más, sí.</p>
+      </div>
+
+      <div class="finding">
+        <div class="head"><span class="pill ok">Bajo</span><h3>9 · Otros detalles sin impacto</h3></div>
+        <ul>
+          <li>Un <code>log_meal</code> con un identificador de alimento inventado (25-11). El agente lo corrigió en el mismo turno.</li>
+          <li>Tres herramientas tardaron una vez entre 15 y 22 s (<code>get_day</code>, <code>search_food</code>, <code>suggest_replies</code>) sin patrón. Si se repite, mirar bloqueos en la base de datos.</li>
+          <li>Los 9 errores del log de PostgreSQL son consultas escritas a mano y un duplicado que la idempotencia resuelve como está previsto.</li>
+          <li>Dos notas de 0 el 22-11 puntuaron el aviso de «agente lanzado en segundo plano» en vez de la respuesta. No se ha repetido.</li>
+          <li>Servidor: carga cero, 24 GB de memoria con 17 libres, disco al 76 % (compartido con otros bots), 273 días sin reiniciar.</li>
+          <li>Copias: 8 diarias, 7 previas a despliegue y la semanal al portátil. El tope de gasto de 1 $ por persona y día está activo por defecto.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <span class="eyebrow">Rendimiento</span>
+    <h2>Dónde se va el tiempo y el dinero</h2>
+    <div class="two">
+      <div>
+        <h3>Llamadas al modelo por turno</h3>
+        <div class="bars">
+          <span>1–2</span><div class="track"><div class="fill" style="width:22%"></div></div><span>13</span>
+          <span>3–4</span><div class="track"><div class="fill" style="width:80%"></div></div><span>47</span>
+          <span>5–8</span><div class="track"><div class="fill warn" style="width:54%"></div></div><span>32</span>
+          <span>9–14</span><div class="track"><div class="fill warn" style="width:51%"></div></div><span>30</span>
+        </div>
+        <p class="small muted">122 turnos. La barra es proporcional al número de turnos; en ocre, los que explican la lentitud.</p>
+      </div>
+      <div>
+        <h3>Mensajes por día</h3>
+        <div class="bars">
+          <span>22-11</span><div class="track"><div class="fill" style="width:82%"></div></div><span>32</span>
+          <span>23-11</span><div class="track"><div class="fill" style="width:59%"></div></div><span>23</span>
+          <span>24-11</span><div class="track"><div class="fill" style="width:100%"></div></div><span>39</span>
+          <span>25-11</span><div class="track"><div class="fill" style="width:62%"></div></div><span>24</span>
+          <span>26-11</span><div class="track"><div class="fill" style="width:31%"></div></div><span>12</span>
+          <span>27-11</span><div class="track"><div class="fill" style="width:21%"></div></div><span>8</span>
+          <span>28-11</span><div class="track"><div class="fill" style="width:3%"></div></div><span>1</span>
+          <span>29-11</span><div class="track"><div class="fill" style="width:3%"></div></div><span>1</span>
+        </div>
+        <p class="small muted">Turnos de chat de las tres personas. El 29 es parcial (hasta las 8:36).</p>
+      </div>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Agente</th><th>Modelo</th><th class="n">Veces</th><th class="n">Mediana</th><th class="n">p95</th><th class="n">$ por vez</th><th class="n">$ total</th><th class="n">Nota</th></tr></thead>
+        <tbody>
+          <tr><td>Orquestador</td><td>Haiku 5.5</td><td class="n">105</td><td class="n">10,0 s</td><td class="n">33,2 s</td><td class="n">0,003</td><td class="n">0,32</td><td class="n">6,8</td></tr>
+          <tr><td>Orquestador</td><td>Sonnet 5.5</td><td class="n">25</td><td class="n">15,9 s</td><td class="n">47,9 s</td><td class="n">0,058</td><td class="n">1,44</td><td class="n">—</td></tr>
+          <tr><td>Food Vision</td><td>Haiku 5.5</td><td class="n">40</td><td class="n">12,5 s</td><td class="n">29,7 s</td><td class="n">0,003</td><td class="n">0,12</td><td class="n">6,7</td></tr>
+          <tr><td>Food Vision</td><td>Opus 5.5</td><td class="n">5</td><td class="n">25,6 s</td><td class="n">29,2 s</td><td class="n">0,145</td><td class="n">0,72</td><td class="n">6,5</td></tr>
+          <tr><td>Investigador</td><td>Haiku 5.5</td><td class="n">2</td><td class="n">35,7 s</td><td class="n">43,0 s</td><td class="n">0,024</td><td class="n">0,05</td><td class="n">—</td></tr>
+          <tr><td>Coach</td><td>Haiku 5.5</td><td class="n">4</td><td class="n">9,2 s</td><td class="n">15,5 s</td><td class="n">0,003</td><td class="n">0,01</td><td class="n">5,9</td></tr>
+          <tr><td>Memoria</td><td>Haiku 5.5</td><td class="n">9</td><td class="n">4,4 s</td><td class="n">5,6 s</td><td class="n">0,001</td><td class="n">0,01</td><td class="n">8,2</td></tr>
+          <tr><td>Juez</td><td>Haiku 5.5</td><td class="n">113</td><td class="n">7,5 s</td><td class="n">12,0 s</td><td class="n">0,001</td><td class="n">0,13</td><td class="n">—</td></tr>
+          <tr><td>Meta-juez</td><td>Sonnet 5.5</td><td class="n">53</td><td class="n">8,1 s</td><td class="n">11,6 s</td><td class="n">0,021</td><td class="n">1,09</td><td class="n">—</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small muted">Un turno completo con el orquestador en Haiku cuesta 0,016 $; en Sonnet, 0,106 $ (6,6 veces más). De los 4,74 $ de la semana, 3,06 $ son del 22-11, con pruebas en Sonnet y Opus. La nota del coach sale de solo 4 veredictos.</p>
+  </section>
+
+  <section>
+    <span class="eyebrow">Uso real</span>
+    <h2>Qué se usa y qué no</h2>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Persona</th><th class="n">Mensajes</th><th class="n">Comidas</th><th class="n">Días con registro</th><th>Último mensaje</th></tr></thead>
+        <tbody>
+          <tr><td>Joseba</td><td class="n">90</td><td class="n">37</td><td class="n">7</td><td>29-11</td></tr>
+          <tr><td>Usuaria B</td><td class="n">15</td><td class="n">6</td><td class="n">2</td><td>24-11</td></tr>
+          <tr><td>Usuario C</td><td class="n">11</td><td class="n">7</td><td class="n">2</td><td>26-11</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Las otras dos personas dejaron de registrar al segundo día. Y de lo construido fuera de la comida, casi nada tiene uso todavía: 3 sesiones de ejercicio, 0 rutinas, 1 noche de sueño, 2 suplementos, 2 pesos, 0 dispositivos suscritos a avisos y 0 avisos enviados.</p>
+    <p>Es el dato más importante de la auditoría para decidir qué viene después: la app tiene mucha más anchura que uso.</p>
+  </section>
+
+  <section>
+    <span class="eyebrow">DAFO</span>
+    <h2>La app como herramienta de salud transversal</h2>
+    <div class="swot">
+      <div>
+        <h3>Fortalezas <span class="tag">internas, a favor</span></h3>
+        <ul>
+          <li><strong>Base fiable.</strong> Cero errores en una semana, idempotencia, borrado reversible, copias diarias y fuera del servidor.</li>
+          <li><strong>Números del código.</strong> Macros, kcal de ejercicio y balance no dependen del modelo: se pueden auditar y repetir.</li>
+          <li><strong>Se mide a sí misma.</strong> Mapa de cada turno, jueces, meta-juez y juez externo. Pocas apps personales tienen esto.</li>
+          <li><strong>Barata.</strong> 1,6 céntimos por turno en Haiku; el coste no limita el crecimiento.</li>
+          <li><strong>Ya es transversal en datos.</strong> Comida, calidad de la dieta, ejercicio por músculo, sueño, suplementos y peso en una sola base.</li>
+          <li><strong>Captura sin fricción.</strong> Foto, texto, voz y «lo de siempre» sin modelo.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Debilidades <span class="tag">internas, en contra</span></h3>
+        <ul>
+          <li><strong>Lenta.</strong> 24 s de mediana con foto. Apuntar una comida debería costar menos que comérsela.</li>
+          <li><strong>La foto falla la mitad de las veces</strong> (48 % de correcciones), y es la función estrella.</li>
+          <li><strong>El orquestador se salta su propio flujo</strong> y da cifras sin respaldo. Mina la confianza en todo lo demás.</li>
+          <li><strong>No aprende.</strong> 56 correcciones, 0 reglas: el usuario corrige lo mismo una y otra vez.</li>
+          <li><strong>Retención.</strong> Dos de tres personas se fueron en dos días. Nadie recibe avisos.</li>
+          <li><strong>Los módulos no se hablan.</strong> Sueño, ejercicio y comida se guardan juntos pero no se cruzan en ningún consejo.</li>
+          <li><strong>Todo es manual.</strong> Sin reloj ni báscula conectados, cada dato de salud hay que teclearlo.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Oportunidades <span class="tag">externas, a favor</span></h3>
+        <ul>
+          <li><strong>Datos pasivos.</strong> Health Connect trae pasos, sueño, pulso y entrenos sin escribir nada. Es lo que convierte un diario de comida en una app de salud.</li>
+          <li><strong>Un resumen semanal que cruce todo.</strong> «Las noches de menos de 6 h comes 300 kcal más»: eso no lo da ninguna app de calorías.</li>
+          <li><strong>Avisos como motor de hábito.</strong> Ya están construidos; falta que alguien los active.</li>
+          <li><strong>Modelos mejores y más baratos</strong> cada pocos meses: la arquitectura deja cambiar de modelo por agente desde el panel.</li>
+          <li><strong>Analíticas de sangre y tensión</strong> como siguiente capa: pocas medidas al año, mucho valor.</li>
+          <li><strong>Grupo pequeño.</strong> Familia o pareja compartiendo objetivo retiene más que una persona sola.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Amenazas <span class="tag">externas, en contra</span></h3>
+        <ul>
+          <li><strong>Cansancio de registrar.</strong> Es la causa por la que mueren todas las apps de dieta, y los datos ya lo apuntan.</li>
+          <li><strong>Datos de salud de terceros.</strong> Con más personas, el RGPD trata esto como categoría especial: consentimiento, borrado y exportación.</li>
+          <li><strong>Consejo de salud equivocado.</strong> Un coach con nota 5,9 que opine sobre déficit, suplementos o sueño puede hacer daño. Hacen falta límites claros.</li>
+          <li><strong>Un solo proveedor de modelos</strong> y un solo servidor gratuito con dominio atado a su IP.</li>
+          <li><strong>Construir más de lo que se usa.</strong> Cada módulo nuevo es código que mantener y probar sin que nadie lo estrene.</li>
+          <li><strong>Las grandes ya tienen reloj, báscula y comunidad.</strong> Competir en anchura no tiene sentido; en criterio personal, sí.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <span class="eyebrow">Consejos</span>
+    <h2>Cómo seguiría yo</h2>
+    <ol class="steps">
+      <li><strong>Dos semanas sin funciones nuevas.</strong> Solo velocidad y acierto del registro de comida. Objetivo medible: foto registrada en menos de 12 s y menos del 25 % de comidas con foto corregidas.</li>
+      <li><strong>Sacar del modelo lo que es flujo fijo.</strong> Foto → Food Vision lo decide el código. Los totales del día los escribe el código en la respuesta, no los redacta el modelo.</li>
+      <li><strong>Activar tus propios avisos mañana.</strong> Es gratis y es la única forma de saber si sirven. Hoy hay cero dispositivos suscritos.</li>
+      <li><strong>Preguntar a Usuaria B y a Usuario C por qué lo dejaron.</strong> Dos conversaciones de cinco minutos valen más que cualquier métrica de esta página.</li>
+      <li><strong>Medir el cambio a Sonnet</strong> con el juez externo cuando haya unas 20 fotos nuevas, y decidir con datos si se queda.</li>
+      <li><strong>Después, datos pasivos antes que módulos nuevos.</strong> Pasos y sueño desde el reloj dan más salud transversal que otra pantalla que rellenar a mano.</li>
+      <li><strong>Un único resumen semanal</strong> que cruce comida, sueño, ejercicio y peso. Es donde la app deja de ser un contador y pasa a decir algo que no sabías.</li>
+      <li><strong>Límites del coach por escrito.</strong> Qué no recomienda nunca (déficits agresivos, suplementos con dosis, nada clínico) y cuándo dice «esto, con tu médico».</li>
+    </ol>
+  </section>
+
+  <hr>
+  <p class="small muted">Auditoría hecha el 29-11-2026 sobre producción. Lo que no se ha podido comprobar está dicho en su hallazgo. No se ha cambiado nada en el servidor.</p>
+</main>

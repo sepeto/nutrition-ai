@@ -423,7 +423,7 @@ export function ChatView() {
   const chips = usualChips(usual, { text, photos, pending: !!pending, recording });
   return (
     <div className="flex h-full flex-col">
-      <div ref={listRef} className="mx-auto flex w-full max-w-[760px] flex-1 flex-col gap-3 overflow-y-auto p-4">
+      <div ref={listRef} className="relative mx-auto flex min-h-0 w-full max-w-[760px] flex-1 flex-col gap-3 overflow-y-auto p-4">
         {messages?.length === 0 && !pending && (
           <div className="m-auto max-w-[320px] text-center text-ink2">
             <div className="text-4xl">📷</div>

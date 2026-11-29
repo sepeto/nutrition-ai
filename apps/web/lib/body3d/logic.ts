@@ -151,6 +151,25 @@ export interface ViewInsets {
   bottom?: number;
 }
 
+/** Media altura (m) que encuadra la vista completa: el cuerpo (1,8 m) y un pelo de aire por arriba y por abajo. */
+const HOME_HALF = 0.95;
+
+/** Franjas del visor que ocupa el cromo, en px: el encuadre del cuerpo las deja libres. */
+export const VIEWER_INSETS = { full: { top: 34, bottom: 66 }, compact: { top: 4, bottom: 6 } } as const;
+
+/**
+ * Alto en px con el que se dibuja el cuerpo en un visor de ese alto (vista completa, visor no más estrecho que el
+ * cuerpo). Sirve para que la figura plana y el 3D se vean igual de grandes.
+ */
+export function bodyHeightInFrame(frame: number, insets: { top: number; bottom: number } = VIEWER_INSETS.full): number {
+  return Math.max(0, frame - insets.top - insets.bottom) * (BODY_HEIGHT / (2 * HOME_HALF));
+}
+
+/** Lo contrario: el alto de visor que hace falta para que el cuerpo se dibuje con `body` px de alto. */
+export function frameHeightForBody(body: number, insets: { top: number; bottom: number } = VIEWER_INSETS.full): number {
+  return body * ((2 * HOME_HALF) / BODY_HEIGHT) + insets.top + insets.bottom;
+}
+
 /**
  * Vista completa del cuerpo para un aspecto dado. Con `insets`, el cuerpo se encaja en la franja libre: la barra de
  * botones no tapa los pies ni la plataforma, y la leyenda no pisa la cabeza.
@@ -160,7 +179,7 @@ export function homeView(aspect: number, azimuth = 0, insets: ViewInsets = {}): 
   const bottom = clamp(insets.bottom ?? 0, 0, 0.3);
   const free = 1 - top - bottom;
   const t = Math.tan((FOV_DEG * Math.PI) / 360);
-  const radius = Math.max(0.95 / (t * free), 0.44 / (t * Math.max(0.1, aspect)));
+  const radius = Math.max(HOME_HALF / (t * free), 0.44 / (t * Math.max(0.1, aspect)));
   // Alto visible a la distancia del objetivo: el centro del cuerpo se sube lo que haga falta para centrarlo en lo libre.
   const visible = 2 * radius * t;
   return { azimuth, polar: (84 * Math.PI) / 180, radius, target: [0, 0.885 - ((bottom - top) / 2) * visible, 0] };

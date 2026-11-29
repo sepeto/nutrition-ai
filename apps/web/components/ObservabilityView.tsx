@@ -134,7 +134,7 @@ export function ObservabilityView() {
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
   return (
-    <div className="h-full overflow-y-auto">
+    <div className="relative h-full overflow-y-auto">
       <div className={`mx-auto flex flex-col gap-3 p-4 ${sub === 'flow' ? 'max-w-[1240px]' : 'max-w-[900px]'}`}>
         <div className="seg self-start">
           <button aria-pressed={sub === 'flow'} onClick={() => setSub('flow')}>Flujo</button>

@@ -1,0 +1,72 @@
+<!doctype html>
+<!-- Estado a 28-11-2026, 17:25: qué está hecho y qué queda de «del músculo al ejercicio» y del trabajo que hay encima. Foto fija, no se actualiza sola. -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estado · músculo y ejercicios</title>
+<style>
+  :root { --bg:#f6f5f1; --card:#fff; --ink:#1c1b19; --ink2:#5d5a54; --line:#e2dfd7; --ok:#1f7a4d; --okbg:#e4f3ea; --warn:#9a5b00; --warnbg:#fbeed6; --todo:#3d4f8f; --todobg:#e6eaf7; --bad:#a3312b; --badbg:#f8e3e1; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#151412; --card:#1f1e1b; --ink:#f0eee9; --ink2:#a9a59c; --line:#34322d; --ok:#6fd09b; --okbg:#173325; --warn:#f0b65a; --warnbg:#3a2c12; --todo:#9db0f2; --todobg:#1e2542; --bad:#f08f88; --badbg:#3d1b19; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width:820px; margin:0 auto; padding:28px 16px 56px; }
+  h1 { font-size:26px; line-height:1.2; margin:0 0 6px; }
+  h2 { font-size:18px; margin:34px 0 10px; }
+  p { margin:0 0 10px; }
+  .sub { color:var(--ink2); font-size:14px; }
+  .nums { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin:20px 0 4px; }
+  .num { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 14px; }
+  .num b { display:block; font-size:24px; line-height:1.15; font-variant-numeric:tabular-nums; }
+  .num span { font-size:13px; color:var(--ink2); }
+  ul.items { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px; }
+  ul.items li { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 14px; }
+  ul.items strong { display:block; }
+  ul.items small { display:block; color:var(--ink2); font-size:14px; margin-top:2px; }
+  .tag { display:inline-block; font-size:12px; font-weight:700; border-radius:999px; padding:1px 9px; margin-bottom:5px; }
+  .ok { color:var(--ok); background:var(--okbg); } .warn { color:var(--warn); background:var(--warnbg); }
+  .todo { color:var(--todo); background:var(--todobg); } .bad { color:var(--bad); background:var(--badbg); }
+  code { font:13px ui-monospace, Consolas, monospace; background:var(--line); border-radius:5px; padding:1px 5px; overflow-wrap:anywhere; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Del músculo al ejercicio: está hecho y guardado. Lo que hay a medias es lo siguiente, de otro chat.</h1>
+  <p class="sub">Foto del repositorio el 28-11-2026 a las 17:25. El otro chat seguía escribiendo ficheros en ese momento, así que sus cifras se mueven.</p>
+
+  <div class="nums">
+    <div class="num"><b>4 de 4</b><span>decisiones de la maqueta, en la app</span></div>
+    <div class="num"><b>5af3656</b><span>commit de las 14:57, 17 ficheros</span></div>
+    <div class="num"><b>45</b><span>ficheros sin guardar, de otros chats</span></div>
+    <div class="num"><b>1 a 4</b><span>tests en rojo, según el minuto</span></div>
+  </div>
+
+  <h2>Hecho en este chat</h2>
+  <ul class="items">
+    <li><span class="tag ok">Hecho · en commit</span><strong>Tarjeta con los tres mejores ejercicios bajo el cuerpo</strong><small>Propuesta A de la maqueta. Sustituye al botón «Ver ejercicios».</small></li>
+    <li><span class="tag ok">Hecho · en commit</span><strong>Ficha del músculo detrás de «Ver todo sobre este músculo»</strong><small>Propuesta C: carga frente a la zona orientativa, cinco ejercicios y filtro por sitio. El globo (B) quedó descartado.</small></li>
+    <li><span class="tag ok">Hecho · en commit</span><strong>Añadir de un toque con «Deshacer»</strong><small>Con tu última cantidad si ya lo has hecho; si no, abre las cantidades.</small></li>
+    <li><span class="tag ok">Hecho · en commit</span><strong>Orden calculado por el servidor</strong><small>Principal → lo que ya haces → material que usas → tiene animación. Ruta <code>GET /api/exercise/muscle/:muscle</code>.</small></li>
+    <li><span class="tag ok">Hecho · en commit</span><strong>Músculo olvidado, solo como dato</strong><small>«Hace 9 días que no lo trabajas» a partir de una semana. Sin aviso al móvil ni consejo.</small></li>
+  </ul>
+  <p class="sub" style="margin-top:10px">Al terminar pasaban los 406 tests y el typecheck, y lo probé en el navegador a tamaño móvil. El commit no lo hice desde este chat: se guardó desde otra sesión a las 14:57.</p>
+
+  <h2>Hecho o en marcha en otros chats</h2>
+  <ul class="items">
+    <li><span class="tag ok">Hecho · en commit</span><strong>Borrador de partes de cada músculo</strong><small><code>docs/maqueta-subgrupos-musculares.html</code>, commit <code>8249e18</code> de las 16:40.</small></li>
+    <li><span class="tag warn">En marcha · sin guardar</span><strong>Partes de cada músculo, cuello y estiramientos</strong><small>Pecho, hombros, glúteos y cuello con sus partes; cuello como músculo 14; estiramientos en el catálogo. Trae una migración nueva (<code>20261129090000_partes_y_estiramientos</code>) y reescribe buena parte de <code>MuscleFocus.tsx</code>. La decisión ya está anotada en <code>docs/DECISIONES.md</code>.</small></li>
+    <li><span class="tag bad">Tests en rojo</span><strong><code>services/tests/exercise.test.ts</code></strong><small>A las 17:21 fallaban 4 de 429 tests; un minuto después, 1 (el de «un ejercicio con dos partes cuenta entero para cada una»). Todos en ese fichero y todos del trabajo de partes. El typecheck pasa, también el de la web.</small></li>
+    <li><span class="tag warn">Sin guardar</span><strong>Auditoría del gasto, plan de Android y tablero</strong><small>Cambios en <code>harness/src/runtime/runAgent.ts</code>, <code>shared/src/models.ts</code>, <code>docs/PLAN_ANDROID.md</code> y los ficheros de TWA, y NUT-002 marcada como hecha. No son de este chat y no los he tocado.</small></li>
+  </ul>
+
+  <h2>Queda por hacer</h2>
+  <ul class="items">
+    <li><span class="tag todo">Del otro chat</span><strong>Cerrar el trabajo de partes</strong><small>Dejar los tests en verde y guardarlo en un commit. Pendiente a propósito, según la propia decisión: que el coach hable por partes y las animaciones de los ejercicios nuevos.</small></li>
+    <li><span class="tag todo">Decisión tuya</span><strong>Aviso de músculo olvidado de verdad</strong><small>La maqueta no traía recomendación. Hoy es solo un dato en la tarjeta; el aviso al móvil se hace si lo pides.</small></li>
+    <li><span class="tag todo">Decisión tuya</span><strong>Cada toque rápido crea una sesión nueva</strong><small>Tres toques son tres tarjetas de sesión ese día, igual que el atajo del buscador. Si prefieres que se junten en una, hay que cambiarlo.</small></li>
+    <li><span class="tag todo">Sin diagnosticar</span><strong><code>npm run dev</code> no levantó la API en mi arranque</strong><small>La web subió y la API no llegó a escuchar; la lancé aparte para probar. No he buscado la causa.</small></li>
+    <li><span class="tag todo">Tablero</span><strong>NUT-010 en curso, NUT-001 la siguiente</strong><small>Revisión tras el uso real, y las fotos pesadas en báscula. Cinco tareas más en el backlog (NUT-003 a NUT-007).</small></li>
+  </ul>
+</main>
+</body>
+</html>

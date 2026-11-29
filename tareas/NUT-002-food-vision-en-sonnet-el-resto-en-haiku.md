@@ -1,7 +1,7 @@
 ---
 id: NUT-002
 titulo: "Food Vision en Sonnet, el resto en Haiku"
-estado: siguiente
+estado: hecho
 area: calidad
 impacto: alto
 esfuerzo: XS
@@ -11,7 +11,7 @@ rice:
   confidence: 0.5
   effort: 0.1
 creada: 2026-11-23
-cerrada: 
+cerrada: 2026-11-28
 origen: "Juez externo, primera prueba (23-11-2026)"
 ---
 ## Qué
@@ -28,4 +28,4 @@ Menos correcciones en fotos de platos mezclados por unos 2-3 céntimos más por 
 
 ## Resultado
 
-
+Aplicado el 28-11-2026 en local y en producción: Food Vision pasa de Haiku 5.5 a Sonnet 5.5; coach y memoria siguen en Haiku (el orquestador, Haiku en producción y Sonnet en local, no se ha tocado). Sin medir todavía: falta confirmar con NUT-001 o con el juez externo tras una semana si bajan las correcciones en fotos.

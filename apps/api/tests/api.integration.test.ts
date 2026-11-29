@@ -367,7 +367,9 @@ describe('ejercicio', () => {
     const boxing = catalog.find((e) => e.name === 'Boxeo con saco')!;
     expect(pushups.animation).toBe('pushup');
     expect(boxing.animation).toBe('boxing');
-    expect(catalog.find((e) => e.name === 'Yoga')!.animation).toBeNull();
+    // Todo el catálogo tiene su animación (también el cardio y los estiramientos).
+    expect(catalog.find((e) => e.name === 'Yoga')!.animation).toBe('yoga');
+    expect(catalog.every((e) => e.source !== 'CATALOG' || e.animation !== null)).toBe(true);
 
     // Vista previa: mismas cifras que saldrían al guardar, y no guarda.
     const preview = await call({ method: 'POST', url: '/api/exercise/preview', payload: { entries: [{ exerciseId: pushups.id, sets: 3, reps: 15 }, { exerciseId: boxing.id, minutes: 60 }] } });

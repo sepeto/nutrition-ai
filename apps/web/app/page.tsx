@@ -12,7 +12,23 @@ import { SettingsView } from '@/components/SettingsView';
 import { ToastHost } from '@/components/Toast';
 import { useLiveRefresh, useMe } from '@/lib/api';
 import { installClientLogging } from '@/lib/clientLog';
-import { canonicalHash, parseRoute, TABS } from '@/lib/navLogic';
+import { initNav, navigate } from '@/lib/nav';
+import { parseRoute, TABS, type TabId } from '@/lib/navLogic';
+
+/** Las pestañas. En el móvil van abajo, dentro del flujo (nada queda tapado); en escritorio, en la cabecera. */
+function TabBar({ tab, go, className }: { tab: TabId; go: (path: string) => void; className: string }) {
+  return (
+    <nav className={className} aria-label="Pestañas">
+      {TABS.map((t) => (
+        <button key={t.id} onClick={() => go(t.id)} aria-current={tab === t.id}
+          className={`flex flex-col items-center gap-px rounded-[10px] px-3 py-1 text-[11.5px] font-semibold md:flex-row md:gap-1.5 md:px-3.5 md:py-2 md:text-[15px] ${tab === t.id ? 'bg-bubble text-ink' : 'text-ink2'}`}>
+          <span className="text-[19px] md:text-base">{t.icon}</span>
+          {t.label}
+        </button>
+      ))}
+    </nav>
+  );
+}
 
 export default function Home() {
   const [hash, setHash] = useState('');
@@ -23,46 +39,26 @@ export default function Home() {
   useEffect(installClientLogging, []);
   usePwa();
 
-  // La pestaña vive en el hash: recargar o compartir el enlace conserva dónde estabas.
-  useEffect(() => {
-    const fromHash = () => {
-      const raw = window.location.hash.slice(1);
-      const path = canonicalHash(raw);
-      // Enlaces antiguos (#models, #observability/turn/<id>): se reescriben a su sitio en Ajustes sin añadir historial.
-      if (path !== raw) history.replaceState(null, '', `#${path}`);
-      setHash(path);
-    };
-    fromHash();
-    window.addEventListener('hashchange', fromHash);
-    return () => window.removeEventListener('hashchange', fromHash);
-  }, []);
-  const go = (path: string) => {
-    window.location.hash = path;
-    setHash(path);
-  };
+  // La pestaña vive en el hash: recargar o compartir el enlace conserva dónde estabas. Qué hace «atrás» lo lleva lib/nav.ts.
+  useEffect(() => initNav(setHash), []);
+  const go = (path: string) => void navigate(path);
 
   return (
-    <div className="mx-auto flex h-dvh max-w-[1180px] flex-col">
+    // Fija y sin desbordar: lo único que se desplaza es el contenido de cada pestaña, nunca la página entera.
+    <div className="fixed inset-x-0 top-0 mx-auto flex h-dvh max-w-[1180px] flex-col overflow-clip">
       <header className="flex items-center gap-3 border-b border-line bg-surface px-4 py-2.5">
         <div className="whitespace-nowrap font-bold tracking-tight">🥗 Nutrition AI</div>
-        <nav className="fixed inset-x-0 bottom-0 z-10 flex justify-around border-t border-line bg-surface px-2 pb-[calc(6px+env(safe-area-inset-bottom))] pt-1.5 md:static md:ml-4 md:justify-start md:gap-1 md:border-0 md:p-0">
-          {TABS.map((t) => (
-            <button key={t.id} onClick={() => go(t.id)} aria-current={tab === t.id}
-              className={`flex flex-col items-center gap-px rounded-[10px] px-3 py-1 text-[11.5px] font-semibold md:flex-row md:gap-1.5 md:px-3.5 md:py-2 md:text-[15px] ${tab === t.id ? 'bg-bubble text-ink' : 'text-ink2'}`}>
-              <span className="text-[19px] md:text-base">{t.icon}</span>
-              {t.label}
-            </button>
-          ))}
-        </nav>
+        <TabBar tab={tab} go={go} className="ml-4 hidden gap-1 md:flex" />
         <AccountMenu />
       </header>
       <OfflineBanner />
-      <main className="min-h-0 flex-1 pb-[62px] md:pb-0">
+      <main className="relative min-h-0 flex-1">
         {tab === 'chat' && <ChatView />}
         {tab === 'dashboard' && <DashboardView />}
         {tab === 'exercise' && <ExerciseView />}
         {tab === 'settings' && <SettingsView section={section} isAdmin={isAdmin} onNavigate={(s) => go(s ? `settings/${s}` : 'settings')} />}
       </main>
+      <TabBar tab={tab} go={go} className="flex flex-none justify-around border-t border-line bg-surface px-2 pb-[calc(6px+env(safe-area-inset-bottom))] pt-1.5 md:hidden" />
       <ToastHost />
     </div>
   );
