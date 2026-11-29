@@ -10,6 +10,7 @@
 // `warmup`. Hay al menos un calentamiento por músculo y un estiramiento por músculo y por cada una de sus partes.
 // Hay al menos uno por músculo y cada uno lleva su «cómo se hace» (`howTo`): postura, qué mover y dónde se nota o qué evitar.
 import { HOW_TO } from './exerciseHowTo';
+import { SUPPORT_PARTS } from './exerciseSupportParts';
 
 export type SeedExercise = {
   name: string;
@@ -467,4 +468,7 @@ const BASE: SeedExercise[] = [
 ];
 
 /** El catálogo base, con el «cómo se hace» de los ejercicios de fuerza que lo tienen escrito (`exerciseHowTo.ts`). */
-export const EXERCISES: SeedExercise[] = BASE.map((e) => (e.howTo || !HOW_TO[e.name] ? e : { ...e, howTo: HOW_TO[e.name] }));
+export const EXERCISES: SeedExercise[] = BASE
+  .map((e) => (e.howTo || !HOW_TO[e.name] ? e : { ...e, howTo: HOW_TO[e.name] }))
+  // Partes de los músculos que la línea no detalla (`exerciseSupportParts.ts`), detrás de las suyas y sin repetir.
+  .map((e) => (SUPPORT_PARTS[e.name] ? { ...e, parts: [...new Set([...e.parts, ...SUPPORT_PARTS[e.name]!])] } : e));

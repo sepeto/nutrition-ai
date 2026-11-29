@@ -589,4 +589,61 @@ export const HOW_TO: Record<string, string[]> = {
     'De lado al anclaje, con la banda en el tobillo de la pierna más cercana a él.',
     'Cruza esa pierna por delante de la de apoyo y vuelve despacio.',
     'El tronco, quieto y erguido; el pie mira al frente.'],
+  // ── Cardio y deportes: cómo hacerlos bien y a qué ritmo ──
+  'Correr suave': [
+    'Ritmo al que puedas hablar con frases enteras; si no puedes, afloja.',
+    'Pasos cortos y frecuentes, pisando debajo del cuerpo y no por delante.',
+    'Hombros sueltos y brazos a 90°. Empieza con cinco minutos andando.'],
+  'Correr rápido': [
+    'Calienta antes diez minutos de carrera suave: en frío es cuando hay tirones.',
+    'Tronco algo inclinado hacia delante, zancada viva y braceo enérgico.',
+    'Mejor por series (un minuto fuerte, dos suaves) que todo seguido.'],
+  Caminar: [
+    'Paso cómodo y continuo, con la mirada al frente y los hombros sueltos.',
+    'Apoya el talón y empuja con los dedos; los brazos acompañan.',
+    'Cuenta el tiempo andando seguido, no los ratos sueltos del día.'],
+  'Caminar rápido': [
+    'Ritmo al que notes la respiración pero puedas hablar.',
+    'Pasos más frecuentes, no más largos, y brazos doblados a 90° marcando el ritmo.',
+    'En cuesta arriba sube el esfuerzo sin tener que correr.'],
+  Senderismo: [
+    'Subiendo, pasos cortos y el pie entero apoyado; bajando, rodillas algo dobladas.',
+    'Mochila pegada a la espalda y un ritmo que puedas mantener horas.',
+    'Bebe antes de tener sed. En las bajadas es donde más sufren las rodillas.'],
+  Bicicleta: [
+    'Sillín a una altura que deje la rodilla casi estirada con el pedal abajo.',
+    'Pedaleo ligero y rápido mejor que duro y lento.',
+    'Espalda larga, codos algo doblados y manos sin apretar el manillar.'],
+  'Bicicleta estática': [
+    'Ajusta el sillín: rodilla casi estirada con el pedal abajo, sin balancear la cadera.',
+    'Empieza cinco minutos con poca resistencia y súbela después.',
+    'Alterna tramos fuertes y suaves, y no cargues el peso en el manillar.'],
+  'Elíptica': [
+    'Erguido, con el pie entero apoyado en el pedal y sin colgarte de los agarres.',
+    'Empuja y tira también con los brazos para repartir el trabajo.',
+    'Sube la resistencia antes que la velocidad: sin resistencia es dejarse llevar.'],
+  'Natación': [
+    'Cuerpo horizontal y cabeza baja: mirar al frente hunde las piernas.',
+    'Brazada larga, soltando el aire dentro del agua y cogiéndolo al girar la cabeza.',
+    'Largos tranquilos con descansos cortos antes que pocos a tope.'],
+  'Remo en máquina': [
+    'Empuja primero con las piernas, luego inclina el tronco atrás y al final tira de los brazos.',
+    'Vuelve al revés: brazos, tronco y piernas, el doble de despacio que al tirar.',
+    'Espalda recta todo el rato; el agarre llega a la parte baja del pecho.'],
+  Yoga: [
+    'Entra en cada postura hasta notar tensión, no dolor, y respira por la nariz.',
+    'Sin rebotes ni forzar para llegar más lejos: la postura se adapta a ti.',
+    'Si una postura molesta en una articulación, sal de ella o usa un apoyo.'],
+  Pilates: [
+    'Antes de cada movimiento, mete el ombligo y sujeta la cintura.',
+    'Movimientos lentos y controlados, soltando el aire en el esfuerzo.',
+    'Pocas repeticiones bien hechas: si pierdes el control del tronco, para.'],
+  'Pádel': [
+    'Calienta hombros, muñecas y tobillos antes: hay muchos arranques y giros.',
+    'Rodillas dobladas y pasos cortos de ajuste antes de cada golpe.',
+    'El golpe sale de girar el tronco, no solo del brazo. Apunta el tiempo de juego.'],
+  'Fútbol': [
+    'Calienta diez minutos con carrera suave, cambios de dirección y algún sprint corto.',
+    'Es esfuerzo a tirones, con sprints y pausas. Apunta el tiempo que has jugado tú.',
+    'Estira isquios, aductores y gemelos al acabar: son los que más se cargan.'],
 };

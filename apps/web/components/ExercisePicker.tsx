@@ -11,7 +11,7 @@ import { EQUIPMENT_LABEL, MUSCLE_LABEL, MUSCLE_PART_LABEL, MUSCLES, partsOf, typ
 import { amountText, effortOf, exerciseLevels, filterExercises, PLACE_FILTERS, starterExercises, type PlaceFilter, shortName } from '@/lib/exerciseLogic';
 import { useCatalog, useRecents } from '@/lib/useCatalog';
 import { FocusMini } from './FocusBars';
-import { InfoIcon, hasMove, musclesLine } from './ExerciseInfo';
+import { InfoIcon, hasMove, hasSteps, musclesLine } from './ExerciseInfo';
 import { MuscleMini } from './MuscleMap';
 
 /** Icono de cada filtro de «dónde» (trazo, 24×24). */
@@ -58,7 +58,7 @@ function Row({ exercise, hint, part, quick, onPick, onQuick, onInfo }: {
         </button>
       )}
       <button type="button" className="grid w-11 flex-none place-items-center rounded-xl text-ink2" onClick={onInfo}
-        aria-label={`${animated ? 'Cómo se hace' : 'Qué trabaja'}: ${exercise.name}`}>
+        aria-label={`${animated || hasSteps(exercise) ? 'Cómo se hace' : 'Qué trabaja'}: ${exercise.name}`}>
         <InfoIcon animated={animated} />
       </button>
     </li>

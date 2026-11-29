@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { MUSCLE_PART_IDS, MUSCLE_PARTS, MUSCLES, animationFor, muscleOfPart } from '@nutrition/shared';
 import { HOW_TO } from '../../database/prisma/exerciseHowTo';
+import { SUPPORT_PARTS } from '../../database/prisma/exerciseSupportParts';
 import { EXERCISES } from '../../database/prisma/exercises';
 import { exercise, profile } from '../src/index';
 
@@ -224,6 +225,15 @@ describe('partes del músculo y estiramientos', () => {
       expect(own.some((e) => e.equipment !== 'NONE'), `${p} con material`).toBe(true);
     }
     for (const e of strength) expect(Boolean(e.howTo?.length) || animationFor(e.name) !== null, e.name).toBe(true);
+  });
+
+  it('ningún ejercicio se queda a medias: todos explican cómo se hacen y dicen qué parte trabajan de sus músculos principales', () => {
+    for (const e of EXERCISES) expect(Boolean(e.howTo?.length) || animationFor(e.name) !== null, e.name).toBe(true);
+    for (const e of EXERCISES.filter((x) => !x.warmup)) {
+      for (const m of e.primary.filter((x) => x in MUSCLE_PARTS)) expect(e.parts.some((p) => muscleOfPart(p as never) === m), `${e.name}: ${m}`).toBe(true);
+    }
+    for (const name of Object.keys(SUPPORT_PARTS)) expect(EXERCISES.some((e) => e.name === name), name).toBe(true);
+    for (const e of EXERCISES) for (const p of e.parts) expect([...e.primary, ...e.secondary], `${e.name}: ${p}`).toContain(muscleOfPart(p as never));
   });
 
   it('antebrazos: ejercicios en casa y con material, todos con sus pasos, y estiramiento para las dos caras', () => {

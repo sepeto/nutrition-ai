@@ -746,3 +746,12 @@ ejercicios, dos estiramientos y un calentamiento. Va en `OPTIONAL_MUSCLES`, como
 trabajado» ni sale en la semana si no se ha hecho, para no reñir a quien no lo entrena aparte. Las sentadillas y
 zancadas ya guardadas no le suman carga (no se recalcula el pasado). El enum de músculos de las herramientas del
 agente crece con él; no se ha pasado la evaluación porque no cambia ningún prompt.
+
+## Ningún ejercicio a medias (2026-11-29)
+
+El cardio y los deportes también explican cómo se hacen (tres pasos: postura, ritmo y qué vigilar), y cada ejercicio
+dice qué parte trabaja también en sus músculos de apoyo (`exerciseSupportParts.ts`): el abdomen de una sentadilla es
+el core, el trapecio de un press es el superior, el de un remo el medio. Antes, sin parte declarada, el apoyo se
+repartía con el reparto por defecto del músculo, que no decía nada. Consecuencia buscada: las series por parte ya
+cuentan ese trabajo (unas flexiones suman medio punto al core). Va en un fichero aparte, por nombre, para no alargar
+cada línea del catálogo; lo que trabaja el músculo entero (colgarse, el hombro al nadar) se deja sin parte.
