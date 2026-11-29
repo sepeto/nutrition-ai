@@ -21,8 +21,10 @@ function tokenColor(host: HTMLElement, token: string, fallback: string): string 
 
 const PRESETS: { id: MovePreset; label: string }[] = [{ id: 'side', label: 'Lado' }, { id: 'front', label: 'Frente' }, { id: 'top', label: 'Arriba' }];
 
-export function MoveAnimation3D({ id, primary, secondary, paused, aspect, onUnavailable }: {
+export function MoveAnimation3D({ id, primary, secondary, paused, aspect, figure = 'monigote', onUnavailable }: {
   id: string; primary: readonly MuscleId[]; secondary: readonly MuscleId[]; paused: boolean;
+  /** Qué figura se mueve: el monigote de cilindros o el maniquí (el cuerpo detallado por piezas; solo de perfil). */
+  figure?: 'monigote' | 'maniqui';
   /** Ancho / alto del marco: el mismo que el dibujo plano, para que al cambiar no salte nada. */
   aspect: number;
   /** No hay WebGL o no ha llegado el trozo de three: toca volver al dibujo plano. */
@@ -40,6 +42,12 @@ export function MoveAnimation3D({ id, primary, secondary, paused, aspect, onUnav
 
   useEffect(() => { pausedRef.current = paused; sceneRef.current?.setPaused(paused); }, [paused]);
   useEffect(() => { failRef.current = onUnavailable; }, [onUnavailable]);
+  // La pista de uso tapa la cabeza de las figuras altas: se retira sola a los pocos segundos (o antes, al girar).
+  useEffect(() => {
+    if (!ready || !hint) return;
+    const t = window.setTimeout(() => setHint(false), 3500);
+    return () => window.clearTimeout(t);
+  }, [ready, hint]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -54,10 +62,13 @@ export function MoveAnimation3D({ id, primary, secondary, paused, aspect, onUnav
     canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;outline:none;cursor:grab;touch-action:none';
     host.appendChild(canvas);
     const [main, support] = muscles.split('|').map((list) => list.split(','));
-    import('../lib/move3d/scene')
-      .then(({ createMoveScene }) => {
+    const load: Promise<typeof import('../lib/move3d/scene').createMoveScene> = figure === 'maniqui'
+      ? import('../lib/maniqui/scene').then((m) => m.createManiquiScene)
+      : import('../lib/move3d/scene').then((m) => m.createMoveScene);
+    load
+      .then((create) => {
         if (cancelled) return;
-        scene = createMoveScene(canvas, {
+        scene = create(canvas, {
           move, view: viewOf(id), paused: pausedRef.current,
           tone: (m) => (main!.includes(m) ? 'primary' : support!.includes(m) ? 'secondary' : null),
           colors: { primary: tokenColor(host, '--m3', '#ff5a3c'), secondary: tokenColor(host, '--m1', '#ffb59e') },
@@ -69,7 +80,7 @@ export function MoveAnimation3D({ id, primary, secondary, paused, aspect, onUnav
       })
       .catch((err: unknown) => {
         if (cancelled) return;
-        clog('warn', 'movimiento 3D: no se pudo montar', { id, err: err instanceof Error ? err.message : String(err) });
+        clog('warn', 'movimiento 3D: no se pudo montar', { id, figure, err: err instanceof Error ? err.message : String(err) });
         failRef.current();
       });
     return () => {
@@ -80,7 +91,7 @@ export function MoveAnimation3D({ id, primary, secondary, paused, aspect, onUnav
       setReady(false);
       setPreset(null);
     };
-  }, [id, muscles]);
+  }, [id, muscles, figure]);
 
   return (
     <>

@@ -64,13 +64,20 @@ Móvil primero. Una sola página con cuatro pestañas (Chat · Hoy · Ejercicio 
   `MoveThumb` es la miniatura de las listas: las dos posiciones de `Move.still` alternándose, con trazos sueltos.
   `ExerciseInfo.tsx` es el panel «Cómo se hace» (animación y, debajo, indicaciones o pasos) e `InfoThumb` lo que lleva el
   botón de cada fila (la miniatura o, si el ejercicio no es del catálogo, `InfoIcon`).
-- `components/MoveAnimation3D.tsx` + `lib/move3d/` — el mismo monigote en 3D, para girarlo: conmutador «Plano / 3D» dentro del
+- `components/MoveAnimation3D.tsx` + `lib/move3d/` — el mismo monigote en 3D, para girarlo: conmutador «Plano / 3D / Maniquí» dentro del
   marco de `MoveAnimation` (se recuerda en `localStorage`, `nai-move-view`; empieza en Plano). No hay posturas nuevas:
   `lift.ts` da volumen a las planas según desde dónde está dibujado cada movimiento (`viewOf`: `side` separa los lados en
   profundidad; `front` los ensancha; `flat`, tumbado de lado, no separa nada) y `scene.ts` las pinta con three (cilindros
   y esferas, músculo como relieve en su cara del hueso, atrezo con fondo), con giro por arrastre (un dedo gira e inclina, el pellizco o la rueda acercan; el lienzo va con `touch-action: none`) y
   vistas «Lado · Frente · Arriba», que devuelven el tamaño de salida. Un movimiento nuevo dibujado de frente se añade a `FRONT_VIEW` (hay test que lo exige). Lo dibujado de frente
   no tiene dato de fondo: girado queda plano y la ficha lo avisa. La comba no se pinta en 3D.
+- `lib/maniqui/` — tercera vista del movimiento, «Maniquí»: el cuerpo 3D detallado (`body3d`) cortado en 13 piezas rígidas con una
+  rótula por articulación. `pieces.ts` reparte cada triángulo de la anatomía en su pieza (los músculos de brazo y pierna van enteros
+  con su hueso), `rig.ts` saca la matriz de cada pieza de la misma postura plana (piernas y, si `handsPlanted`, brazos y tronco, clavados
+  al dibujo; si no, brazos y tronco con su largo anatómico) y `scene.ts` lo pinta con el mismo contrato que el monigote
+  (`MoveSceneOptions` → `MoveScene`), con su atrezo en metros. `MoveAnimation3D` monta uno u otro según `figure`. Solo se ofrece en
+  movimientos de perfil (`viewOf(id) === 'side'`); en los demás, quien tenía «Maniquí» guardado ve el 3D de siempre. Materiales
+  estándar, sin los sombreadores de `body3d`. Un músculo o un loft nuevo en `anatomy.ts` entra solo (hay test que lo comprueba).
 - `Body3D` — al elegir un músculo pinta dentro del visor una pastilla («Cargando ejercicios…» y luego «Ejercicios de pecho ↓», con
   la parte si hay una elegida) que baja hasta `#muscle-focus`: la tarjeta queda fuera de pantalla en el móvil. Antes de la
   pastilla, una flecha de luz con partículas baja del músculo hasta ella (`lib/body3d/trail.ts`, canvas 2D sobre el visor; no

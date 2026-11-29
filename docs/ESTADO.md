@@ -21,6 +21,7 @@ y [OBJETIVOS.md](OBJETIVOS.md) (por definir). Qué es el producto: [PRD.md](PRD.
 
 ## Lo último
 
+- **29-11** · Maniquí: tercera vista de «Cómo se hace», con el cuerpo detallado moviéndose por piezas. El código está en GitHub (`sepeto/nutrition-ai`).
 - **29-11** · La pantalla ya no se queda en blanco al deslizar y «atrás» deshace lo último abierto. Desplegado; falta
   probarlo en un teléfono ([NUT-011](../tareas/NUT-011-probar-en-el-telefono-scroll-y-atras.md)).
 - **29-11** · Todos los ejercicios con su animación (175 movimientos), aductores y tibial como músculos.

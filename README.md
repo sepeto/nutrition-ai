@@ -26,6 +26,12 @@ Un cuerpo generado por código (sin modelos descargados) que se pinta según la 
 - 175 movimientos animados, también dibujados por código y girables en 3D.
 - 16 músculos, varios con partes (pecho superior, medio e inferior; glúteo mayor, medio y menor…).
 
+### Ese mismo cuerpo, haciendo el ejercicio
+
+El cuerpo detallado se corta en trece piezas rígidas con una rótula en cada articulación y se mueve con las posturas de cada ejercicio. No hay animaciones grabadas: cada postura es una función, y el maniquí la sigue. Lo que trabaja se enciende en el propio músculo.
+
+![Maniquí articulado en sentadilla, press de banca, dominadas, plancha, zancada y press de hombros](docs/readme/maniqui.png)
+
 ### Una rutina en seis toques, y todo a la vista
 
 Un asistente pregunta lo justo y propone la semana. Y cada mensaje se puede abrir para ver qué agente hizo qué, con qué modelo, cuánto tardó y cuánto costó.

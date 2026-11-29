@@ -871,3 +871,24 @@ El visor del cuerpo lleva un 15 % más de alto, a petición del usuario.
   planas (doscientas escenas 3D gastarían batería para nada).
 - **Comprobado con capturas y juez.** Recorrido real a tamaño móvil y hojas de contacto de 20 movimientos desde seis
   ángulos, valoradas por un juez independiente: «apto con reservas». Sin arreglar: el giro de tronco no se aprecia.
+
+## Maniquí: el cuerpo detallado se mueve por piezas rígidas, como tercera vista (2026-11-29)
+
+- **Por qué.** Había dos cuerpos 3D: uno detallado y quieto (músculos y sus partes) y un monigote de cilindros que hace
+  los ejercicios. La pregunta era si el detallado podía hacerlo todo.
+- **Cómo.** Sin deformar mallas ni grabar animaciones: la anatomía se corta en 13 piezas rígidas (pelvis, pecho, cabeza
+  y, por lado, brazo, antebrazo, muslo, pierna y pie) con una esfera en cada articulación que tapa el corte, como un
+  maniquí de dibujo. Cada pieza recibe una matriz por fotograma sacada de la misma postura plana que ya usan el dibujo
+  y el monigote (`lib/maniqui/`). Las 153 posturas de perfil valen tal cual: no se redibuja ninguna.
+- **Piernas clavadas, brazos anatómicos.** Rodilla y tobillo van donde dice el dibujo (los pies no resbalan), estirando
+  el hueso lo justo. Brazos y tronco conservan su largo real, salvo cuando las manos están apoyadas o agarradas
+  (flexiones, dominadas, plancha): entonces también se clavan al dibujo. Eso se deduce de la propia postura
+  (`handsPlanted`), porque casi ningún movimiento lo declaraba.
+- **Descartado.** Piel continua con huesos (skinning): mejor acabado en codos y hombros, pero obliga a pesar a mano
+  cada vértice de una malla que se genera por código y cambia a menudo.
+- **Es una opción, no un sustituto.** «Plano · 3D · Maniquí», recordado por dispositivo. Lo dibujado de frente o tumbado
+  de lado (22 movimientos) no tiene dato de fondo: ahí no se ofrece y sale el 3D de siempre.
+- **Comprobado con capturas y juez.** Primero como prototipo fuera del repositorio y luego dentro de la app, doce
+  ejercicios a tamaño móvil. El juez dio «apto con reservas» y señaló que el selector y la pista de uso tapaban la
+  figura: se reencuadró dejando libre la franja de los controles y la pista se retira sola a los 3,5 s. Sin arreglar:
+  manos abiertas que no agarran, glúteo y deltoides que se despegan en los extremos, figura algo pequeña en el visor.

@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import type { MuscleId } from '@nutrition/shared';
 import { MoveAnimation3D } from './MoveAnimation3D';
+import { viewOf } from '@/lib/move3d/lift';
 import { BENCH_TOP, BONES, PULL_BAR, ROPE, SAMPLES, SEAT_HIP, STAGE, moveFor, moveViewBox, sampleFrames, toFrame, type Frame, type Move, type P, type Pose } from '@/lib/moveFrames';
 
 type Side = 'near' | 'far';
@@ -60,6 +61,8 @@ export const MOVE_FRAME_BG = 'radial-gradient(120% 70% at 50% 18%, #17304c 0%, #
 
 /** Dónde se recuerda si los movimientos se ven planos o en 3D. */
 const VIEW_KEY = 'nai-move-view';
+type MoveViewMode = 'flat' | '3d' | 'maniqui';
+const MOVE_VIEW_MODES: { id: MoveViewMode; label: string }[] = [{ id: 'flat', label: 'Plano' }, { id: '3d', label: '3D' }, { id: 'maniqui', label: 'Maniquí' }];
 
 /** Grosor del contorno cian, en unidades del lienzo. */
 const EDGE = 1.1;
@@ -217,16 +220,19 @@ export function MoveAnimation({ id, primary, secondary, cues = true, className =
 }) {
   const move = moveFor(id);
   const [paused, setPaused] = useState(false);
-  // Plano o 3D: se recuerda en este dispositivo. Empieza plano (lo que pinta el servidor) y cambia al montar.
-  const [solid, setSolid] = useState(false);
+  // Plano, 3D (monigote) o maniquí: se recuerda en este dispositivo. Empieza plano (lo que pinta el servidor) y cambia al montar.
+  const [chosen, setChosen] = useState<MoveViewMode>('flat');
   const [no3d, setNo3d] = useState(false);
   useEffect(() => {
-    try { if (window.localStorage.getItem(VIEW_KEY) === '3d') setSolid(true); } catch { /* sin almacenamiento: plano */ }
+    try { const saved = window.localStorage.getItem(VIEW_KEY); if (saved === '3d' || saved === 'maniqui') setChosen(saved); } catch { /* sin almacenamiento: plano */ }
   }, []);
-  const choose = (next: boolean) => {
-    setSolid(next);
-    try { window.localStorage.setItem(VIEW_KEY, next ? '3d' : 'flat'); } catch { /* da igual */ }
+  const choose = (next: MoveViewMode) => {
+    setChosen(next);
+    try { window.localStorage.setItem(VIEW_KEY, next); } catch { /* da igual */ }
   };
+  // El maniquí solo sabe moverse con lo dibujado de perfil: en lo demás no se ofrece y, si era lo elegido, sale el 3D de siempre.
+  const modes = MOVE_VIEW_MODES.filter((m) => m.id !== 'maniqui' || viewOf(id) === 'side');
+  const mode: MoveViewMode = chosen === 'maniqui' && viewOf(id) !== 'side' ? '3d' : chosen;
   const css = useMemo(() => (move ? keyframesCss(id, sampleFrames(move)) : ''), [id, move]);
   const stills = useMemo(() => (move ? move.still.map((p) => joints(toFrame(move.pose(p)))) : []), [move]);
   const box = useMemo(() => (move ? moveViewBox(move) : null), [move]);
@@ -239,8 +245,8 @@ export function MoveAnimation({ id, primary, secondary, cues = true, className =
       <div className={`relative overflow-hidden rounded-[20px] ${paused ? 'mv-paused' : ''}`}
         style={{ '--mv-s': `${move.seconds}s`, background: MOVE_FRAME_BG, boxShadow: 'inset 0 0 0 1px rgba(120, 205, 255, 0.16), inset 0 0 60px rgba(40, 120, 200, 0.12)' } as CSSProperties}>
         <style>{css}{move.props.includes('rope') ? '\n@keyframes mv-rope{from{transform:rotate(180deg)}to{transform:rotate(540deg)}}' : ''}</style>
-        {solid && !no3d ? (
-          <MoveAnimation3D id={id} primary={primary} secondary={secondary} paused={paused} aspect={box.width / box.height} onUnavailable={() => setNo3d(true)} />
+        {mode !== 'flat' && !no3d ? (
+          <MoveAnimation3D id={id} primary={primary} secondary={secondary} paused={paused} aspect={box.width / box.height} figure={mode === 'maniqui' ? 'maniqui' : 'monigote'} onUnavailable={() => setNo3d(true)} />
         ) : (
           <>
             <svg viewBox={viewBox} role="img" aria-label={`Animación: ${move.title}`} className={`mv-anim ${frame}`}>
@@ -265,9 +271,9 @@ export function MoveAnimation({ id, primary, secondary, cues = true, className =
         )}
         {!no3d && (
           <div className="absolute left-2 top-2 inline-flex gap-0.5 rounded-full border border-[rgba(130,210,255,0.3)] bg-[rgba(10,22,38,0.62)] p-[3px]" role="group" aria-label="Cómo ver el movimiento">
-            {([[false, 'Plano'], [true, '3D']] as const).map(([value, label]) => (
-              <button key={label} type="button" aria-pressed={solid === value} onClick={() => choose(value)}
-                className={`press min-h-8 rounded-full px-3 text-[12px] font-semibold ${solid === value ? 'bg-[#62d6ff] text-[#05080f]' : 'text-[#d7ecff]'}`}>{label}</button>
+            {modes.map((m) => (
+              <button key={m.id} type="button" aria-pressed={mode === m.id} onClick={() => choose(m.id)}
+                className={`press min-h-8 rounded-full px-3 text-[12px] font-semibold ${mode === m.id ? 'bg-[#62d6ff] text-[#05080f]' : 'text-[#d7ecff]'}`}>{m.label}</button>
             ))}
           </div>
         )}
