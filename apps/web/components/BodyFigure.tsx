@@ -41,6 +41,8 @@ export function BodyFigure({ levels, selected = null, onSelect, size = 300, view
   // La preferencia 3D/2D es una comodidad de este navegador; si no se puede leer, 3D.
   const [flat, setFlat] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
+  // Cada reintento monta el visor de nuevo (otra clave): un fallo pasajero (memoria, contexto perdido) no deja sin 3D.
+  const [attempt, setAttempt] = useState(0);
   const [help, setHelp] = useState(false);
   useEffect(() => {
     try { setFlat(window.localStorage.getItem(MODE_KEY) === '2d'); } catch { /* sin almacenamiento: 3D */ }
@@ -57,7 +59,7 @@ export function BodyFigure({ levels, selected = null, onSelect, size = 300, view
   return (
     <div>
       {show3d
-        ? <Body3D levels={levels} selected={selected} onSelect={(m) => onSelect?.(m)} height={viewer} compact={compact} parts={parts} part={part} onPart={onPart}
+        ? <Body3D key={attempt} levels={levels} selected={selected} onSelect={(m) => onSelect?.(m)} height={viewer} compact={compact} parts={parts} part={part} onPart={onPart}
             // Mientras llega el modelo se ve ya la figura plana con sus niveles, no un hueco vacío.
             placeholder={map} fallback={map} onUnavailable={() => setUnavailable(true)} />
         : <div className="relative">{map}{flatZoom}</div>}
@@ -70,7 +72,12 @@ export function BodyFigure({ levels, selected = null, onSelect, size = 300, view
               <button key={label} type="button" aria-pressed={flat === value} onClick={() => choose(value)}>{label}</button>
             ))}
           </div>
-        ) : <span />}
+        ) : (
+          <button type="button" className="press min-h-11 rounded-xl px-3 text-[13.5px] font-semibold text-accent"
+            onClick={() => { setAttempt((n) => n + 1); setUnavailable(false); }}>
+            No se ha podido cargar el 3D · Reintentar
+          </button>
+        )}
         <div className="flex items-center gap-1">
           {!show3d && <MuscleLegend />}
           <button type="button" className="grid h-11 w-11 flex-none place-items-center" aria-expanded={help} aria-label="Qué significan Ligero, Medio e Intenso" onClick={() => setHelp(!help)}>

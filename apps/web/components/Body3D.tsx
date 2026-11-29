@@ -114,6 +114,9 @@ function readToken(host: HTMLElement, name: string): RGB | null {
   }
 }
 
+/** Marca de «ya se recargó una vez porque no llegaba el modelo» (por pestaña): evita recargar en bucle. */
+const RELOAD_KEY = 'ejercicio.3d.recarga';
+
 export function Body3D({
   levels, selected, onSelect, height = 440, className, fallback = null, placeholder, compact = false, onUnavailable, onReady,
   parts = null, part = null, onPart,
@@ -190,9 +193,22 @@ export function Body3D({
         sceneRef.current = scene;
         media?.addEventListener?.('change', onMotion);
         setState('ready');
+        try { window.sessionStorage.removeItem(RELOAD_KEY); } catch { /* da igual */ }
         latest.current.onReady?.(scene);
       })
-      .catch(unavailable); // sin WebGL, o el trozo de three no ha llegado (sin red)
+      .catch((err: unknown) => {
+        // Sin WebGL, o el trozo de three no ha llegado. Si lo que falla es la descarga (la app se actualizó con la
+        // página abierta y ese fichero ya no existe), se recarga la página una vez: la nueva trae el fichero bueno.
+        const chunk = !(err instanceof Error) || err.name === 'ChunkLoadError' || /chunk|dynamically imported|module script|importing/i.test(err.message);
+        try {
+          if (chunk && navigator.onLine && !window.sessionStorage.getItem(RELOAD_KEY)) {
+            window.sessionStorage.setItem(RELOAD_KEY, '1');
+            window.location.reload();
+            return;
+          }
+        } catch { /* sin almacenamiento: se queda con la figura plana */ }
+        unavailable();
+      });
     return () => {
       cancelled = true;
       media?.removeEventListener?.('change', onMotion);
