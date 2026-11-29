@@ -151,7 +151,7 @@ export function MuscleFocusCard({ load, loadLine, actions, onMore, part: chosenP
       </p>
       {ids.length > 0 && (
         <>
-          <div className="mt-2 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${ids.length + 1}, minmax(0, 1fr))` }} role="group" aria-label="Parte del músculo">
+          <div className="mt-2 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${ids.length > 3 ? 3 : ids.length + 1}, minmax(0, 1fr))` }} role="group" aria-label="Parte del músculo">
             <button type="button" className={chip(part === null)} aria-pressed={part === null} onClick={() => setPart(null)}>Todo</button>
             {ids.map((id) => {
               const p = data?.parts.find((x) => x.part === id);

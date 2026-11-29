@@ -134,6 +134,8 @@ Móvil primero. Una sola página con cuatro pestañas (Chat · Hoy · Ejercicio 
   frase (`mainWork`: músculo y parte que más se lleva) y el reparto de ese músculo ya abierto; y «Antes / Después».
 - Abdominales (superior, inferior, oblicuos) y trapecio (superior, medio, inferior) también tienen partes. En `PART_BANDS`,
   `outer` marca una parte que no sale del abanico sino de estar más allá de un borde (los oblicuos); usar siempre `partIndex`.
+- «Core» es la cuarta parte de abdominales (`abdominales.profundo`): tiene botón, ejercicios y dibujo, pero no franja en
+  el 3D (`DEEP_PARTS`: es un músculo profundo). Con más de tres partes, los botones van en filas de tres.
 - El cuello tiene trazado en `muscleShapes.ts` (frente y nuca) y dos relieves en `body3d/anatomy.ts`.
 - `ExercisePicker` — quinto filtro «Estirar» (un estiramiento solo sale ahí, no en «En casa») y los 14 músculos más
   «Todos» en rejilla de cinco.

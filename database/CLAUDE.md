@@ -2,7 +2,7 @@
 
 - `prisma/schema.prisma` — el modelo de datos. Cada tabla lleva un comentario con su propósito.
 - `prisma/migrations/` — historial de cambios. No se editan migraciones ya aplicadas.
-- `prisma/seed.ts` — usuario inicial, objetivos, catálogo base de alimentos y de ejercicios (`prisma/exercises.ts`: ~78
+- `prisma/seed.ts` — usuario inicial, objetivos, catálogo base de alimentos y de ejercicios (`prisma/exercises.ts`: ~196
   ejercicios con MET orientativo del Compendium of Physical Activities 2011 y sus músculos). Se puede relanzar: no pisa
   lo que ya no sea `CATALOG`. En producción la relanza cada despliegue.
   Cada alimento base lleva también su calidad a mano (`QUALITY`: NOVA, etiquetas, plantas y seis micronutrientes de
@@ -42,9 +42,10 @@ PostgreSQL corre en Docker en el puerto **5544** (no el 5432, que suele estar oc
 
 ## Partes y estiramientos (migración `partes_y_estiramientos`)
 
-`ExerciseCatalog.parts` (ids de `MUSCLE_PARTS`) y `ExerciseCatalog.stretch`. La semilla (~78 ejercicios) los
+`ExerciseCatalog.parts` (ids de `MUSCLE_PARTS`) y `ExerciseCatalog.stretch`. La semilla (~196 ejercicios, con estiramientos y calentamientos) los
 escribe: en `exercises.ts` las partes son el último argumento de `s(...)` y los estiramientos se declaran con `st(...)`.
 - En `exercises.ts` el ORDEN de los músculos de cada ejercicio importa: el primero es el que más trabaja (de ahí sale el reparto que pinta la web).
 - Migración `como_se_hace`: columna `ExerciseCatalog.howTo` (pasos de «cómo se hace»). Cada `st(...)` lleva los suyos como último argumento; hay test que exige un estiramiento por músculo y de dos a cuatro pasos en cada uno.
 - Migración `calentamientos`: columna `ExerciseCatalog.warmup`. Los calentamientos se declaran con `wu(...)` y se guardan con `stretch` = true (no suman carga). Tests: un calentamiento por músculo y un estiramiento por cada parte de cada músculo.
 - `prisma/exerciseHowTo.ts`: «cómo se hace» (tres pasos) de los ejercicios de fuerza de pecho, hombros, glúteos, abdominales y trapecio, por nombre; `exercises.ts` los une. Test: cada parte de esos músculos tiene al menos tres ejercicios propios (alguno sin material y alguno con) y todos tienen pasos o animación.
+- Cobertura (test): cada músculo y cada parte tiene tres o más ejercicios de fuerza propios, en casa y con material, y todo ejercicio de fuerza tiene pasos (`exerciseHowTo.ts`) o animación. Al añadir uno de fuerza, añade sus tres pasos (≤ 140 caracteres cada uno).

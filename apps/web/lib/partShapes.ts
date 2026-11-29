@@ -30,6 +30,7 @@ export const PART_INFO: Record<MusclePartId, string> = {
   'abdominales.superior': 'El recto del abdomen, del esternón al ombligo. El recto se contrae casi entero en cualquier abdominal (así lo miden los estudios); esta mitad trabaja algo más al enrollar el tronco: abdominales y crunch en polea.',
   'abdominales.inferior': 'El recto del abdomen, del ombligo al pubis. No se aísla, pero trabaja algo más cuando es la pelvis la que sube hacia las costillas: crunch inverso y elevaciones de piernas.',
   'abdominales.oblicuos': 'Los costados. Sus fibras van en diagonal, de las costillas a la cadera: giran e inclinan el tronco y lo sujetan de lado. Giros rusos, leñador y plancha lateral.',
+  'abdominales.profundo': 'La faja profunda (el transverso) que, con oblicuos y lumbares, rodea la cintura. No se ve ni mueve el tronco: lo sujeta. Trabaja cuando aguantas quieto: planchas, bicho muerto, Pallof y rueda.',
   'trapecio.superior': 'Del cuello a la clavícula y la punta del hombro. Sube y sujeta el hombro: encogimientos y cargar peso con los brazos colgando. Es la parte que más se carga con el estrés.',
   'trapecio.medio': 'Fibras horizontales, de la columna al hombro. Junta los omóplatos: remos con los codos abiertos, tirón a la cara y elevaciones en T.',
   'trapecio.inferior': 'Las fibras que suben desde media espalda hasta el omóplato. Lo baja y lo gira al levantar el brazo; suele ser la más débil. Elevaciones en Y y deslizamientos en la pared.',
@@ -70,12 +71,14 @@ export const PART_SHAPES: Partial<Record<MuscleId, { note: string; shapes: PartS
     ],
   },
   abdominales: {
-    note: 'Visto de frente',
+    note: 'Visto de frente. El core es la faja profunda: aquí, lo que asoma a los lados',
     shapes: [
+      { part: 'abdominales.profundo', d: 'M10,40 Q24,36 36,38 Q34,62 46,86 Q28,90 12,84 Z', label: [24, 64] },
+      { part: 'abdominales.profundo', d: 'M210,40 Q196,36 184,38 Q186,62 174,86 Q192,90 208,84 Z' },
       { part: 'abdominales.superior', d: 'M86,10 Q110,5 134,10 L136,57 L84,57 Z', label: [110, 36] },
       { part: 'abdominales.inferior', d: 'M84,60 L136,60 Q134,88 118,104 L102,104 Q86,88 84,60 Z', label: [110, 80] },
-      { part: 'abdominales.oblicuos', d: 'M140,12 Q174,14 190,30 Q192,62 176,86 Q160,92 140,66 Z', label: [165, 50] },
-      { part: 'abdominales.oblicuos', d: 'M80,12 Q46,14 30,30 Q28,62 44,86 Q60,92 80,66 Z', label: [55, 50] },
+      { part: 'abdominales.oblicuos', d: 'M140,12 Q170,14 180,30 Q182,62 170,86 Q158,92 140,66 Z', label: [160, 50] },
+      { part: 'abdominales.oblicuos', d: 'M80,12 Q50,14 40,30 Q38,62 50,86 Q62,92 80,66 Z', label: [60, 50] },
     ],
   },
   trapecio: {

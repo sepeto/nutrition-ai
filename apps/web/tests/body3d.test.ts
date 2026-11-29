@@ -292,10 +292,10 @@ describe('anatomía generada', () => {
 
 describe('partes de un músculo sobre el modelo', () => {
   it('cada músculo con partes las reparte todas, y el punto de enganche de cada una cae en su parte', async () => {
-    const { PART_BANDS, bandOf, partT, partIndex } = await import('../lib/body3d/logic');
+    const { PART_BANDS, DEEP_PARTS, bandOf, partT, partIndex } = await import('../lib/body3d/logic');
     const { partsOf } = await import('@nutrition/shared');
     for (const [muscle, bands] of Object.entries(PART_BANDS)) {
-      expect([...bands!.parts].sort(), muscle).toEqual([...partsOf(muscle as never)].sort());
+      expect([...bands!.parts].sort(), muscle).toEqual(partsOf(muscle as never).filter((p) => !DEEP_PARTS.has(p)).sort());
       expect(bands!.cuts.length, muscle).toBe(bands!.parts.length - 1 - (bands!.outer ? 1 : 0));
       expect(bands!.anchors.map((a) => partIndex(bands!, a)), muscle).toEqual(bands!.parts.map((_, i) => i));
     }

@@ -715,3 +715,26 @@ McGill 2001, Clark 2003) ven que se contrae casi entero y la diferencia arriba/a
 útil para elegir ejercicio (enrollar el tronco o subir la pelvis), y el texto de cada parte dice que no se aísla.
 Bíceps, tríceps, cuádriceps, isquios y dorsal se quedan sin partes: sus cabezas existen, pero la malla 3D no las
 distingue y habría que rehacerla.
+
+## Ningún músculo sin ejercicios propios (2026-11-29)
+
+Pedido por el usuario. Antebrazos no tenía ningún ejercicio que los trabajara como principal (solo salían de apoyo),
+bíceps tenía dos y el cuello, uno por parte en lados y nuca. Se añaden 46 ejercicios de fuerza para antebrazos, bíceps,
+tríceps, dorsales, lumbares, isquios, cuádriceps, gemelos y cuello. Regla nueva, con test: cada uno de los 14 músculos
+y cada una de las 18 partes tiene al menos tres ejercicios de fuerza propios, alguno sin material y alguno con; y TODO
+ejercicio de fuerza del catálogo explica cómo se hace (animación o tres pasos en `exerciseHowTo.ts`), no solo los de
+músculos con partes. El cardio (correr, pádel, yoga…) se queda sin pasos: son actividades, no un gesto que explicar.
+Los de cuello son siempre suaves (el peso de la cabeza o una banda floja) y lo dicen en sus pasos. Sin animaciones
+nuevas, por lo mismo que en «Ejercicios por parte, completos».
+
+El contraste de las FORMAS de las partes con atlas de anatomía está en `docs/contraste-partes-musculo.html`: pecho,
+trapecio y glúteos salen mal repartidos. Es un informe para decidir; no se ha cambiado ningún dibujo.
+
+## El core, como parte profunda de los abdominales (2026-11-29)
+
+El «core» no es un músculo sino un conjunto (transverso, oblicuos, lumbares, suelo pélvico). En vez de un músculo
+nuevo, que pediría malla 3D, figura plana y recalcular cargas, es la cuarta parte de abdominales
+(`abdominales.profundo`, rotulada «Core»): lo que trabaja al sujetar el tronco quieto (planchas, bicho muerto, Pallof,
+rueda). Tiene botón, ejercicios, estiramiento y dibujo, pero no franja sobre el cuerpo 3D (`DEEP_PARTS`): el transverso
+está debajo de todo y pintarlo en la superficie sería inventar. Los lumbares siguen siendo músculo aparte y salen de
+apoyo en estos ejercicios.

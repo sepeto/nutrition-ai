@@ -202,10 +202,36 @@ describe('partes del músculo y estiramientos', () => {
         expect(own.some((e) => e.equipment === 'NONE'), `${p} en casa`).toBe(true);
         expect(own.some((e) => e.equipment !== 'NONE'), `${p} con material`).toBe(true);
       }
+      // (los antebrazos, sin partes, se comprueban aparte, debajo)
       for (const e of EXERCISES.filter((x) => !x.stretch && x.kind === 'STRENGTH' && x.primary.includes(m) && x.parts.some((p) => muscleOfPart(p as never) === m))) {
         expect(Boolean(e.howTo?.length) || animationFor(e.name) !== null, e.name).toBe(true);
       }
     }
+  });
+
+  it('ningún músculo ni parte se queda sin ejercicios propios: tres o más de fuerza, en casa y con material, y todos explican cómo se hacen', () => {
+    const strength = EXERCISES.filter((e) => !e.stretch && e.kind === 'STRENGTH');
+    for (const m of MUSCLES) {
+      const own = strength.filter((e) => e.primary.includes(m));
+      expect(own.length, m).toBeGreaterThanOrEqual(3);
+      expect(own.some((e) => e.equipment === 'NONE'), `${m} en casa`).toBe(true);
+      expect(own.some((e) => e.equipment !== 'NONE'), `${m} con material`).toBe(true);
+    }
+    for (const p of MUSCLE_PART_IDS) {
+      const own = strength.filter((e) => e.primary.includes(muscleOfPart(p)) && e.parts.includes(p));
+      expect(own.length, p).toBeGreaterThanOrEqual(3);
+      expect(own.some((e) => e.equipment === 'NONE'), `${p} en casa`).toBe(true);
+      expect(own.some((e) => e.equipment !== 'NONE'), `${p} con material`).toBe(true);
+    }
+    for (const e of strength) expect(Boolean(e.howTo?.length) || animationFor(e.name) !== null, e.name).toBe(true);
+  });
+
+  it('antebrazos: ejercicios en casa y con material, todos con sus pasos, y estiramiento para las dos caras', () => {
+    const own = EXERCISES.filter((e) => !e.stretch && e.primary[0] === 'antebrazos');
+    expect(own.filter((e) => e.equipment === 'NONE').length).toBeGreaterThanOrEqual(4);
+    expect(own.filter((e) => e.equipment !== 'NONE').length).toBeGreaterThanOrEqual(4);
+    for (const e of own) expect(Boolean(e.howTo?.length) || animationFor(e.name) !== null, e.name).toBe(true);
+    expect(EXERCISES.filter((e) => e.stretch && !e.warmup && e.primary[0] === 'antebrazos').length).toBeGreaterThanOrEqual(3);
   });
 
   it('todos los músculos tienen con qué estirarse y cada estiramiento explica cómo se hace en dos a cuatro pasos', () => {

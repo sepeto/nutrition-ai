@@ -23,7 +23,7 @@ export const MUSCLE_PARTS = {
   hombros: ['hombros.anterior', 'hombros.lateral', 'hombros.posterior'],
   gluteos: ['gluteos.mayor', 'gluteos.medio', 'gluteos.menor'],
   cuello: ['cuello.delante', 'cuello.lados', 'cuello.detras'],
-  abdominales: ['abdominales.superior', 'abdominales.inferior', 'abdominales.oblicuos'],
+  abdominales: ['abdominales.superior', 'abdominales.inferior', 'abdominales.oblicuos', 'abdominales.profundo'],
   trapecio: ['trapecio.superior', 'trapecio.medio', 'trapecio.inferior'],
 } as const satisfies Partial<Record<MuscleId, readonly string[]>>;
 export type MusclePartId = (typeof MUSCLE_PARTS)[keyof typeof MUSCLE_PARTS][number];
@@ -34,7 +34,7 @@ export const MUSCLE_PART_LABEL: Record<MusclePartId, string> = {
   'hombros.anterior': 'Delante', 'hombros.lateral': 'Lado', 'hombros.posterior': 'Detrás',
   'gluteos.mayor': 'Mayor', 'gluteos.medio': 'Medio', 'gluteos.menor': 'Menor',
   'cuello.delante': 'Delante', 'cuello.lados': 'Lados', 'cuello.detras': 'Detrás',
-  'abdominales.superior': 'Superior', 'abdominales.inferior': 'Inferior', 'abdominales.oblicuos': 'Oblicuos',
+  'abdominales.superior': 'Superior', 'abdominales.inferior': 'Inferior', 'abdominales.oblicuos': 'Oblicuos', 'abdominales.profundo': 'Core',
   'trapecio.superior': 'Superior', 'trapecio.medio': 'Medio', 'trapecio.inferior': 'Inferior',
 };
 /** Partes de un músculo, o lista vacía si no se divide. */

@@ -342,6 +342,9 @@ export function partT(b: Pick<PartBands, 'num' | 'den' | 'gain'>, q: readonly [n
   return Math.min(1, Math.max(0, 0.5 + (b.gain * line(b.num)) / Math.max(line(b.den), 0.05)));
 }
 
+/** Partes que no están en la superficie del modelo: tienen ejercicios y botón, pero no franja sobre el cuerpo. */
+export const DEEP_PARTS: ReadonlySet<MusclePartId> = new Set<MusclePartId>(['abdominales.profundo']);
+
 /** Índice de la parte (en `parts`) en la que cae un punto q = (m, y, z) del músculo. */
 export function partIndex(b: PartBands, q: readonly [number, number, number]): number {
   if (b.outer && q[0] > b.outer.m) return b.outer.index;

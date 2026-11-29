@@ -494,5 +494,5 @@ export function mainWork(e: Pick<ExerciseDTO, 'focus'>): { muscle: MuscleId; par
   if (!f) return null;
   const p = f.parts[0] ?? null;
   const strong = p && p.share >= 45 ? p : null;
-  return { muscle: f.muscle, part: strong?.part ?? null, text: strong ? `${f.label}, sobre todo la parte ${MUSCLE_PART_LABEL[strong.part].toLowerCase()} (${strong.share} %)` : f.label };
+  return { muscle: f.muscle, part: strong?.part ?? null, text: strong ? `${f.label}, sobre todo ${strong.part === 'abdominales.profundo' ? 'el core' : `la parte ${MUSCLE_PART_LABEL[strong.part].toLowerCase()}`} (${strong.share} %)` : f.label };
 }

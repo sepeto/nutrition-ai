@@ -44,7 +44,17 @@ const BASE: SeedExercise[] = [
   s('Flexiones', 8.0, 'NONE', ['pecho', 'triceps'], ['hombros', 'abdominales'], undefined, ['pecho.medio', 'hombros.anterior']),
   s('Sentadillas', 5.0, 'NONE', ['cuadriceps', 'gluteos'], ['isquios', 'lumbares'], undefined, ['gluteos.mayor']),
   s('Zancadas', 5.0, 'NONE', ['cuadriceps', 'gluteos'], ['isquios', 'gemelos'], undefined, ['gluteos.mayor']),
-  s('Plancha', 3.8, 'NONE', ['abdominales'], ['hombros', 'lumbares'], 1),
+  s('Plancha', 3.8, 'NONE', ['abdominales'], ['hombros', 'lumbares'], 1, ['abdominales.profundo']),
+  // Core: la faja profunda (transverso) con oblicuos y lumbares. No mueve el tronco: lo sujeta mientras se mueven brazos o piernas.
+  s('Bicho muerto (brazo y pierna contrarios boca arriba)', 3.5, 'NONE', ['abdominales'], ['lumbares'], undefined, ['abdominales.profundo']),
+  s('Plancha con toques de hombro', 3.8, 'NONE', ['abdominales'], ['hombros', 'lumbares'], undefined, ['abdominales.profundo', 'abdominales.oblicuos']),
+  s('Barca (hollow)', 3.8, 'NONE', ['abdominales'], ['cuadriceps'], 1, ['abdominales.profundo', 'abdominales.inferior']),
+  s('Vacío abdominal', 2.5, 'NONE', ['abdominales'], [], 1, ['abdominales.profundo']),
+  s('Escaladores', 8.0, 'NONE', ['abdominales'], ['hombros', 'cuadriceps'], undefined, ['abdominales.profundo', 'abdominales.inferior']),
+  s('Rueda abdominal', 3.8, 'OTHER', ['abdominales'], ['dorsales', 'hombros', 'lumbares'], undefined, ['abdominales.profundo', 'abdominales.superior']),
+  s('Press Pallof con banda', 3.5, 'OTHER', ['abdominales'], ['hombros'], undefined, ['abdominales.profundo', 'abdominales.oblicuos']),
+  s('Press Pallof en polea', 3.5, 'GYM', ['abdominales'], ['hombros'], undefined, ['abdominales.profundo', 'abdominales.oblicuos']),
+  s('Plancha con los pies en un balón', 3.8, 'OTHER', ['abdominales'], ['hombros', 'lumbares'], 1, ['abdominales.profundo']),
   s('Plancha lateral', 3.8, 'NONE', ['abdominales'], ['gluteos', 'hombros'], 1, ['abdominales.oblicuos', 'gluteos.medio']),
   s('Dominadas', 8.0, 'NONE', ['dorsales', 'biceps'], ['antebrazos', 'trapecio']),
   s('Fondos', 8.0, 'NONE', ['triceps', 'pecho'], ['hombros'], undefined, ['pecho.inferior', 'hombros.anterior']),
@@ -132,6 +142,70 @@ const BASE: SeedExercise[] = [
   s('Abducción de cadera de pie en polea', 3.5, 'GYM', ['gluteos'], [], undefined, ['gluteos.medio', 'gluteos.menor']),
   s('Almeja invertida', 3.5, 'NONE', ['gluteos'], [], undefined, ['gluteos.menor']),
   s('Puente de glúteo a una pierna', 3.8, 'NONE', ['gluteos'], ['isquios', 'lumbares'], undefined, ['gluteos.mayor', 'gluteos.medio']),
+  // ── Músculos que tenían poco o nada propio: antebrazos, bíceps, tríceps, dorsales, lumbares, isquios, gemelos y cuello ──
+  // Antebrazos (antes solo salían de apoyo): doblar y estirar la muñeca, y agarre.
+  s('Curl de muñeca con mancuernas', 3.5, 'DUMBBELLS', ['antebrazos']),
+  s('Curl de muñeca inverso con mancuernas', 3.5, 'DUMBBELLS', ['antebrazos']),
+  s('Curl de muñeca con barra', 3.5, 'GYM', ['antebrazos']),
+  s('Curl inverso con barra', 3.5, 'GYM', ['antebrazos', 'biceps']),
+  s('Colgarse de una barra', 3.5, 'NONE', ['antebrazos'], ['dorsales', 'hombros'], 1),
+  s('Apretar una pelota o una toalla', 2.5, 'NONE', ['antebrazos'], [], 1),
+  s('Curl de muñeca con una botella de agua', 3.5, 'NONE', ['antebrazos']),
+  s('Curl de muñeca inverso con una botella de agua', 3.5, 'NONE', ['antebrazos']),
+  s('Girar la muñeca con un martillo', 2.5, 'NONE', ['antebrazos']),
+  s('Flexiones sobre las yemas de los dedos', 8.0, 'NONE', ['antebrazos', 'pecho'], ['triceps', 'hombros'], undefined, ['pecho.medio']),
+  s('Enrollar una cuerda con peso', 3.5, 'OTHER', ['antebrazos'], ['hombros']),
+  s('Abrir los dedos contra una goma', 2.5, 'OTHER', ['antebrazos']),
+  s('Colgarse de una toalla', 3.5, 'OTHER', ['antebrazos'], ['dorsales', 'hombros'], 1),
+  s('Curl de muñeca en polea', 3.5, 'GYM', ['antebrazos']),
+  s('Sujetar discos con los dedos (pinza)', 3.5, 'GYM', ['antebrazos'], [], 1),
+  s('Paseo del granjero', 6.0, 'DUMBBELLS', ['antebrazos', 'trapecio'], ['abdominales', 'gluteos'], 1, ['trapecio.superior']),
+  // Bíceps
+  s('Curl martillo con mancuernas', 3.5, 'DUMBBELLS', ['biceps', 'antebrazos']),
+  s('Curl concentrado con mancuerna', 3.5, 'DUMBBELLS', ['biceps'], ['antebrazos']),
+  s('Curl de bíceps con barra', 3.5, 'GYM', ['biceps'], ['antebrazos']),
+  s('Curl de bíceps en polea', 3.5, 'GYM', ['biceps'], ['antebrazos']),
+  s('Curl de bíceps con banda', 3.5, 'OTHER', ['biceps'], ['antebrazos']),
+  s('Curl de bíceps con una mochila cargada', 3.5, 'NONE', ['biceps'], ['antebrazos']),
+  s('Dominadas con las palmas hacia ti', 8.0, 'NONE', ['biceps', 'dorsales'], ['antebrazos', 'trapecio']),
+  // Tríceps
+  s('Extensión de tríceps en polea', 3.5, 'GYM', ['triceps']),
+  s('Press francés con barra', 3.5, 'GYM', ['triceps']),
+  s('Patada de tríceps con mancuerna', 3.5, 'DUMBBELLS', ['triceps'], ['hombros']),
+  s('Fondos en banco', 3.8, 'NONE', ['triceps'], ['pecho', 'hombros']),
+  s('Flexiones diamante', 8.0, 'NONE', ['triceps', 'pecho'], ['hombros', 'abdominales'], undefined, ['pecho.medio']),
+  // Dorsales
+  s('Remo invertido bajo una mesa', 8.0, 'NONE', ['dorsales', 'trapecio'], ['biceps', 'hombros', 'antebrazos'], undefined, ['trapecio.medio', 'hombros.posterior']),
+  s('Remo con una mochila cargada', 5.0, 'NONE', ['dorsales'], ['trapecio', 'biceps', 'hombros', 'antebrazos'], undefined, ['hombros.posterior']),
+  s('Remo con barra', 6.0, 'GYM', ['dorsales', 'trapecio'], ['biceps', 'lumbares', 'hombros', 'antebrazos'], undefined, ['trapecio.medio', 'hombros.posterior']),
+  s('Jalón con los brazos rectos en polea', 3.5, 'GYM', ['dorsales'], ['triceps']),
+  s('Pullover con mancuerna', 3.5, 'DUMBBELLS', ['dorsales'], ['pecho', 'triceps']),
+  s('Remo con banda', 3.5, 'OTHER', ['dorsales'], ['trapecio', 'biceps', 'hombros'], undefined, ['hombros.posterior']),
+  // Lumbares
+  s('Buenos días sin peso', 3.5, 'NONE', ['lumbares', 'isquios'], ['gluteos'], undefined, ['gluteos.mayor']),
+  s('Brazo y pierna contrarios a cuatro apoyos', 3.5, 'NONE', ['lumbares'], ['gluteos', 'abdominales', 'hombros'], undefined, ['gluteos.mayor']),
+  s('Extensión lumbar en banco', 3.5, 'GYM', ['lumbares'], ['gluteos', 'isquios'], undefined, ['gluteos.mayor']),
+  // Isquios
+  s('Peso muerto rumano con mancuernas', 6.0, 'DUMBBELLS', ['isquios', 'gluteos'], ['lumbares', 'antebrazos'], undefined, ['gluteos.mayor']),
+  s('Peso muerto rumano con barra', 6.0, 'GYM', ['isquios', 'gluteos'], ['lumbares', 'antebrazos', 'trapecio'], undefined, ['gluteos.mayor']),
+  s('Peso muerto a una pierna', 3.8, 'NONE', ['isquios', 'gluteos'], ['lumbares'], undefined, ['gluteos.mayor', 'gluteos.medio']),
+  s('Curl femoral deslizando los talones', 3.8, 'NONE', ['isquios'], ['gluteos'], undefined, ['gluteos.mayor']),
+  s('Curl nórdico', 8.0, 'NONE', ['isquios'], ['gluteos', 'gemelos']),
+  s('Curl femoral con banda', 3.5, 'OTHER', ['isquios'], ['gemelos']),
+  // Cuádriceps y gemelos
+  s('Sentadilla isométrica en la pared', 3.8, 'NONE', ['cuadriceps'], ['gluteos'], 1),
+  s('Subir a un banco', 5.0, 'NONE', ['cuadriceps', 'gluteos'], ['isquios', 'gemelos'], undefined, ['gluteos.mayor']),
+  s('Elevaciones de gemelos a una pierna', 3.5, 'NONE', ['gemelos']),
+  s('Elevaciones de gemelos con mancuernas', 3.5, 'DUMBBELLS', ['gemelos']),
+  s('Elevaciones de gemelos en máquina', 3.5, 'GYM', ['gemelos']),
+  s('Elevaciones de gemelos sentado', 3.5, 'GYM', ['gemelos']),
+  // Cuello: tres o más por parte, siempre suave (el peso de la cabeza o una banda floja).
+  s('Cuello: levantar la cabeza tumbado boca arriba', 2.5, 'NONE', ['cuello'], [], undefined, ['cuello.delante']),
+  s('Cuello: empujar la frente contra una banda', 2.5, 'OTHER', ['cuello'], [], 1, ['cuello.delante']),
+  s('Cuello: levantar la cabeza tumbado de lado', 2.5, 'NONE', ['cuello'], [], undefined, ['cuello.lados']),
+  s('Cuello: empujar la sien contra una banda', 2.5, 'OTHER', ['cuello'], [], 1, ['cuello.lados']),
+  s('Cuello: levantar la cabeza tumbado boca abajo', 2.5, 'NONE', ['cuello'], ['trapecio'], undefined, ['cuello.detras']),
+  s('Cuello: empujar la nuca contra una banda', 2.5, 'OTHER', ['cuello'], ['trapecio'], 1, ['cuello.detras']),
   // ── Estiramientos (para después de entrenar; no suman carga) ──
   // Pecho y hombros
   st('Estiramiento de pecho en la puerta', ['pecho'], ['pecho.medio'], [
@@ -184,7 +258,31 @@ const BASE: SeedExercise[] = [
     'Tumbado boca arriba con los brazos en cruz, dobla una rodilla y crúzala al otro lado.',
     'Los dos hombros siguen pegados al suelo; mira hacia el lado contrario.',
     'Sin empujar la rodilla: deja que caiga por su peso. Cambia de lado.']),
-  st('Estiramiento lumbar: gato y vaca', ['lumbares', 'abdominales'], [], [
+  st('Estiramiento de antebrazos: dorso de la mano hacia ti', ['antebrazos'], [], [
+    'Estira un brazo al frente con la palma hacia abajo y deja caer la mano.',
+    'Con la otra mano, lleva el dorso de la mano hacia ti, con el codo estirado.',
+    'Se nota por la cara de arriba del antebrazo: la que se carga con el ratón y el teclado.']),
+  st('Estiramiento de antebrazos: palmas en la mesa', ['antebrazos'], [], [
+    'De pie ante una mesa, apoya las palmas con los dedos apuntando hacia ti.',
+    'Con los codos estirados, echa el cuerpo un poco hacia atrás sin despegar las palmas.',
+    'Se nota en la cara interna del antebrazo. Suave: la muñeca no debe doler.']),
+  st('Estiramiento de bíceps: manos atrás sentado', ['biceps'], [], [
+    'Sentado en el suelo, rodillas dobladas y manos apoyadas detrás, con los dedos hacia atrás.',
+    'Desliza la cadera hacia los pies sin mover las manos.',
+    'Se nota en el bíceps y en la parte de delante del hombro.']),
+  st('Estiramiento de tríceps con toalla', ['triceps'], [], [
+    'Coge una toalla con una mano y déjala caer por detrás de la espalda, con el codo apuntando al techo.',
+    'Con la otra mano, cógela por abajo y tira suave hacia el suelo.',
+    'Se nota en la parte de atrás del brazo de arriba. Cambia de lado.']),
+  st('Estiramiento de gemelos: rodilla doblada', ['gemelos'], [], [
+    'Como el de la pared, con una pierna atrás y el talón en el suelo.',
+    'Dobla un poco la rodilla de atrás sin despegar el talón.',
+    'Se nota más abajo, cerca del tendón de Aquiles: es el sóleo.']),
+  st('Estiramiento del core: esfinge con respiración', ['abdominales', 'lumbares'], ['abdominales.profundo'], [
+    'Tumbado boca abajo, apóyate en los antebrazos con los codos bajo los hombros.',
+    'Deja la cadera en el suelo y coge aire hinchando el vientre contra el suelo.',
+    'Suelta el aire despacio y relaja la cintura. Cinco o seis respiraciones.']),
+  st('Estiramiento lumbar: gato y vaca', ['lumbares', 'abdominales'], ['abdominales.profundo'], [
     'A cuatro apoyos, redondea la espalda hacia el techo metiendo la barbilla.',
     'Después deja bajar el vientre y mira al frente, sin forzar.',
     'Alterna despacio, con la respiración: aquí no se aguanta, se mueve.']),
