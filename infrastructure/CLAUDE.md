@@ -21,7 +21,7 @@ un PostgreSQL (`DATABASE_URL`), un sitio para las fotos (nuevo driver de `ImageS
 
 ## Producción: Oracle Cloud (`prod/`, desde el 22-11-2026)
 
-**https://158-179-218-166.sslip.io** · máquina `ia-bots` (`~/.ssh/config`, Ubuntu ARM). La comparte con los bots
+Dirección: en `data/produccion.local.md` (fichero local, fuera de git) · máquina `ia-bots` (`~/.ssh/config`, Ubuntu ARM). La comparte con los bots
 (`bot2-mongo`): no se tocan sus contenedores.
 
 | Fichero | Qué es |
