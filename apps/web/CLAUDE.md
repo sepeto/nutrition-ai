@@ -72,7 +72,9 @@ Móvil primero. Una sola página con cuatro pestañas (Chat · Hoy · Ejercicio 
   vistas «Lado · Frente · Arriba», que devuelven el tamaño de salida. Un movimiento nuevo dibujado de frente se añade a `FRONT_VIEW` (hay test que lo exige). Lo dibujado de frente
   no tiene dato de fondo: girado queda plano y la ficha lo avisa. La comba no se pinta en 3D.
 - `Body3D` — al elegir un músculo pinta dentro del visor una pastilla («Cargando ejercicios…» y luego «Ejercicios de pecho ↓», con
-  la parte si hay una elegida) que baja hasta `#muscle-focus`: la tarjeta queda fuera de pantalla en el móvil.
+  la parte si hay una elegida) que baja hasta `#muscle-focus`: la tarjeta queda fuera de pantalla en el móvil. Antes de la
+  pastilla, una flecha de luz con partículas baja del músculo hasta ella (`lib/body3d/trail.ts`, canvas 2D sobre el visor; no
+  se lanza con «reducir movimiento» ni en el visor compacto).
 - `components/WorkoutCard.tsx` — tarjeta de sesión, **la misma** en el chat (`WorkoutCardById`) y en Ejercicio: corregir en
   línea (PATCH agrupado; `correctedAmount` deja pasar de minutos a series y al revés), quitar un ejercicio, añadir otro y
   «Eliminar sesión» como enlace discreto al final; todo con «Deshacer» (10 s), sin confirmaciones.

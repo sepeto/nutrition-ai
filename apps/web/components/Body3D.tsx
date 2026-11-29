@@ -6,6 +6,7 @@
 // hay WebGL, se queda con `fallback` y avisa con `onUnavailable`.
 // El visor es siempre una «ventana» oscura (estilos propios en línea), también con la app en tema claro.
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { runTrail } from '@/lib/body3d/trail';
 import type { MuscleId, MusclePartId } from '@nutrition/shared';
 import {
   ariaSummary, fullLevels, labelText, LEVEL_RAMP, LEVEL_WORD, PART_BANDS, bandParts, parseCssColor, rampFromTokens, rgbCss, VIEWER_INSETS,
@@ -52,6 +53,8 @@ const INSETS = VIEWER_INSETS;
 
 /** La tarjeta de ejercicios del músculo elegido, que `ExerciseView` pinta debajo del visor (`MuscleFocusCard`). */
 const BELOW_ID = 'muscle-focus';
+/** Del borde inferior del visor al centro de la pastilla (su `bottom` más media altura): ahí aterriza la estela. */
+const BELOW_OFFSET = 58 + 19;
 /** Animaciones de la pastilla «ejercicios abajo»: entra subiendo, tres puntos mientras carga y una flecha que bota. */
 const BELOW_CSS = `
 .b3d-below{font-size:12.5px;font-weight:700;animation:b3d-rise .28s ease-out both}
@@ -278,14 +281,32 @@ export function Body3D({
   const text = current ? labelText(current, full[current]) : null;
 
   // Al elegir un músculo, sus ejercicios aparecen DEBAJO del visor, a menudo fuera de pantalla: una pastilla lo anuncia
-  // (primero «cargando», luego una flecha que bota) y, al tocarla, baja hasta la tarjeta.
+  // (primero «cargando», luego una flecha que bota) y, al tocarla, baja hasta la tarjeta. Antes, una flecha de luz con
+  // estela de partículas baja del músculo hasta donde va a salir la pastilla (`lib/body3d/trail.ts`).
   const [below, setBelow] = useState<'loading' | 'ready' | null>(null);
+  const fxRef = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    if (compact || !current) { setBelow(null); return; }
-    setBelow('loading');
-    const t = window.setTimeout(() => setBelow(document.getElementById(BELOW_ID) ? 'ready' : null), 700);
-    return () => window.clearTimeout(t);
-  }, [current, compact]);
+    setBelow(null);
+    if (compact || !current || state !== 'ready') return;
+    let timer = 0;
+    const land = () => {
+      setBelow('loading');
+      timer = window.setTimeout(() => setBelow(document.getElementById(BELOW_ID) ? 'ready' : null), 650);
+    };
+    const canvas = fxRef.current;
+    const frame = frameRef.current;
+    const body = sceneRef.current;
+    let cancel = () => {};
+    if (canvas && frame && body && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      const origin = () => {
+        const p = body.screenPointOf(current);
+        const box = frame.getBoundingClientRect();
+        return p ? { x: p.x - box.left, y: p.y - box.top } : null;
+      };
+      cancel = runTrail(canvas, origin, { x: frame.clientWidth / 2, y: frame.clientHeight - BELOW_OFFSET }, land);
+    } else land();
+    return () => { cancel(); window.clearTimeout(timer); };
+  }, [current, compact, state]);
   // Con una parte elegida la tarjeta de abajo ya filtra por ella: la pastilla lo dice.
   const partName = part && own?.find((p) => p.part === part)?.label.toLowerCase();
   const goBelow = () => document.getElementById(BELOW_ID)?.scrollIntoView({ behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
@@ -306,6 +327,7 @@ export function Body3D({
 
       <div ref={frameRef} style={{ ...S.frame, opacity: ready || !hasWaiting ? 1 : 0, pointerEvents: ready ? 'auto' : 'none' }}>
         <div ref={hostRef} style={S.host} />
+        {!compact && <canvas ref={fxRef} aria-hidden="true" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }} />}
 
         {!compact && (
           <div style={S.legend} aria-hidden="true">
