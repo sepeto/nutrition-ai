@@ -4,7 +4,7 @@
 De dónde venimos: [DECISIONES.md](DECISIONES.md). A dónde vamos: [tareas/INDICE.md](../tareas/INDICE.md) (definido)
 y [OBJETIVOS.md](OBJETIVOS.md) (por definir). Qué es el producto: [PRD.md](PRD.md).
 
-**Actualizado: 2026-11-29** · En producción: commit `d0e9f98` · dirección en `data/produccion.local.md` (no se sube)
+**Actualizado: 2026-11-29** · En producción: commit `a10247f` · dirección en `data/produccion.local.md` (no se sube)
 
 🟢 funciona · 🟡 funciona con problemas conocidos · 🔴 roto o bloqueado
 
