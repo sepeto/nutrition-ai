@@ -243,8 +243,8 @@ export const PATCHES: PatchSpec[] = [
   // El esternocleidomastoideo (delante y lados) y la subida del trapecio a la nuca (detrás) SÍ: son el «cuello».
   { id: 'aductores', muscle: 'aductores', loft: 'pierna', thick: 0.008, edge: 0.8, res: [8, 12],
     rows: [[0.875, 144, 208], [0.78, 156, 202], [0.68, 162, 200], [0.6, 166, 194]] },
-  { id: 'tibial anterior', muscle: null, loft: 'pierna', thick: 0.006, edge: 0.8, res: [6, 12],
-    rows: [[0.46, 30, 80], [0.38, 24, 82], [0.28, 44, 84], [0.17, 68, 88]] },
+  { id: 'tibial anterior', muscle: 'tibial', loft: 'pierna', thick: 0.008, edge: 0.7, res: [8, 12],
+    rows: [[0.47, 26, 84], [0.38, 18, 86], [0.28, 38, 88], [0.17, 62, 90]] },
   { id: 'esternocleidomastoideo', muscle: 'cuello', loft: 'cuello', thick: 0.011, edge: 0.8, res: [6, 10],
     rows: [[1.492, 64, 84], [1.55, 30, 54], [1.612, -14, 16]] },
   { id: 'rotula', muscle: null, loft: 'pierna', thick: 0.006, edge: 0.8, res: [6, 6],

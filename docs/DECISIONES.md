@@ -755,3 +755,29 @@ el core, el trapecio de un press es el superior, el de un remo el medio. Antes, 
 repartía con el reparto por defecto del músculo, que no decía nada. Consecuencia buscada: las series por parte ya
 cuentan ese trabajo (unas flexiones suman medio punto al core). Va en un fichero aparte, por nombre, para no alargar
 cada línea del catálogo; lo que trabaja el músculo entero (colgarse, el hombro al nadar) se deja sin parte.
+
+## El core se pinta en el cuerpo 3D como una faja rayada
+
+El core (transverso del abdomen) se podía elegir pero no se veía en el modelo: está debajo de recto y oblicuos y no
+tiene superficie propia. Se pinta como una faja de rayas en espiga a la altura de la cintura, encima de las otras
+partes, con el color de su carga; al elegirlo, las demás se apagan y la faja se enciende. Rayas y no relleno, para
+que se siga viendo lo que hay encima y se entienda que es una capa de debajo. La altura es aproximada (de las
+costillas a la cadera) y solo cubre delante y los costados: la parte de la espalda no se dibuja. Tocando el cuerpo
+se siguen eligiendo las partes de la superficie; el core, con su botón o su etiqueta.
+
+## Cuádriceps en tres partes y tibial como músculo
+
+El cuádriceps se parte en lateral (vasto externo), central (recto femoral) e interna (vasto interno, la «lágrima»).
+Lo que la investigación sí separa es el recto femoral de los vastos: cruza la cadera y apenas crece con sentadillas,
+y sí con la extensión de rodilla (Zabaleta-Korta y cols., 2021; Kubo y cols., 2019). Por eso los ejercicios «del
+centro» son extensiones, sentadilla sissy y subir la pierna recta. Entre el vasto de fuera y el de dentro la
+diferencia es pequeña y discutida: los de «la interna» (talones elevados, bajada de escalón, extensión final con
+banda) le piden algo más, no la aíslan, y la ficha lo dice. El vasto intermedio, debajo del recto, no se dibuja.
+Todas las sentadillas, zancadas y el pedaleo cuentan para lateral e interna.
+
+El tibial anterior (la espinilla) pasa de relieve a músculo, el decimosexto: tenía ya su forma en el modelo y
+faltaba la parte de delante de la pierna. No se señala como carencia (`OPTIONAL_MUSCLES`), como cuello y aductores.
+El «lateral del muslo» que separa la pierna no es un músculo nuevo: es el glúteo medio y menor, que ya tienen sus
+ejercicios (abducciones, almeja, pasos laterales).
+
+El visor del cuerpo lleva un 15 % más de alto, a petición del usuario.

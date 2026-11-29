@@ -8,7 +8,7 @@ const UP = 'trapecio.superior';
 const MID = 'trapecio.medio';
 const GLUTE = 'gluteos.mayor';
 
-export const SUPPORT_PARTS: Record<string, string[]> = {
+const OTHER: Record<string, string[]> = {
   // Abdomen de apoyo = sujetar el tronco (core)
   Flexiones: [CORE], 'Flexiones con pies elevados': [CORE], 'Flexiones en pica': [CORE], 'Flexiones diamante': [CORE, FRONT],
   'Sentadilla goblet': [CORE], 'Sentadilla con press (thruster)': [CORE], 'Sentadilla con barra': [CORE],
@@ -42,3 +42,26 @@ export const SUPPORT_PARTS: Record<string, string[]> = {
   HIIT: [GLUTE, CORE, FRONT, 'pecho.medio'], Pilates: [CORE, GLUTE], Yoga: [CORE],
   'Pádel': ['gluteos.medio', FRONT], 'Fútbol': [GLUTE], 'Natación': [CORE, FRONT],
 };
+
+// Cuádriceps. En sentadillas, zancadas, prensa y pedaleo trabajan los vastos (el de fuera, el que más) y el recto
+// femoral apenas (Zabaleta-Korta y cols., 2021); el recto trabaja al estirar la rodilla sin doblar la cadera, al
+// subir la pierna y al esprintar o golpear un balón.
+const VASTI = ['cuadriceps.lateral', 'cuadriceps.interno'];
+const QUAD = ['cuadriceps.lateral', 'cuadriceps.recto', 'cuadriceps.interno'];
+const RECTUS = ['cuadriceps.recto'];
+const QUADS: Record<string, string[]> = {
+  Sentadillas: VASTI, Zancadas: VASTI, Burpees: VASTI, 'Sentadilla sumo': VASTI, 'Sentadilla búlgara': VASTI,
+  'Sentadilla con salto': VASTI, 'Sentadilla goblet': VASTI, 'Sentadilla con press (thruster)': VASTI,
+  'Prensa de piernas': VASTI, 'Sentadilla con barra': VASTI, 'Sentadilla isométrica en la pared': VASTI,
+  'Subir a un banco': VASTI, 'Zancada lateral': VASTI, 'Peso muerto con barra': VASTI, 'Hip thrust': VASTI,
+  'Pasos laterales con banda': VASTI,
+  'Extensión de cuádriceps': ['cuadriceps.recto', 'cuadriceps.lateral', 'cuadriceps.interno'],
+  'Barca (hollow)': RECTUS, Escaladores: RECTUS,
+  'Correr suave': QUAD, 'Correr rápido': QUAD, HIIT: QUAD, 'Fútbol': QUAD,
+  Caminar: VASTI, 'Caminar rápido': VASTI, Senderismo: VASTI, Bicicleta: VASTI, 'Bicicleta estática': VASTI,
+  'Elíptica': VASTI, Comba: VASTI, 'Remo en máquina': VASTI, 'Pádel': VASTI,
+};
+
+export const SUPPORT_PARTS: Record<string, string[]> = Object.fromEntries(
+  [...new Set([...Object.keys(OTHER), ...Object.keys(QUADS)])].map((name) => [name, [...(OTHER[name] ?? []), ...(QUADS[name] ?? [])]]),
+);

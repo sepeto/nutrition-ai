@@ -589,6 +589,57 @@ export const HOW_TO: Record<string, string[]> = {
     'De lado al anclaje, con la banda en el tobillo de la pierna más cercana a él.',
     'Cruza esa pierna por delante de la de apoyo y vuelve despacio.',
     'El tronco, quieto y erguido; el pie mira al frente.'],
+  // ── Cuádriceps por partes ──
+  'Sentadilla hack': [
+    'En la máquina, espalda y hombros pegados al respaldo y pies al ancho de la cadera.',
+    'Suelta los seguros y baja hasta que los muslos queden paralelos a la plataforma o algo más.',
+    'Sube empujando con el pie entero, sin bloquear las rodillas de golpe.'],
+  'Sentadilla sissy': [
+    'De pie, agarrado a algo fijo con una mano, sube a las puntas de los pies.',
+    'Lleva las rodillas adelante y abajo mientras el tronco se inclina atrás, en línea con los muslos.',
+    'Baja solo hasta donde controles y sube empujando con el muslo. Si molesta la rodilla, no lo hagas.'],
+  'Extensión de rodilla sentado': [
+    'Sentado en una silla alta, con la espalda apoyada y los muslos sobre el asiento.',
+    'Estira una rodilla del todo, aprieta el muslo dos segundos y baja despacio.',
+    'Para hacerlo más duro, cuelga una mochila del tobillo. Cambia de pierna.'],
+  'Elevación de pierna recta tumbado': [
+    'Tumbado boca arriba, una rodilla doblada con el pie apoyado y la otra pierna estirada.',
+    'Aprieta el muslo y sube la pierna recta hasta la altura de la otra rodilla.',
+    'Baja despacio sin apoyar del todo y sin arquear la espalda. Cambia de pierna.'],
+  'Extensión de cuádriceps con banda': [
+    'Sentado, ata la banda a la pata de la silla y a un tobillo.',
+    'Estira la rodilla contra la banda hasta dejar la pierna recta y aguanta un segundo.',
+    'Vuelve despacio, sin dejar que la banda tire de golpe. Cambia de pierna.'],
+  'Sentadilla con los talones elevados': [
+    'De pie, con los talones sobre un libro grueso o un disco y los pies al ancho de la cadera.',
+    'Baja recto, dejando que las rodillas avancen sobre las puntas, con el tronco erguido.',
+    'Baja todo lo que puedas sin dolor: cuanto más se dobla la rodilla, más trabaja el muslo.'],
+  'Bajada lenta de escalón': [
+    'De pie sobre un escalón, con un pie apoyado y el otro en el aire por delante.',
+    'Dobla la rodilla de apoyo y baja tres segundos hasta tocar el suelo con el talón libre.',
+    'Sube sin impulsarte con el pie de abajo; la rodilla sigue la línea del pie.'],
+  'Extensión final de rodilla con banda': [
+    'De pie, pasa una banda atada a algo fijo por detrás de una rodilla, de cara al anclaje.',
+    'Deja que la banda te doble un poco la rodilla y estírala del todo apretando el muslo.',
+    'Aguanta dos segundos estirada, con el pie entero en el suelo. Cambia de pierna.'],
+  // ── Tibial ──
+  'Elevación de puntas apoyado en la pared': [
+    'Apoya la espalda en una pared y adelanta los pies unos dos palmos, con las piernas rectas.',
+    'Sube las puntas de los pies todo lo que puedas, quedándote sobre los talones.',
+    'Baja despacio. Cuanto más lejos de la pared estén los pies, más cuesta.'],
+  'Caminar de talones': [
+    'De pie, levanta las puntas y quédate apoyado solo en los talones.',
+    'Camina con pasos cortos sin dejar caer las puntas, con el cuerpo erguido.',
+    'Cuenta los pasos como repeticiones: de 20 a 30 por serie.'],
+  'Elevación de puntas con banda': [
+    'Sentado en el suelo con una pierna estirada, ata la banda a algo fijo y al empeine.',
+    'Tira de la punta del pie hacia ti contra la banda, sin mover la rodilla.',
+    'Vuelve despacio hasta estirar el pie. Cambia de pierna.'],
+  'Elevación de puntas con mancuerna': [
+    'Sentado en un banco alto, sujeta una mancuerna entre los dos pies, que cuelgan.',
+    'Sube las puntas hacia las espinillas todo lo que puedas y aguanta un segundo.',
+    'Baja despacio. Empieza con poco peso: es un músculo pequeño.'],
+
   // ── Cardio y deportes: cómo hacerlos bien y a qué ritmo ──
   'Correr suave': [
     'Ritmo al que puedas hablar con frases enteras; si no puedes, afloja.',

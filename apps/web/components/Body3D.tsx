@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { MuscleId, MusclePartId } from '@nutrition/shared';
 import {
-  ariaSummary, fullLevels, labelText, LEVEL_RAMP, LEVEL_WORD, PART_BANDS, parseCssColor, rampFromTokens, rgbCss,
+  ariaSummary, fullLevels, labelText, LEVEL_RAMP, LEVEL_WORD, PART_BANDS, bandParts, parseCssColor, rampFromTokens, rgbCss,
   type MuscleLevel, type MuscleLevels, type RGB,
 } from '../lib/body3d/logic';
 import type { BodyScene } from '../lib/body3d/scene';
@@ -213,13 +213,13 @@ export function Body3D({
 
   // Partes del músculo seleccionado: solo si son suyas (al cambiar de músculo, las del anterior no valen).
   const bands = current ? PART_BANDS[current] : undefined;
-  const own = bands && parts?.some((p) => bands.parts.includes(p.part)) ? parts : null;
+  const own = bands && parts?.some((p) => bandParts(bands).includes(p.part)) ? parts : null;
   const partsKey = own ? own.map((p) => `${p.part}:${p.level}`).join('|') : '';
   useEffect(() => {
     const now = latest.current;
     const b = current ? PART_BANDS[current] : undefined;
-    const mine = b && now.parts?.some((p) => b.parts.includes(p.part)) ? now.parts : null;
-    sceneRef.current?.setParts(mine ? { levels: Object.fromEntries(mine.map((p) => [p.part, p.level])), selected: now.part && b!.parts.includes(now.part) ? now.part : null } : null);
+    const mine = b && now.parts?.some((p) => bandParts(b).includes(p.part)) ? now.parts : null;
+    sceneRef.current?.setParts(mine ? { levels: Object.fromEntries(mine.map((p) => [p.part, p.level])), selected: now.part && bandParts(b!).includes(now.part) ? now.part : null } : null);
   }, [partsKey, part, current, state]);
 
   // Fundido: el marcador de carga se retira del árbol cuando ya no se ve; la pista se va sola a los pocos segundos.
@@ -296,15 +296,15 @@ export function Body3D({
         {!compact && (
           <>
             <svg aria-hidden="true" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', overflow: 'visible' }}>
-              {[0, 1, 2].map((i) => (
+              {[0, 1, 2, 3].map((i) => (
                 <g key={i}>
                   <line ref={(el) => { partLines.current[i] = el; }} stroke="rgba(190, 232, 255, 0.85)" strokeWidth="1.2" strokeDasharray="3 3" style={{ visibility: 'hidden' }} />
                   <circle ref={(el) => { partDots.current[i] = el; }} r="3.6" fill="#f2f9ff" stroke="rgba(8, 18, 32, 0.9)" strokeWidth="1.4" style={{ visibility: 'hidden' }} />
                 </g>
               ))}
             </svg>
-            {[0, 1, 2].map((i) => {
-              const id = bands?.parts[i];
+            {[0, 1, 2, 3].map((i) => {
+              const id = bands ? bandParts(bands)[i] : undefined;
               const data = id ? own?.find((p) => p.part === id) : undefined;
               const on = !!id && part === id;
               const tone = data && data.level > 0 ? rgbCss(ramp[Math.min(3, data.level)]!) : 'rgba(205, 230, 255, 0.55)';

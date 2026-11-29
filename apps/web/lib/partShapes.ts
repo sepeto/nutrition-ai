@@ -1,4 +1,4 @@
-// Dibujo ampliado de los músculos que se dividen en partes (pecho, hombros, glúteos, cuello, abdominales y trapecio): un esquema por músculo,
+// Dibujo ampliado de los músculos que se dividen en partes (pecho, hombros, glúteos, cuello, abdominales, trapecio y cuádriceps): un esquema por músculo,
 // en un lienzo de 220 × 112, con un trazado por parte (o dos, si la parte está a los dos lados). Dibujo propio y
 // esquemático, pero cada parte sigue el recorrido de sus fibras: el pecho se junta hacia la axila, el hombro baja hacia
 // el brazo y los glúteos medio y menor bajan en abanico al lateral de la cadera. Sin React, para poder probarlo.
@@ -33,6 +33,9 @@ export const PART_INFO: Record<MusclePartId, string> = {
   'abdominales.profundo': 'La faja profunda (el transverso) que, con oblicuos y lumbares, rodea la cintura. No se ve ni mueve el tronco: lo sujeta. Trabaja cuando aguantas quieto: planchas, bicho muerto, Pallof y rueda.',
   'trapecio.superior': 'Del cuello a la clavícula y la punta del hombro. Sube y sujeta el hombro: encogimientos y cargar peso con los brazos colgando. Es la parte que más se carga con el estrés.',
   'trapecio.medio': 'Fibras horizontales, de la columna al hombro. Junta los omóplatos: remos con los codos abiertos, tirón a la cara y elevaciones en T.',
+  'cuadriceps.lateral': 'El vasto externo: la cara de fuera del muslo y la parte más grande. Es la que más trabaja en cualquier sentadilla, zancada o prensa; no hay ejercicio que la aísle.',
+  'cuadriceps.recto': 'El recto femoral, en el centro del muslo. Es el único que cruza la cadera y apenas crece con sentadillas: trabaja al estirar la rodilla sin doblar la cadera, como en la extensión de cuádriceps o la sentadilla sissy.',
+  'cuadriceps.interno': 'El vasto interno: la «lágrima» de dentro del muslo, justo encima de la rodilla. Trabaja con los otros vastos; se le pide algo más al doblar mucho la rodilla y en el último tramo al estirarla.',
   'trapecio.inferior': 'Las fibras que suben desde media espalda hasta el omóplato. Lo baja y lo gira al levantar el brazo; suele ser la más débil. Elevaciones en Y y deslizamientos en la pared.',
   'cuello.delante': 'Los músculos que meten la barbilla y sujetan la cabeza por delante. Los más castigados con el móvil y la pantalla.',
   'cuello.lados': 'Los que inclinan y giran la cabeza. Se cargan al dormir mal o llevar peso en un hombro.',
@@ -70,8 +73,19 @@ export const PART_SHAPES: Partial<Record<MuscleId, { note: string; shapes: PartS
       { part: 'gluteos.menor', d: 'M62,14 Q22,22 28,57 L32,55 Z', label: [39, 34] },
     ],
   },
+  cuadriceps: {
+    note: 'Muslos vistos de frente. Debajo del central hay un cuarto músculo, el vasto intermedio, que no se ve',
+    shapes: [
+      { part: 'cuadriceps.lateral', d: 'M176,8 Q204,14 206,42 Q204,80 186,102 L170,100 Q180,58 170,10 Z', label: [190, 50] },
+      { part: 'cuadriceps.recto', d: 'M138,8 L166,9 Q176,58 166,98 L152,98 Q140,60 138,8 Z', label: [156, 34] },
+      { part: 'cuadriceps.interno', d: 'M114,40 Q130,42 138,60 Q144,82 148,98 L134,104 Q118,94 114,70 Z', label: [130, 78] },
+      { part: 'cuadriceps.lateral', d: 'M44,8 Q16,14 14,42 Q16,80 34,102 L50,100 Q40,58 50,10 Z', label: [30, 50] },
+      { part: 'cuadriceps.recto', d: 'M82,8 L54,9 Q44,58 54,98 L68,98 Q80,60 82,8 Z', label: [64, 34] },
+      { part: 'cuadriceps.interno', d: 'M106,40 Q90,42 82,60 Q76,82 72,98 L86,104 Q102,94 106,70 Z', label: [90, 78] },
+    ],
+  },
   abdominales: {
-    note: 'Visto de frente. El core es la faja profunda: aquí, lo que asoma a los lados',
+    note: 'Visto de frente. El core es la faja profunda que rodea la cintura: aquí, lo que asoma a los lados',
     shapes: [
       { part: 'abdominales.profundo', d: 'M10,40 Q24,36 36,38 Q34,62 46,86 Q28,90 12,84 Z', label: [24, 64] },
       { part: 'abdominales.profundo', d: 'M210,40 Q196,36 184,38 Q186,62 174,86 Q192,90 208,84 Z' },

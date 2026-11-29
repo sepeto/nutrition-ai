@@ -103,6 +103,7 @@ const BASE: SeedExercise[] = [
   s('Remo en polea', 5.0, 'GYM', ['dorsales', 'trapecio'], ['biceps', 'hombros', 'antebrazos'], undefined, ['trapecio.medio', 'hombros.posterior']),
   s('Curl femoral', 3.5, 'GYM', ['isquios'], ['gemelos']),
   s('Extensión de cuádriceps', 3.5, 'GYM', ['cuadriceps']),
+  s('Sentadilla hack', 5.0, 'GYM', ['cuadriceps'], ['gluteos'], undefined, ['cuadriceps.lateral', 'cuadriceps.interno', 'gluteos.mayor']),
   s('Sentadilla con barra', 6.0, 'GYM', ['cuadriceps', 'gluteos'], ['lumbares', 'isquios', 'abdominales'], undefined, ['gluteos.mayor']),
   s('Peso muerto con barra', 6.0, 'GYM', ['gluteos', 'lumbares', 'isquios'], ['cuadriceps', 'trapecio', 'antebrazos', 'dorsales'], undefined, ['gluteos.mayor']),
   s('Press militar con barra', 6.0, 'GYM', ['hombros'], ['triceps', 'trapecio'], undefined, ['hombros.anterior', 'hombros.lateral']),
@@ -200,6 +201,19 @@ const BASE: SeedExercise[] = [
   s('Elevaciones de gemelos con mancuernas', 3.5, 'DUMBBELLS', ['gemelos']),
   s('Elevaciones de gemelos en máquina', 3.5, 'GYM', ['gemelos']),
   s('Elevaciones de gemelos sentado', 3.5, 'GYM', ['gemelos']),
+  // Cuádriceps por partes: el centro (recto femoral) pide estirar la rodilla sin doblar la cadera; la lágrima, mucha flexión o el tramo final.
+  s('Sentadilla sissy', 5.0, 'NONE', ['cuadriceps'], [], undefined, ['cuadriceps.recto']),
+  s('Extensión de rodilla sentado', 3.5, 'NONE', ['cuadriceps'], [], undefined, ['cuadriceps.recto']),
+  s('Elevación de pierna recta tumbado', 3.5, 'NONE', ['cuadriceps'], [], undefined, ['cuadriceps.recto']),
+  s('Extensión de cuádriceps con banda', 3.5, 'OTHER', ['cuadriceps'], [], undefined, ['cuadriceps.recto']),
+  s('Sentadilla con los talones elevados', 5.0, 'NONE', ['cuadriceps'], ['gluteos'], undefined, ['cuadriceps.interno', 'cuadriceps.lateral', 'gluteos.mayor']),
+  s('Bajada lenta de escalón', 5.0, 'NONE', ['cuadriceps'], ['gluteos'], undefined, ['cuadriceps.interno', 'cuadriceps.lateral', 'gluteos.medio']),
+  s('Extensión final de rodilla con banda', 3.5, 'OTHER', ['cuadriceps'], [], undefined, ['cuadriceps.interno']),
+  // Tibial anterior: la espinilla. Sube la punta del pie.
+  s('Elevación de puntas apoyado en la pared', 3.5, 'NONE', ['tibial']),
+  s('Caminar de talones', 3.5, 'NONE', ['tibial']),
+  s('Elevación de puntas con banda', 3.5, 'OTHER', ['tibial']),
+  s('Elevación de puntas con mancuerna', 3.5, 'DUMBBELLS', ['tibial']),
   // Aductores: la cara interna del muslo. Cierran las piernas y sujetan la pelvis; se cargan en fútbol, patinaje y sentadillas anchas.
   s('Plancha Copenhague', 3.8, 'NONE', ['aductores'], ['abdominales'], 1, ['abdominales.oblicuos']),
   s('Apretar un balón entre las rodillas', 2.5, 'NONE', ['aductores'], [], 1),
@@ -348,14 +362,26 @@ const BASE: SeedExercise[] = [
     'De pie, adelanta un pie y apoya el talón con esa pierna estirada.',
     'Lleva la cadera atrás y baja el pecho con la espalda recta.',
     'No redondees la espalda para llegar más lejos. Cambia de lado.']),
-  st('Estiramiento de cuádriceps de pie', ['cuadriceps'], [], [
+  st('Estiramiento de cuádriceps de pie', ['cuadriceps'], ['cuadriceps.lateral', 'cuadriceps.recto', 'cuadriceps.interno'], [
     'De pie, apoyado en una pared, dobla una rodilla y coge ese tobillo por detrás.',
     'Lleva el talón hacia el glúteo con las rodillas juntas.',
     'Empuja la cadera un poco adelante sin arquear la espalda. Cambia de lado.']),
-  st('Estiramiento de cadera en zancada', ['cuadriceps'], [], [
+  st('Estiramiento de cadera en zancada', ['cuadriceps'], ['cuadriceps.recto'], [
     'Apoya una rodilla en el suelo y adelanta el otro pie, como en una zancada.',
     'Aprieta el glúteo de la pierna de atrás y lleva la cadera adelante, con el tronco erguido.',
     'Se nota en la ingle y en la cara de delante del muslo de atrás. Cambia de lado.']),
+  st('Estiramiento de cuádriceps tumbado de lado', ['cuadriceps'], ['cuadriceps.lateral', 'cuadriceps.interno'], [
+    'Tumbado de lado, dobla la rodilla de arriba y coge ese tobillo con la mano.',
+    'Lleva el talón al glúteo con las rodillas juntas, sin arquear la espalda.',
+    'Se nota en todo el muslo por delante. Cambia de lado.']),
+  st('Estiramiento de tibial: sentado sobre los talones', ['tibial'], [], [
+    'De rodillas, con los empeines apoyados en el suelo, siéntate despacio sobre los talones.',
+    'Echa el peso un poco atrás hasta notar el estiramiento en la espinilla y el empeine.',
+    'Si molestan las rodillas, hazlo de pie.']),
+  st('Estiramiento de tibial de pie', ['tibial'], [], [
+    'De pie, apoyado en una pared, lleva un pie atrás y apoya el empeine en el suelo.',
+    'Dobla un poco la rodilla de delante y empuja el empeine de atrás hacia el suelo.',
+    'Se nota en la parte de delante de la espinilla. Cambia de lado.']),
   st('Estiramiento de aductores: mariposa', ['aductores'], [], [
     'Sentado, junta las plantas de los pies y deja caer las rodillas a los lados.',
     'Con la espalda larga, inclínate un poco hacia delante desde la cadera.',
@@ -442,6 +468,10 @@ const BASE: SeedExercise[] = [
     'De pie, con las manos en una pared si hace falta.',
     'Ponte de puntillas y baja despacio.',
     'Unas 15 repeticiones y, para acabar, 20 segundos de saltitos muy bajos.']),
+  wu('Calentamiento de tobillos: círculos y puntas arriba', ['tibial'], [], [
+    'De pie, agarrado a algo, levanta un pie y haz diez círculos con el tobillo a cada lado.',
+    'Después, con los dos pies en el suelo, sube las puntas y bájalas 15 veces.',
+    'Sin prisa y sin dolor.']),
   wu('Calentamiento de cuello: medio círculo', ['cuello'], [], [
     'Sentado, lleva la barbilla al pecho.',
     'Rueda la cabeza despacio de un hombro al otro, por delante.',
@@ -449,10 +479,10 @@ const BASE: SeedExercise[] = [
   // ── Cardio ──
   c('Boxeo con saco', 5.5, 'OTHER', ['hombros', 'abdominales'], ['triceps', 'pecho', 'dorsales']),
   c('Boxeo sparring', 7.8, 'OTHER', ['hombros', 'abdominales'], ['triceps', 'gemelos', 'dorsales']),
-  c('Correr suave', 8.3, 'NONE', ['gemelos', 'cuadriceps'], ['isquios', 'gluteos']),
-  c('Correr rápido', 11.0, 'NONE', ['gemelos', 'isquios', 'cuadriceps'], ['gluteos', 'abdominales']),
+  c('Correr suave', 8.3, 'NONE', ['gemelos', 'cuadriceps'], ['isquios', 'gluteos', 'tibial']),
+  c('Correr rápido', 11.0, 'NONE', ['gemelos', 'isquios', 'cuadriceps'], ['gluteos', 'abdominales', 'tibial']),
   c('Caminar', 3.5, 'NONE', ['gemelos'], ['cuadriceps', 'gluteos']),
-  c('Caminar rápido', 5.0, 'NONE', ['gemelos'], ['cuadriceps', 'gluteos']),
+  c('Caminar rápido', 5.0, 'NONE', ['gemelos'], ['cuadriceps', 'gluteos', 'tibial']),
   c('Senderismo', 6.0, 'NONE', ['cuadriceps', 'gluteos'], ['gemelos', 'isquios']),
   c('Bicicleta', 7.5, 'OTHER', ['cuadriceps'], ['gluteos', 'gemelos', 'isquios']),
   c('Bicicleta estática', 6.8, 'GYM', ['cuadriceps'], ['gluteos', 'gemelos', 'isquios']),

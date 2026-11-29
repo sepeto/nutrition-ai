@@ -50,6 +50,8 @@ export const FRONT: MusclePart[] = [
   part('aductores', 'M98,221 L98,264 Q94,274 91,263 Q88,240 90,222 Q94,215 98,221 Z'),
   part('gemelos', 'M70,316 Q62,338 71,366 Q77,373 81,362 Q84,338 82,316 Q76,309 70,316 Z'),
   part('gemelos', 'M86,318 Q94,334 92,358 Q88,364 86,352 Z'),
+  // Tibial anterior: la espinilla, por la cara de fuera de la tibia.
+  part('tibial', 'M76,316 Q82,318 84,330 Q85,348 82,362 Q78,360 76,344 Q74,330 76,316 Z'),
 ];
 
 export const BACK: MusclePart[] = [

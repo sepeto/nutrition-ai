@@ -285,8 +285,10 @@ export function ExerciseView() {
   const nothingYet = day.workouts.length === 0;
   const firstUse = nothingYet && isToday && day.routine.routineName === null && (week?.sessions ?? 0) === 0;
   const night = isToday ? lateNightNote(today, nowMinutesIn(meta?.timezone)) : null;
-  // El visor cabe en la primera pantalla con la fecha, las kcal y el botón; en escritorio aprovecha la columna.
-  const viewer = viewport.wide ? Math.min(560, Math.max(360, viewport.height - 400)) : Math.min(430, Math.max(260, viewport.height - 520));
+  // El visor cabe casi entero en la primera pantalla con la fecha, las kcal y el botón; en escritorio aprovecha la
+  // columna. Lleva un 15 % más de alto (pedido por el usuario: el cuerpo se veía pequeño), a costa de que el botón
+  // de guardar quede algo más abajo.
+  const viewer = Math.round(1.15 * (viewport.wide ? Math.min(560, Math.max(360, viewport.height - 400)) : Math.min(430, Math.max(260, viewport.height - 520))));
 
   const saveSession = {
     label: isToday ? 'Guardar sesión' : `Guardar en ${phrase}`,

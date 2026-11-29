@@ -137,10 +137,11 @@ Móvil primero. Una sola página con cuatro pestañas (Chat · Hoy · Ejercicio 
 - «Core» es la cuarta parte de abdominales (`abdominales.profundo`): tiene botón, ejercicios y dibujo, pero no franja en
   el 3D (`DEEP_PARTS`: es un músculo profundo). Con más de tres partes, los botones van en filas de tres.
 - El cuello tiene trazado en `muscleShapes.ts` (frente y nuca) y dos relieves en `body3d/anatomy.ts`.
-- `ExercisePicker` — quinto filtro «Estirar» (un estiramiento solo sale ahí, no en «En casa») y los 15 músculos más
-  «Todos» en rejilla de cuatro (aductores es el decimoquinto: un músculo nuevo es una entrada en `MUSCLES`, su trazado en
+- `ExercisePicker` — quinto filtro «Estirar» (un estiramiento solo sale ahí, no en «En casa») y los 16 músculos más
+  «Todos» en rejilla de cuatro (aductores y tibial son los últimos: un músculo nuevo es una entrada en `MUSCLES`, su trazado en
   `muscleShapes.ts`, su relieve en `body3d/anatomy.ts` y su giro en `MUSCLE_AZIMUTH`).
-- Un músculo nuevo con partes: su entrada en `PART_SHAPES` (hay test que lo exige).
+- Un músculo nuevo con partes: su entrada en `PART_SHAPES` (hay test que lo exige). Una parte profunda (el core) no
+  tiene franja en el 3D: va en `deep` de `PART_BANDS` y se pinta como faja rayada encima de las demás.
 - `components/FocusBars.tsx` — «qué trabaja y cuánto» un ejercicio: una barra por músculo (`ExerciseDTO.focus`) y, al tocar uno con partes,
   su reparto.
   La figura de un ejercicio suelto y el cuerpo del panel de añadir pintan el reparto (`focus`), no la carga.

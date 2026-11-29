@@ -7,7 +7,7 @@ import {
 } from 'three';
 import { MUSCLES, type MuscleId, type MusclePartId } from '@nutrition/shared';
 import {
-  partIndex, clampOrbit as clampOrbitRaw, easeInOut, focusView, PART_BANDS, stackLabels, FOV_DEG, fullLevels, hexToRgb, homeView as homeViewRaw, isTap, lerpOrbit,
+  partIndex, bandParts, clampOrbit as clampOrbitRaw, easeInOut, focusView, PART_BANDS, stackLabels, FOV_DEG, fullLevels, hexToRgb, homeView as homeViewRaw, isTap, lerpOrbit,
   LEVEL_RAMP, levelColor, levelContour, levelGlow, levelSwell, ONE_SIDED, shortestAngle, SKIN_RGB, START_AZIMUTH,
   type MuscleLevel, type MuscleLevels, type OrbitState, type RGB,
 } from './logic';
@@ -208,6 +208,8 @@ export function createBodyScene(canvas: HTMLCanvasElement, opts: BodySceneOption
         uPartColors: { value: [new Color(), new Color(), new Color()] },
         uPartOn: { value: 0 },
         uPartSel: { value: -1 },
+        uPartDeep: { value: new Vector4(0, 0, 0, 0) },
+        uPartDeepColor: { value: new Color() },
       },
       side: DoubleSide,
       // Un pelo hacia la cámara: el borde del músculo, que va a ras de piel, no parpadea contra ella.
@@ -257,6 +259,7 @@ export function createBodyScene(canvas: HTMLCanvasElement, opts: BodySceneOption
     u.uPartGain!.value = bands.gain;
     (u.uPartCuts!.value as Vector2).set(bands.cuts[0] ?? 2, bands.cuts[1] ?? 2);
     (u.uPartOuter!.value as Vector2).set(bands.outer?.m ?? 9, bands.outer?.index ?? 0);
+    (u.uPartDeep!.value as Vector4).set(bands.deep?.y[0] ?? 0, bands.deep?.y[1] ?? 0, bands.deep ? 1 : 0, 0);
   }
   /** Un punto del modelo, medido dentro de la caja de su músculo: q = (m, y, z) de 0 a 1 (lo mismo que el sombreador). */
   const partQ = (m: MuscleId, p: Vector3): [number, number, number] => {
@@ -303,7 +306,13 @@ export function createBodyScene(canvas: HTMLCanvasElement, opts: BodySceneOption
       const c = levelColor(partState!.levels[p] ?? 0, ramp);
       (u.uPartColors!.value as Color[])[i]!.setRGB(c[0], c[1], c[2], SRGBColorSpace);
     });
-    u.uPartSel!.value = partState.selected ? bands.parts.indexOf(partState.selected) : -1;
+    // La profunda es el índice siguiente al de la última franja: elegida, todas las franjas se apagan y se enciende la faja.
+    u.uPartSel!.value = partState.selected ? bandParts(bands).indexOf(partState.selected) : -1;
+    if (bands.deep) {
+      const c = levelColor(partState.levels[bands.deep.part] ?? 0, ramp);
+      (u.uPartDeepColor!.value as Color).setRGB(c[0], c[1], c[2], SRGBColorSpace);
+      (u.uPartDeep!.value as Vector4).w = partState.selected === bands.deep.part ? 1 : 0;
+    }
   }
   let reduced = !!opts.reducedMotion;
   let lastInteraction = -1e9;
@@ -425,7 +434,7 @@ export function createBodyScene(canvas: HTMLCanvasElement, opts: BodySceneOption
     const o = opts.parts;
     if (!o) return;
     const bands = activeBands();
-    const n = bands ? bands.parts.length : 0;
+    const n = bands ? bandParts(bands).length : 0;
     const shown = selected ? muscles[selected].part : 0;
     const pts: { x: number; y: number }[] = [];
     if (bands && selected) {
@@ -433,7 +442,7 @@ export function createBodyScene(canvas: HTMLCanvasElement, opts: BodySceneOption
       const whole = muscles[selected].sides.both.box;
       const midX = (whole.min.x + whole.max.x) / 2;
       const out = side.center.x >= midX ? 1 : -1;
-      for (const a of bands.anchors) {
+      for (const a of bands.deep ? [...bands.anchors, bands.deep.anchor] : bands.anchors) {
         partPoint.set(side.center.x, whole.min.y + a[1] * (whole.max.y - whole.min.y), whole.min.z + a[2] * (whole.max.z - whole.min.z));
         // Vistas de frente (o de espaldas), el punto va a su sitio a lo ancho y se saca a la cara que mira a la cámara.
         if (bands.view === 'front') {

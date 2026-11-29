@@ -24,7 +24,7 @@ export const WEEKLY_SETS_REFERENCE = { min: 10, max: 20 };
  * Músculos que no compiten por «lo menos trabajado»: casi nadie los entrena aparte y saldrían siempre. Se pueden
  * trabajar y pintan como los demás; solo no se señalan como carencia.
  */
-export const OPTIONAL_MUSCLES: ReadonlySet<MuscleId> = new Set<MuscleId>(['cuello', 'aductores']);
+export const OPTIONAL_MUSCLES: ReadonlySet<MuscleId> = new Set<MuscleId>(['cuello', 'aductores', 'tibial']);
 /** Una serie cuenta entera para el músculo principal y media para el de apoyo. */
 const SECONDARY_SET_WEIGHT = 0.5;
 
@@ -234,6 +234,7 @@ export const DEFAULT_PART_SHARE: Record<MusclePartId, number> = {
   'cuello.delante': 0.34, 'cuello.lados': 0.33, 'cuello.detras': 0.33,
   'abdominales.superior': 0.35, 'abdominales.inferior': 0.3, 'abdominales.oblicuos': 0.2, 'abdominales.profundo': 0.15,
   'trapecio.superior': 0.4, 'trapecio.medio': 0.35, 'trapecio.inferior': 0.25,
+  'cuadriceps.lateral': 0.4, 'cuadriceps.recto': 0.25, 'cuadriceps.interno': 0.35,
 };
 /** Lo que se llevan las partes que el ejercicio NOMBRA (por orden); el resto se reparte entre las demás como en el reparto normal. */
 const NAMED_SHARE: Record<number, number[]> = { 1: [0.65], 2: [0.5, 0.35], 3: [0.45, 0.3, 0.25] };

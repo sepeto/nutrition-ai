@@ -86,6 +86,8 @@ uniform float uPartGain;
 uniform vec2 uPartOuter;
 uniform vec2 uPartCuts;
 uniform vec3 uPartColors[3];
+uniform vec4 uPartDeep;
+uniform vec3 uPartDeepColor;
 varying vec3 vQ;
 uniform vec3 uBase;
 uniform vec3 uRim;
@@ -174,6 +176,19 @@ void main() {
   float pLine = (1.0 - smoothstep(0.6, 2.2, pEdge / max(fwidth(pt), 1e-5))) * (1.0 - pOut);
   pLine = max(pLine, 1.0 - smoothstep(0.6, 2.2, abs(vQ.x - uPartOuter.x) / max(fwidth(vQ.x), 1e-5)));
   col = mix(col, vec3(0.86, 0.96, 1.0), pLine * 0.8 * uPartOn);
+  // Parte profunda (el core): una faja de rayas en espiga entre dos alturas, con el color de su carga, encima de las
+  // demás. uPartDeep = (desde, hasta, hay faja, está elegida). Elegida, las rayas se encienden y se cierran.
+  float dOn = uPartDeep.z * uPartOn * step(uPartDeep.x, vQ.y) * (1.0 - step(uPartDeep.y, vQ.y));
+  float ds = (vQ.x * 0.8 + vQ.y) * 30.0;
+  float dTri = abs(fract(ds) - 0.5) * 2.0;
+  float dw = fwidth(ds) * 2.0;
+  float dHalf = mix(0.5, 0.3, uPartDeep.w);
+  float dStripe = smoothstep(dHalf - dw, dHalf + dw, dTri);
+  vec3 dCol = uPartDeepColor * (0.42 + 0.8 * key + 0.2 * fill) * (1.0 + 0.5 * uPartDeep.w) + vec3(0.1, 0.16, 0.2) * (0.5 + fr) * uPartDeep.w;
+  col = mix(col, dCol, dOn * dStripe * mix(0.72, 1.0, uPartDeep.w));
+  float dEdge = min(abs(vQ.y - uPartDeep.x), abs(vQ.y - uPartDeep.y));
+  float dLine = (1.0 - smoothstep(0.6, 2.2, dEdge / max(fwidth(vQ.y), 1e-5))) * uPartDeep.z * uPartOn;
+  col = mix(col, vec3(0.86, 0.96, 1.0), dLine * mix(0.35, 0.85, uPartDeep.w));
   col *= 1.0 - 0.45 * uDim;
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>

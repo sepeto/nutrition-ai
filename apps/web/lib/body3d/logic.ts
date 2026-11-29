@@ -218,6 +218,7 @@ export const MUSCLE_AZIMUTH: Record<MuscleId, number> = {
   isquios: Math.PI,
   aductores: 0,
   gemelos: Math.PI,
+  tibial: 0.35,
   cuello: 0.45,
 };
 
@@ -313,7 +314,14 @@ export interface PartBands {
   num: PartLine; den: PartLine; gain: number; cuts: number[]; parts: MusclePartId[]; anchors: [number, number, number][]; view: 'front' | 'side';
   /** Parte que no sale del abanico sino de estar más allá de `m` hacia fuera (los oblicuos, a los lados del recto). */
   outer?: { m: number; index: number };
+  /**
+   * Parte profunda, que no tiene franja propia (va debajo de las demás): se pinta como una faja rayada entre dos
+   * alturas (y, de 0 a 1 en la caja del músculo), encima de las partes de la superficie, y lleva su etiqueta.
+   */
+  deep?: { part: MusclePartId; y: [number, number]; anchor: [number, number, number] };
 }
+/** Las partes que se enseñan de un músculo, en el orden de sus etiquetas: las de la superficie y, al final, la profunda. */
+export const bandParts = (b: PartBands): MusclePartId[] => (b.deep ? [...b.parts, b.deep.part] : b.parts);
 export const PART_BANDS: Partial<Record<MuscleId, PartBands>> = {
   // Pectoral: del esternón y la clavícula hacia la axila. Arriba, las fibras bajan desde la clavícula; abajo, suben desde las costillas.
   pecho: { num: [0, 1, 0, -0.55], den: [-1, 0, 0, 1.1], gain: 1, cuts: [0.36, 0.64], view: 'front',
@@ -327,7 +335,13 @@ export const PART_BANDS: Partial<Record<MuscleId, PartBands>> = {
     parts: ['gluteos.mayor', 'gluteos.medio', 'gluteos.menor'], anchors: [[0.4, 0.3, 0.5], [0.5, 0.76, 0.5], [0.6, 0.88, 0.5]] },
   // Abdominales: el recto (columna central) se parte por el ombligo; a los lados, más allá de su borde, los oblicuos.
   abdominales: { num: [0, 1, 0, -0.5], den: [0, 0, 0, 1], gain: 1, cuts: [0.42], view: 'front', outer: { m: 0.5, index: 2 },
-    parts: ['abdominales.inferior', 'abdominales.superior', 'abdominales.oblicuos'], anchors: [[0.2, 0.2, 0.5], [0.2, 0.7, 0.5], [0.8, 0.5, 0.5]] },
+    parts: ['abdominales.inferior', 'abdominales.superior', 'abdominales.oblicuos'], anchors: [[0.2, 0.2, 0.5], [0.2, 0.7, 0.5], [0.8, 0.62, 0.5]],
+    // El core (transverso) va debajo de todo: una faja a la altura de la cintura, de las costillas a la cadera.
+    deep: { part: 'abdominales.profundo', y: [0.14, 0.56], anchor: [0.62, 0.36, 0.5] } },
+  // Cuádriceps, de frente: franjas de dentro afuera. La lágrima (vasto interno), el recto femoral en el centro y el
+  // vasto externo por la cara de fuera. El vasto intermedio va debajo del recto y no se ve.
+  cuadriceps: { num: [1, 0, 0, -0.5], den: [0, 0, 0, 1], gain: 1, cuts: [0.42, 0.68], view: 'front',
+    parts: ['cuadriceps.interno', 'cuadriceps.recto', 'cuadriceps.lateral'], anchors: [[0.25, 0.3, 0.5], [0.55, 0.62, 0.5], [0.88, 0.5, 0.5]] },
   // Trapecio (Johnson y cols., 1994): tres haces que van de la columna al hombro; los de arriba bajan hacia la clavícula,
   // los del medio van horizontales al acromion y los de abajo suben desde media espalda a la espina del omóplato.
   trapecio: { num: [0, 1, 0, -0.8], den: [-1, 0, 0, 1.1], gain: 1, cuts: [0.23, 0.5], view: 'front',
@@ -343,7 +357,7 @@ export function partT(b: Pick<PartBands, 'num' | 'den' | 'gain'>, q: readonly [n
   return Math.min(1, Math.max(0, 0.5 + (b.gain * line(b.num)) / Math.max(line(b.den), 0.05)));
 }
 
-/** Partes que no están en la superficie del modelo: tienen ejercicios y botón, pero no franja sobre el cuerpo. */
+/** Partes que no están en la superficie del modelo: no tienen franja propia ni se eligen tocando; se pintan como faja (`deep`). */
 export const DEEP_PARTS: ReadonlySet<MusclePartId> = new Set<MusclePartId>(['abdominales.profundo']);
 
 /** Índice de la parte (en `parts`) en la que cae un punto q = (m, y, z) del músculo. */
