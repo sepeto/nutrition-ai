@@ -738,3 +738,11 @@ nuevo, que pediría malla 3D, figura plana y recalcular cargas, es la cuarta par
 rueda). Tiene botón, ejercicios, estiramiento y dibujo, pero no franja sobre el cuerpo 3D (`DEEP_PARTS`): el transverso
 está debajo de todo y pintarlo en la superficie sería inventar. Los lumbares siguen siendo músculo aparte y salen de
 apoyo en estos ejercicios.
+
+## Aductores, decimoquinto músculo (2026-11-29)
+
+La cara interna del muslo ya tenía relieve en el 3D pero no era un músculo: ahora lo es (`aductores`), con siete
+ejercicios, dos estiramientos y un calentamiento. Va en `OPTIONAL_MUSCLES`, como el cuello: no compite por «el menos
+trabajado» ni sale en la semana si no se ha hecho, para no reñir a quien no lo entrena aparte. Las sentadillas y
+zancadas ya guardadas no le suman carga (no se recalcula el pasado). El enum de músculos de las herramientas del
+agente crece con él; no se ha pasado la evaluación porque no cambia ningún prompt.

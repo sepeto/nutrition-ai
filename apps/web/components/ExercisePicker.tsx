@@ -128,7 +128,7 @@ export function ExercisePicker({ initialMuscle = null, initialPart = null, onPic
           </button>
         ))}
       </div>
-      <div className="grid grid-cols-5 gap-1" role="group" aria-label="Filtrar por músculo">
+      <div className="grid grid-cols-4 gap-1" role="group" aria-label="Filtrar por músculo">
         <button type="button" className={`${TILE} min-h-[56px] content-end gap-0.5 pb-1 pt-1 text-[11px] ${tileTone(muscle === null)}`} aria-pressed={muscle === null} aria-label="Todos los músculos" onClick={() => setMuscle(null)}>
           <MuscleMini levels={{}} height={32} />
           <span className="whitespace-nowrap leading-tight">Todos</span>

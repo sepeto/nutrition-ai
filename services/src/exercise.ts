@@ -24,7 +24,7 @@ export const WEEKLY_SETS_REFERENCE = { min: 10, max: 20 };
  * Músculos que no compiten por «lo menos trabajado»: casi nadie los entrena aparte y saldrían siempre. Se pueden
  * trabajar y pintan como los demás; solo no se señalan como carencia.
  */
-export const OPTIONAL_MUSCLES: ReadonlySet<MuscleId> = new Set<MuscleId>(['cuello']);
+export const OPTIONAL_MUSCLES: ReadonlySet<MuscleId> = new Set<MuscleId>(['cuello', 'aductores']);
 /** Una serie cuenta entera para el músculo principal y media para el de apoyo. */
 const SECONDARY_SET_WEIGHT = 0.5;
 

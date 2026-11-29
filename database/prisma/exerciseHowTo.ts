@@ -560,4 +560,33 @@ export const HOW_TO: Record<string, string[]> = {
     'De pie, coge un disco con cada mano haciendo pinza entre el pulgar y los otros dedos.',
     'Aguanta con los brazos colgando a los lados.',
     'Trabaja el pulgar, que casi nada más entrena. Se apunta en segundos.'],
+  // ── Aductores: cara interna del muslo ──
+  'Plancha Copenhague': [
+    'De lado, antebrazo en el suelo y la pierna de arriba apoyada en un banco o una silla.',
+    'Levanta la cadera hasta quedar en línea y sube la pierna de abajo hasta tocar el banco.',
+    'Empieza apoyando la rodilla (más fácil) y con pocos segundos: carga mucho la ingle.'],
+  'Apretar un balón entre las rodillas': [
+    'Tumbado boca arriba o sentado, rodillas dobladas y un balón o cojín entre ellas.',
+    'Aprieta el balón con las rodillas y aguanta sin cortar la respiración.',
+    'Es el más suave: sirve para empezar o tras una molestia. Se apunta en segundos.'],
+  'Elevación de la pierna de abajo tumbado de lado': [
+    'Tumbado de lado, cruza la pierna de arriba por delante y apoya ese pie en el suelo.',
+    'Levanta la pierna de abajo estirada, con el pie mirando al frente, y baja despacio.',
+    'Recorrido corto: se nota en la cara interna del muslo de abajo.'],
+  'Zancada lateral': [
+    'De pie, da un paso largo hacia un lado con los dos pies mirando al frente.',
+    'Dobla la rodilla de ese lado echando la cadera atrás; la otra pierna queda estirada.',
+    'Empuja el suelo para volver al centro. Alterna los lados.'],
+  'Máquina de aductores': [
+    'Sentado con la espalda apoyada y las almohadillas por dentro de las rodillas.',
+    'Cierra las piernas hasta juntarlas y ábrelas despacio.',
+    'Sin abrir de más al empezar: el recorrido, el que te deje la cadera sin tirones.'],
+  'Aducción de cadera en polea': [
+    'De lado a una polea baja, con la tobillera en la pierna más cercana a ella.',
+    'Cruza esa pierna por delante de la de apoyo y vuelve despacio.',
+    'Agárrate a algo y no inclines el tronco: se mueve solo la pierna.'],
+  'Aducción de cadera con banda': [
+    'De lado al anclaje, con la banda en el tobillo de la pierna más cercana a él.',
+    'Cruza esa pierna por delante de la de apoyo y vuelve despacio.',
+    'El tronco, quieto y erguido; el pie mira al frente.'],
 };

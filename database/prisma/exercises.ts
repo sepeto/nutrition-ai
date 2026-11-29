@@ -199,6 +199,14 @@ const BASE: SeedExercise[] = [
   s('Elevaciones de gemelos con mancuernas', 3.5, 'DUMBBELLS', ['gemelos']),
   s('Elevaciones de gemelos en máquina', 3.5, 'GYM', ['gemelos']),
   s('Elevaciones de gemelos sentado', 3.5, 'GYM', ['gemelos']),
+  // Aductores: la cara interna del muslo. Cierran las piernas y sujetan la pelvis; se cargan en fútbol, patinaje y sentadillas anchas.
+  s('Plancha Copenhague', 3.8, 'NONE', ['aductores'], ['abdominales'], 1, ['abdominales.oblicuos']),
+  s('Apretar un balón entre las rodillas', 2.5, 'NONE', ['aductores'], [], 1),
+  s('Elevación de la pierna de abajo tumbado de lado', 3.5, 'NONE', ['aductores']),
+  s('Zancada lateral', 5.0, 'NONE', ['aductores', 'cuadriceps'], ['gluteos'], undefined, ['gluteos.medio']),
+  s('Máquina de aductores', 3.5, 'GYM', ['aductores']),
+  s('Aducción de cadera en polea', 3.5, 'GYM', ['aductores']),
+  s('Aducción de cadera con banda', 3.5, 'OTHER', ['aductores']),
   // Cuello: tres o más por parte, siempre suave (el peso de la cabeza o una banda floja).
   s('Cuello: levantar la cabeza tumbado boca arriba', 2.5, 'NONE', ['cuello'], [], undefined, ['cuello.delante']),
   s('Cuello: empujar la frente contra una banda', 2.5, 'OTHER', ['cuello'], [], 1, ['cuello.delante']),
@@ -347,6 +355,14 @@ const BASE: SeedExercise[] = [
     'Apoya una rodilla en el suelo y adelanta el otro pie, como en una zancada.',
     'Aprieta el glúteo de la pierna de atrás y lleva la cadera adelante, con el tronco erguido.',
     'Se nota en la ingle y en la cara de delante del muslo de atrás. Cambia de lado.']),
+  st('Estiramiento de aductores: mariposa', ['aductores'], [], [
+    'Sentado, junta las plantas de los pies y deja caer las rodillas a los lados.',
+    'Con la espalda larga, inclínate un poco hacia delante desde la cadera.',
+    'Sin rebotar ni empujar las rodillas con las manos: se nota en la ingle.']),
+  st('Estiramiento de aductores: zancada lateral baja', ['aductores'], [], [
+    'De pie con las piernas muy abiertas, dobla una rodilla y deja la otra pierna estirada.',
+    'Lleva el peso hacia la rodilla doblada, con el pie de la pierna estirada mirando al frente.',
+    'Se nota en la cara interna del muslo estirado. Cambia de lado.']),
   st('Estiramiento de gemelos en la pared', ['gemelos'], [], [
     'Manos en la pared y una pierna atrás, estirada, con el talón en el suelo.',
     'Dobla la rodilla de delante y acerca la cadera a la pared.',
@@ -417,6 +433,10 @@ const BASE: SeedExercise[] = [
     'De pie, con una mano en la pared.',
     'Balancea una pierna estirada adelante y atrás, como un péndulo.',
     'Sube un poco más cada vez, sin tirones. Unas 12 por pierna.']),
+  wu('Calentamiento de aductores: balanceo lateral de pierna', ['aductores'], [], [
+    'De pie, agarrado a algo, balancea una pierna a un lado y cruzándola por delante.',
+    'Recorrido corto al principio y cada vez algo mayor, sin tirones.',
+    'Diez o doce por pierna, con el tronco quieto.']),
   wu('Calentamiento de gemelos: talones arriba', ['gemelos'], [], [
     'De pie, con las manos en una pared si hace falta.',
     'Ponte de puntillas y baja despacio.',

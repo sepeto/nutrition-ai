@@ -216,6 +216,7 @@ export const MUSCLE_AZIMUTH: Record<MuscleId, number> = {
   gluteos: Math.PI,
   cuadriceps: 0,
   isquios: Math.PI,
+  aductores: 0,
   gemelos: Math.PI,
   cuello: 0.45,
 };

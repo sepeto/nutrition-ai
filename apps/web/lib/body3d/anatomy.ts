@@ -241,7 +241,7 @@ export const PATCHES: PatchSpec[] = [
 
   // Relieves de la base (no seleccionables): dan lectura anatómica a zonas que no están en la lista de músculos.
   // El esternocleidomastoideo (delante y lados) y la subida del trapecio a la nuca (detrás) SÍ: son el «cuello».
-  { id: 'aductores', muscle: null, loft: 'pierna', thick: 0.008, edge: 0.8, res: [8, 12],
+  { id: 'aductores', muscle: 'aductores', loft: 'pierna', thick: 0.008, edge: 0.8, res: [8, 12],
     rows: [[0.875, 144, 208], [0.78, 156, 202], [0.68, 162, 200], [0.6, 166, 194]] },
   { id: 'tibial anterior', muscle: null, loft: 'pierna', thick: 0.006, edge: 0.8, res: [6, 12],
     rows: [[0.46, 30, 80], [0.38, 24, 82], [0.28, 44, 84], [0.17, 68, 88]] },

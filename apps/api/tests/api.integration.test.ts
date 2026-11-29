@@ -4,6 +4,7 @@ import type { InjectOptions } from 'fastify';
 import { prisma } from '@nutrition/database';
 import { auth, catalog, meals, mockSpeechToText, time } from '@nutrition/services';
 import type { ChatMessageDTO, ChatStreamEvent, DayDTO, ExerciseDTO, ExerciseDayDTO, ExercisePreviewDTO, MealDTO, MuscleFocusDTO, RecentExerciseDTO, RoutineDTO, UsualMealDTO, WeeklyExerciseDTO, WeeklyQualityDTO, WorkoutDTO } from '@nutrition/shared';
+import { MUSCLES } from '@nutrition/shared';
 import { buildApp } from '../src/app';
 import { resetLoginThrottle } from '../src/lib/auth';
 
@@ -380,7 +381,7 @@ describe('ejercicio', () => {
     expect((await app.inject({ method: 'POST', url: '/api/exercise/preview', payload: { entries: [] } })).statusCode).toBe(401);
     const dayBefore = (await call('/api/exercise/day')).json() as ExerciseDayDTO;
     expect(dayBefore).toMatchObject({ kcal: 0, workouts: [], bodyWeight: { kg: 70, assumed: true } });
-    expect(dayBefore.muscles).toHaveLength(14);
+    expect(dayBefore.muscles).toHaveLength(MUSCLES.length);
     expect(dayBefore.levels).toMatchObject({ pecho: 0, hombros: 0 });
     expect(p.levels).toMatchObject({ pecho: 3, hombros: 3, gemelos: 0 });
 

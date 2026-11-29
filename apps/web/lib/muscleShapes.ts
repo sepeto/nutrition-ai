@@ -46,6 +46,8 @@ export const FRONT: MusclePart[] = [
   part('abdominales', 'M86,167 L98,166 L98,198 Q89,194 86,180 Z'),
   part('abdominales', 'M69,120 Q76,124 82,126 L82,180 Q79,192 73,200 Q70,182 75,162 Q71,140 69,120 Z'),
   part('cuadriceps', 'M69,215 Q60,252 71,293 Q80,301 90,293 Q96,254 97,223 Q84,207 69,215 Z'),
+  // Aductores: la cara interna del muslo, pintada encima del cuádriceps.
+  part('aductores', 'M98,221 L98,264 Q94,274 91,263 Q88,240 90,222 Q94,215 98,221 Z'),
   part('gemelos', 'M70,316 Q62,338 71,366 Q77,373 81,362 Q84,338 82,316 Q76,309 70,316 Z'),
   part('gemelos', 'M86,318 Q94,334 92,358 Q88,364 86,352 Z'),
 ];

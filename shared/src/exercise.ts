@@ -4,14 +4,14 @@
 /** Lista cerrada de grupos musculares (ids en ascii). El orden es el del mapa: de arriba abajo, frente y espalda. */
 export const MUSCLES = [
   'pecho', 'hombros', 'biceps', 'triceps', 'antebrazos', 'abdominales', 'dorsales', 'trapecio', 'lumbares',
-  'gluteos', 'cuadriceps', 'isquios', 'gemelos', 'cuello',
+  'gluteos', 'cuadriceps', 'isquios', 'aductores', 'gemelos', 'cuello',
 ] as const;
 export type MuscleId = (typeof MUSCLES)[number];
 
 export const MUSCLE_LABEL: Record<MuscleId, string> = {
   pecho: 'Pecho', hombros: 'Hombros', biceps: 'Bíceps', triceps: 'Tríceps', antebrazos: 'Antebrazos', abdominales: 'Abdominales',
   dorsales: 'Dorsales', trapecio: 'Trapecio', lumbares: 'Lumbares', gluteos: 'Glúteos', cuadriceps: 'Cuádriceps',
-  isquios: 'Isquios', gemelos: 'Gemelos', cuello: 'Cuello',
+  isquios: 'Isquios', aductores: 'Aductores', gemelos: 'Gemelos', cuello: 'Cuello',
 };
 
 /**
