@@ -833,3 +833,18 @@ El visor del cuerpo lleva un 15 % más de alto, a petición del usuario.
   con la misma URL: recargar o compartir el enlace no reabre paneles.
 - **Scroll.** Carcasa fija con `overflow-clip`, contenedores de scroll con `relative`, barra inferior dentro del flujo y
   `interactive-widget=resizes-content` para que el teclado encoja la app en vez de empujarla.
+
+## Monigotes en 3D: dar volumen a las posturas planas, sin posturas nuevas (2026-11-29)
+
+- **Por qué.** Algunos movimientos no se entienden de perfil y no había forma de saber si el fallo era del dibujo o de
+  la perspectiva. Poder girarlos lo resuelve.
+- **Cómo.** No se redibuja nada: las 175 posturas planas se convierten en un esqueleto 3D (`lib/move3d/lift.ts`) y se
+  pintan con three, que ya estaba en la app por el cuerpo 3D (`scene.ts`, cargado en diferido). Pesa unos KB de código:
+  ni modelos ni animaciones grabadas, que serían decenas de MB.
+- **Tres casos.** De perfil (la mayoría): los dos lados del cuerpo se separan en profundidad, y sale un 3D creíble. De
+  frente (15) y tumbado de lado (7): el dibujo no trae fondo, así que girados quedan como una lámina; la ficha lo dice
+  en vez de aparentar. Darles fondo de verdad exige redefinir esas posturas una a una: pendiente, movimiento a movimiento.
+- **Plano por defecto.** El 3D es una opción que se recuerda por dispositivo. Las miniaturas de las listas siguen
+  planas (doscientas escenas 3D gastarían batería para nada).
+- **Comprobado con capturas y juez.** Recorrido real a tamaño móvil y hojas de contacto de 20 movimientos desde seis
+  ángulos, valoradas por un juez independiente: «apto con reservas». Sin arreglar: el giro de tronco no se aprecia.

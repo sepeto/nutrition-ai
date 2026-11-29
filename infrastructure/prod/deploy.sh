@@ -21,7 +21,7 @@ echo "→ Subiendo $REV a $HOST:~/$REMOTE/app"
 git archive --format=tar HEAD | ssh "$HOST" "set -e; mkdir -p ~/$REMOTE/backups; rm -rf ~/$REMOTE/app.new; mkdir ~/$REMOTE/app.new; tar -x -C ~/$REMOTE/app.new; rm -rf ~/$REMOTE/app; mv ~/$REMOTE/app.new ~/$REMOTE/app; echo $REV > ~/$REMOTE/app/REVISION"
 
 echo "→ Construyendo y arrancando (la primera vez tarda varios minutos)"
-ssh "$HOST" "set -e; cd ~/$REMOTE/app/infrastructure/prod; sudo docker compose --env-file ~/$REMOTE/.env up -d --build --remove-orphans; sudo docker image prune -f >/dev/null"
+ssh "$HOST" "set -e; cd ~/$REMOTE/app/infrastructure/prod; sudo docker compose --env-file ~/$REMOTE/.env up -d --build --remove-orphans; sudo docker image prune -f >/dev/null; sudo docker builder prune -af --filter until=72h >/dev/null"
 
 DC="sudo docker compose -f ~/$REMOTE/app/infrastructure/prod/docker-compose.yml --env-file ~/$REMOTE/.env"
 

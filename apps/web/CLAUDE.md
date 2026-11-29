@@ -64,6 +64,13 @@ Móvil primero. Una sola página con cuatro pestañas (Chat · Hoy · Ejercicio 
   `MoveThumb` es la miniatura de las listas: las dos posiciones de `Move.still` alternándose, con trazos sueltos.
   `ExerciseInfo.tsx` es el panel «Cómo se hace» (animación y, debajo, indicaciones o pasos) e `InfoThumb` lo que lleva el
   botón de cada fila (la miniatura o, si el ejercicio no es del catálogo, `InfoIcon`).
+- `components/MoveAnimation3D.tsx` + `lib/move3d/` — el mismo monigote en 3D, para girarlo: conmutador «Plano / 3D» dentro del
+  marco de `MoveAnimation` (se recuerda en `localStorage`, `nai-move-view`; empieza en Plano). No hay posturas nuevas:
+  `lift.ts` da volumen a las planas según desde dónde está dibujado cada movimiento (`viewOf`: `side` separa los lados en
+  profundidad; `front` los ensancha; `flat`, tumbado de lado, no separa nada) y `scene.ts` las pinta con three (cilindros
+  y esferas, músculo como relieve en su cara del hueso, atrezo con fondo), con giro por arrastre y vistas «Lado · Frente ·
+  Arriba». Un movimiento nuevo dibujado de frente se añade a `FRONT_VIEW` (hay test que lo exige). Lo dibujado de frente
+  no tiene dato de fondo: girado queda plano y la ficha lo avisa. La comba no se pinta en 3D.
 - `components/WorkoutCard.tsx` — tarjeta de sesión, **la misma** en el chat (`WorkoutCardById`) y en Ejercicio: corregir en
   línea (PATCH agrupado; `correctedAmount` deja pasar de minutos a series y al revés), quitar un ejercicio, añadir otro y
   «Eliminar sesión» como enlace discreto al final; todo con «Deshacer» (10 s), sin confirmaciones.
